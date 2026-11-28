@@ -1929,6 +1929,62 @@ let _modalKeyHandler = null;
 let _modalCancelCallback = null;
 let _focusReturnTarget = null;  // FIX A10 (F-3): العنصر الذي كان له التركيز قبل فتح المودال
 var _pendingPhaseNotificationAt = null;
+var FOCUS_PHASE_NOTIFICATION_ID = 2000000000;
+
+function _cancelFocusPhaseNotification() {
+  if (!_hasCapacitorLocalNotifications()) return Promise.resolve(false);
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  return Promise.resolve(LN.getPending()).then(function(result) {
+    var pending = result && Array.isArray(result.notifications) ? result.notifications : [];
+    var matching = pending.filter(function(item) {
+      return item && item.id === FOCUS_PHASE_NOTIFICATION_ID
+        && item.extra && item.extra.kind === "focus-transition";
+    }).map(function(item) { return { id: item.id }; });
+    if (!matching.length) return true;
+    return LN.cancel({ notifications: matching }).then(function() { return true; });
+  }).catch(function(error) {
+    console.warn("Could not cancel scheduled focus phase notification:", error);
+    return false;
+  });
+}
+
+function _scheduleFocusPhaseNotification() {
+  if (!_focusTimer || !_focusTimer.running || _focusTimer.mode !== "pomodoro"
+      || !_getNotificationsPref().enabled || !_hasCapacitorLocalNotifications())
+    return Promise.resolve(false);
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  var permissionPromise = Promise.resolve(LN.checkPermissions());
+  return permissionPromise.then(function(permission) {
+    if (!permission || permission.display !== "granted") return false;
+    var target = _phaseTargetSec();
+    var elapsed = _getElapsedSec();
+    if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(elapsed)) return false;
+    var remainingMs = Math.max(1000, (target - elapsed) * 1000);
+    var phase = _focusTimer.phase;
+    var task = Array.isArray(tasks)
+      ? tasks.find(function(item) { return item && item.id === _focusTimer.taskId; })
+      : null;
+    var labels = {
+      work: ["🍅 انتهت جلسة التركيز", "حان وقت الاستراحة"],
+      "short-break": ["☕ انتهت الاستراحة", "حان وقت العودة للتركيز"],
+      "long-break": ["🌿 انتهت الاستراحة الطويلة", "حان وقت العودة للتركيز"]
+    };
+    var copy = labels[phase] || labels.work;
+    return LN.schedule({ notifications: [{
+      id: FOCUS_PHASE_NOTIFICATION_ID,
+      title: copy[0],
+      body: task && task.name ? copy[1] + " — " + String(task.name).slice(0, 80) : copy[1],
+      schedule: { at: new Date(Date.now() + remainingMs), allowWhileIdle: true },
+      extra: { kind: "focus-transition", phase: phase,
+        sessionStartAt: String(_focusTimer.sessionStartAt || "") }
+    }] }).then(function() { return true; });
+  }).catch(function(error) {
+    console.warn("Could not schedule focus phase notification:", error);
+    return false;
+  });
+}
+
+
 const PENDING_PHASE_NOTIFICATION_TTL_MS = 10000;
 
 function closeModal() {
@@ -11781,6 +11837,7 @@ function _catchUp(backgroundReturn) {
       return;
     }
     stopNativeServiceAfterDurablePause();
+    _cancelFocusPhaseNotification();
     _renderFocusTimer();
     _showAwaySessionConfirmation();
     return;
@@ -11867,6 +11924,8 @@ function _catchUp(backgroundReturn) {
     renderFocusSessionsCard();
     if (_focusTimer.running && typeof _scheduleNativeStopwatchClockAttach === "function")
       _scheduleNativeStopwatchClockAttach();
+    if (_focusTimer.running) _scheduleFocusPhaseNotification();
+    else _cancelFocusPhaseNotification();
     _notifyPhaseTransition();
   }
 }
@@ -12368,7 +12427,14 @@ async function _setCapacitorNotificationsEnabled(enabled) {
       var wasEnabled = _getNotificationsPref().enabled;
       if (!await _setNotificationsPrefWithLock(false)) return false;
       try {
-        await LN.cancelAll();
+        var pendingResult = await LN.getPending();
+        var pendingNotifications = pendingResult && Array.isArray(pendingResult.notifications)
+          ? pendingResult.notifications : [];
+        if (pendingNotifications.length) {
+          await LN.cancel({ notifications: pendingNotifications.map(function(item) {
+            return { id: item.id };
+          }) });
+        }
         _taskReminderSyncStatus = true;
         _updateNotifToggleUI();
         return true;
@@ -12464,7 +12530,6 @@ function _sendCapacitorNotification(title, body) {
           title: String(title || "").slice(0, 100),
           body: String(body || "").slice(0, 200),
           schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
-          sound: null,
           ongoing: false,
           autoCancel: true,
           extra: { kind: "focus-transition" }
@@ -12650,13 +12715,14 @@ function _notifyPhaseTransition() {
   function trigger() {
     if (_focusTimer.phase === "work") {
       showToast("✅ انتهت الاستراحة — لنعد للتركيز");
-      _sendNotification("✅ انتهت الاستراحة", "حان وقت العودة للتركيز");
+      // The native phase alarm was scheduled when this phase began; do not
+      // enqueue a second, late notification when JavaScript catches up.
     } else if (_focusTimer.phase === "long-break") {
       showToast("🌿 4 جلسات مكتملة — استراحة طويلة");
-      _sendNotification("🌿 استراحة طويلة", "أتممت 4 جلسات — خذ استراحة طويلة");
+      // The native phase alarm is responsible for background delivery.
     } else {
       showToast("🍅 جلسة مكتملة — خذ استراحة قصيرة");
-      _sendNotification("🍅 جلسة مكتملة", "خذ استراحة قصيرة");
+      // The native phase alarm is responsible for background delivery.
     }
   }
   if (isModalOpen) {
@@ -13317,6 +13383,7 @@ function toggleTimer(_nativeClockSynchronized, _notificationQueueChecked) {
       );
     } else {
       _stopNativeStopwatchForegroundService(previousToken);
+      _cancelFocusPhaseNotification();
     }
   } else {
     if (typeof _focusTimer.sessionStartAt !== "number" || !Number.isFinite(_focusTimer.sessionStartAt)) {
@@ -13344,6 +13411,7 @@ function toggleTimer(_nativeClockSynchronized, _notificationQueueChecked) {
       );
     } else {
       _startDisplayTick();
+      _scheduleFocusPhaseNotification();
       if (typeof _scheduleNativeStopwatchClockAttach === "function")
         _scheduleNativeStopwatchClockAttach();
     }
@@ -16067,6 +16135,7 @@ function _resetAfterSession() {
     return false;
   }
   _stopNativeStopwatchForegroundService(oldSessionToken);
+  _cancelFocusPhaseNotification();
   _renderFocusTimer();
   return true;
 }
@@ -16238,7 +16307,8 @@ function startTimerForTask(taskId, _nativeClockSynchronized, _notificationQueueC
       _clearFocusTimerClock();_stopDisplayTick();_renderFocusTimer();
       showAlertModal("تعذر بدء جلسة التركيز","لم يُحفظ بدء الجلسة؛ أُعيدت الحالة السابقة ولم يبدأ العد.");return false;
     }
-    _startDisplayTick();if (typeof _scheduleNativeStopwatchClockAttach === "function") _scheduleNativeStopwatchClockAttach();
+    _startDisplayTick();_scheduleFocusPhaseNotification();
+    if (typeof _scheduleNativeStopwatchClockAttach === "function") _scheduleNativeStopwatchClockAttach();
     _renderFocusTimer();_scrollToTimer();return true;
   }
   function _scrollToTimer(){

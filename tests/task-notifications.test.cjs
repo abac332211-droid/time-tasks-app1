@@ -266,7 +266,7 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   assert.deepEqual(harness.pending(), []);
 });
 
-test('failed native cancel-all restores the prior enabled preference', async () => {
+test('failed Capacitor 6 pending-notification cancellation restores the prior enabled preference', async () => {
   const harness = makeNotificationHarness({
     enabled: true,
     failCancelAll: true,
@@ -283,7 +283,8 @@ test('failed native cancel-all restores the prior enabled preference', async () 
   assert.equal(await _setCapacitorNotificationsEnabled(false), false);
   assert.equal(harness.context.preference, true);
   assert.deepEqual(harness.pending().map((item) => item.id), [777, 2000000000]);
-  assert.equal(harness.calls.cancelAll, 1);
+  assert.equal(harness.calls.cancelAll, 0);
+  assert.deepEqual(harness.calls.cancel, [[777, 2000000000]]);
 });
 
 
@@ -576,4 +577,46 @@ test('task reminder action handler ignores focus notifications and dismissal act
     actionId: 'dismiss',
     notification: { extra: { kind: 'task-reminder', taskId: '15' } }
   }), false);
+});
+
+test('focus phase notification is scheduled ahead with system sound defaults and Doze allowance', async () => {
+  const calls = { scheduled: null };
+  const context = {
+    console, Date,
+    _focusTimer: { running: true, mode: 'pomodoro', phase: 'work', taskId: 7, sessionStartAt: 123 },
+    tasks: [{ id: 7, name: 'اختبار' }],
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _phaseTargetSec: () => 1500,
+    _getElapsedSec: () => 300,
+    window: { Capacitor: { Plugins: { LocalNotifications: {
+      checkPermissions: async () => ({ display: 'granted' }),
+      schedule: async value => { calls.scheduled = value.notifications[0]; }
+    } } } }
+  };
+  const fns = loadFunctions(['_scheduleFocusPhaseNotification'], context);
+  assert.equal(await fns._scheduleFocusPhaseNotification(), true);
+  assert.equal(calls.scheduled.id, 2000000000);
+  assert.equal(calls.scheduled.schedule.allowWhileIdle, true);
+  assert.ok(new Date(calls.scheduled.schedule.at).getTime() > Date.now());
+  assert.equal(Object.prototype.hasOwnProperty.call(calls.scheduled, 'sound'), false);
+  assert.equal(calls.scheduled.extra.kind, 'focus-transition');
+});
+
+test('focus phase notification cancellation uses Capacitor 6 getPending and cancel APIs', async () => {
+  const calls = [];
+  const context = {
+    console,
+    _hasCapacitorLocalNotifications: () => true,
+    window: { Capacitor: { Plugins: { LocalNotifications: {
+      getPending: async () => ({ notifications: [
+        { id: 2000000000, extra: { kind: 'focus-transition' } },
+        { id: 44, extra: { kind: 'task-reminder' } }
+      ] }),
+      cancel: async value => calls.push(value.notifications.map(item => item.id))
+    } } } }
+  };
+  const fns = loadFunctions(['_cancelFocusPhaseNotification'], context);
+  assert.equal(await fns._cancelFocusPhaseNotification(), true);
+  assert.deepEqual(calls, [[2000000000]]);
 });
