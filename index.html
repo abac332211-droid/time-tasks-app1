@@ -17200,12 +17200,16 @@ function _completeNormalStartupInit(options) {
     _finalizeFocusTimerColdStartRestore();
   renderAll();
   if (!storageRecoveryRequired) _catchUp(true);
-  // Reconcile the native Pomodoro alarm after cold-start catch-up. Android may
-  // have discarded scheduled alarms after a force-stop or permission change.
-  if (!storageRecoveryRequired && _focusTimer.running
-      && _focusTimer.mode === "pomodoro"
-      && typeof _scheduleFocusPhaseNotification === "function") {
-    _scheduleFocusPhaseNotification();
+  // Reconcile the focus alarm after cold-start catch-up. Android may have
+  // discarded scheduled alarms after a force-stop or permission change.
+  if (!storageRecoveryRequired) {
+    if (_focusTimer.running && _focusTimer.mode === "pomodoro"
+        && _getNotificationsPref().enabled
+        && typeof _scheduleFocusPhaseNotification === "function") {
+      _scheduleFocusPhaseNotification();
+    } else if (typeof _cancelFocusPhaseNotification === "function") {
+      _cancelFocusPhaseNotification();
+    }
   }
   _renderFocusTimer();
   if (!storageRecoveryRequired && _focusTimer.awaitingConfirmation) {
