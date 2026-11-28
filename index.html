@@ -9603,7 +9603,7 @@ return da - db;
     info += "<br>📅 " + formatDate(t.plannedDate) + (t.plannedTime ? " — ⏰ " + t.plannedTime : "");
     const testTag = t._test ? '<span class="test-badge">تجريبي</span>' : '';
     return '' +
-      '<div class="task ' + cls + '">' +
+      '<div id="task-card-' + t.id + '" class="task ' + cls + '">' +
         '<div class="task-title">' + testTag + safeName + '</div>' +
         '<div class="task-info">' + info + '</div>' +
         '<span class="badge ' + status.className + '">' + status.text + '</span>' +
@@ -12103,7 +12103,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
           id: id,
           title: "تذكير بمهمة",
           body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
-          schedule: { at: at },
+          schedule: { at: at, allowWhileIdle: true },
           sound: null,
           autoCancel: true,
           extra: { kind: "task-reminder", taskId: String(task.id) }
@@ -12120,7 +12120,10 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
               id: id,
               title: previous.title || "تذكير بمهمة",
               body: previous.body || "لديك مهمة مستحقة",
-              schedule: { at: new Date(previous.schedule.at) },
+              schedule: {
+              at: new Date(previous.schedule.at),
+              allowWhileIdle: previous.schedule.allowWhileIdle === true
+            },
               sound: previous.sound === undefined ? null : previous.sound,
               autoCancel: previous.autoCancel !== false,
               extra: previous.extra
@@ -12196,6 +12199,7 @@ async function _syncAllTaskNotifications() {
         && existing.title === "تذكير بمهمة"
         && existing.body === expectedBody
         && existingAt === entry.at.getTime()
+        && existing.schedule && existing.schedule.allowWhileIdle === true
         && existing.extra && existing.extra.kind === "task-reminder"
         && existing.extra.taskId === String(entry.task.id);
       if (matches) continue;
@@ -12207,6 +12211,101 @@ async function _syncAllTaskNotifications() {
     return false;
   }
 }
+var _taskNotificationActionListenerRegistered = false;
+var _pendingTaskNotificationOpenId = null;
+
+function _openTaskFromNotification(taskId) {
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) return false;
+  var targetTask = Array.isArray(tasks)
+    ? tasks.find(function(task) { return task && task.id === taskId; })
+    : null;
+  if (!targetTask) {
+    if (typeof showToast === "function")
+      showToast("المهمة المرتبطة بهذا التذكير لم تعد موجودة.");
+    return false;
+  }
+
+  currentFilter = "all";
+  var searchInput = document.getElementById("searchInput");
+  if (searchInput) searchInput.value = "";
+  var typeFilter = document.getElementById("typeFilter");
+  if (typeFilter) typeFilter.value = "";
+
+  var filterButtons = document.querySelectorAll("#page-tasks .filters button");
+  if (filterButtons && typeof filterButtons.forEach === "function") {
+    filterButtons.forEach(function(button) {
+      button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
+      if (button.getAttribute("data-filter") === "all") {
+        button.classList.add("active");
+        button.setAttribute("aria-pressed", "true");
+      }
+    });
+  }
+
+  var navButton = document.querySelector('nav button[data-page="tasks"]');
+  if (typeof showPage === "function") showPage("tasks", navButton);
+  if (typeof renderTasks === "function") renderTasks();
+
+  setTimeout(function() {
+    var card = document.getElementById("task-card-" + taskId);
+    if (!card) return;
+    if (typeof card.scrollIntoView === "function")
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      card.setAttribute("tabindex", "-1");
+      card.focus({ preventScroll: true });
+    } catch (focusError) {}
+  }, 0);
+  return true;
+}
+
+function _flushPendingTaskNotificationOpen() {
+  if (!_appInitCompleted || storageRecoveryRequired
+      || _pendingTaskNotificationOpenId === null) return false;
+  var taskId = _pendingTaskNotificationOpenId;
+  _pendingTaskNotificationOpenId = null;
+  return _openTaskFromNotification(taskId);
+}
+
+function _handleTaskNotificationActionPerformed(event) {
+  if (!event || (event.actionId && event.actionId !== "tap")) return false;
+  var notification = event.notification;
+  var extra = notification && notification.extra;
+  if (!extra || extra.kind !== "task-reminder") return false;
+  var taskId = Number(extra.taskId);
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) return false;
+
+  _pendingTaskNotificationOpenId = taskId;
+  if (_appInitCompleted && !storageRecoveryRequired)
+    return _flushPendingTaskNotificationOpen();
+  return true;
+}
+
+function _setupTaskNotificationActionListener() {
+  if (_taskNotificationActionListenerRegistered
+      || !_hasCapacitorLocalNotifications()) return false;
+  var localNotifications = window.Capacitor.Plugins.LocalNotifications;
+  if (!localNotifications || typeof localNotifications.addListener !== "function")
+    return false;
+
+  _taskNotificationActionListenerRegistered = true;
+  try {
+    Promise.resolve(localNotifications.addListener(
+      "localNotificationActionPerformed",
+      _handleTaskNotificationActionPerformed
+    )).catch(function(error) {
+      _taskNotificationActionListenerRegistered = false;
+      console.warn("Task reminder action listener registration failed:", error);
+    });
+    return true;
+  } catch (error) {
+    _taskNotificationActionListenerRegistered = false;
+    console.warn("Task reminder action listener registration failed:", error);
+    return false;
+  }
+}
+
 var _taskReminderSyncQueue = Promise.resolve(true);
 var _taskReminderSyncStatus = null;
 
@@ -17039,6 +17138,7 @@ function _completeNormalStartupInit(options) {
     }
   } catch (e) {}
   _appInitCompleted = !storageRecoveryRequired;
+  if (_appInitCompleted) _flushPendingTaskNotificationOpen();
   if (_appInitCompleted) {
     setTimeout(function() {
       if (_focusTimer.nativeRestorePending || _focusTimer.pendingNotificationFinish || _nativeStopwatchPlugin())
@@ -17110,6 +17210,7 @@ if (startupStopwatchProbe.error) {
     return false;
   });
 }
+_setupTaskNotificationActionListener();
 </script>
 </body>
 </html>

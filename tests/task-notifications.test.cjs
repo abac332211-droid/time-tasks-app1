@@ -150,7 +150,7 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
   assert.equal(await fns._syncAllTaskNotifications(), true);
   assert.deepEqual(harness.calls.schedule.map((item) => item.id), [fns._taskNotificationId(task.id)]);
   assert.equal(harness.calls.schedule[0].title, 'تذكير بمهمة');
-  assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, undefined);
+  assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
   const cancelled = harness.calls.cancel.flat();
   assert.ok(cancelled.includes(999));
   assert.ok(cancelled.includes(fns._taskNotificationId(task.id)));
@@ -457,4 +457,120 @@ test('full reconciliation after deleting a colliding task transfers the shared I
   assert.equal(harness.pending()[0].id, 501);
   assert.equal(harness.pending()[0].extra.taskId, '32');
   assert.equal(harness.pending()[0].body, 'المهمة الثانية');
+});
+
+test('legacy pending reminders are upgraded to allow delivery during device idle', async () => {
+  const task = { id: 19, name: 'تذكير قديم', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const { _taskNotificationId, _taskReminderAt } = loadFunctions(
+    ['_taskNotificationId', '_taskReminderAt'],
+    { isValidCalendarDate: validDate, isValidLocalTime: validTime }
+  );
+  const id = _taskNotificationId(task.id);
+  const at = _taskReminderAt(task);
+  const harness = makeNotificationHarness({
+    tasks: [task],
+    pending: [{
+      id,
+      title: 'تذكير بمهمة',
+      body: task.name,
+      schedule: { at },
+      extra: { kind: 'task-reminder', taskId: String(task.id) }
+    }]
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.deepEqual(harness.calls.cancel, [[id]]);
+  assert.equal(harness.calls.schedule.length, 1);
+  assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
+  assert.equal(harness.pending()[0].schedule.allowWhileIdle, true);
+});
+
+test('task reminder tap navigates to its task only after startup is ready', () => {
+  const task = { id: 15, name: 'مهمة التذكير', status: 'pending' };
+  const calls = { page: null, render: 0, scroll: 0, focus: 0, toast: [] };
+  const allButton = {
+    getAttribute: () => 'all',
+    classList: { add() { allButton.active = true; }, remove() { allButton.active = false; } },
+    setAttribute(name, value) { allButton[name] = value; }
+  };
+  const urgentButton = {
+    getAttribute: () => 'urgent',
+    classList: { add() { urgentButton.active = true; }, remove() { urgentButton.active = false; } },
+    setAttribute(name, value) { urgentButton[name] = value; }
+  };
+  const card = {
+    setAttribute() {},
+    focus() { calls.focus++; },
+    scrollIntoView() { calls.scroll++; }
+  };
+  const searchInput = { value: 'بحث سابق' };
+  const typeFilter = { value: 'معرفية' };
+  const navButton = {};
+  const document = {
+    getElementById(id) {
+      if (id === 'searchInput') return searchInput;
+      if (id === 'typeFilter') return typeFilter;
+      if (id === 'task-card-15') return card;
+      return null;
+    },
+    querySelectorAll() { return [allButton, urgentButton]; },
+    querySelector() { return navButton; }
+  };
+  const context = {
+    console,
+    tasks: [task],
+    currentFilter: 'urgent',
+    _appInitCompleted: false,
+    storageRecoveryRequired: false,
+    document,
+    setTimeout(callback) { callback(); },
+    showPage(name, button) { calls.page = { name, button }; },
+    renderTasks() { calls.render++; },
+    showToast(message) { calls.toast.push(message); }
+  };
+  const fns = loadFunctions([
+    '_openTaskFromNotification',
+    '_flushPendingTaskNotificationOpen',
+    '_handleTaskNotificationActionPerformed'
+  ], context);
+
+  assert.equal(fns._handleTaskNotificationActionPerformed({
+    actionId: 'tap',
+    notification: { extra: { kind: 'task-reminder', taskId: '15' } }
+  }), true);
+  assert.equal(calls.page, null, 'navigation waits for startup');
+
+  context._appInitCompleted = true;
+  assert.equal(fns._flushPendingTaskNotificationOpen(), true);
+  assert.equal(context.currentFilter, 'all');
+  assert.equal(searchInput.value, '');
+  assert.equal(typeFilter.value, '');
+  assert.equal(calls.page.name, 'tasks');
+  assert.equal(calls.page.button, navButton);
+  assert.equal(calls.render, 1);
+  assert.equal(allButton.active, true);
+  assert.equal(urgentButton.active, false);
+  assert.equal(calls.scroll, 1);
+  assert.equal(calls.focus, 1);
+  assert.deepEqual(calls.toast, []);
+});
+
+test('task reminder action handler ignores focus notifications and dismissal actions', () => {
+  const context = {
+    tasks: [],
+    _appInitCompleted: true,
+    storageRecoveryRequired: false,
+    document: {},
+    currentFilter: 'all'
+  };
+  const fns = loadFunctions(['_handleTaskNotificationActionPerformed'], context);
+  assert.equal(fns._handleTaskNotificationActionPerformed({
+    actionId: 'tap',
+    notification: { extra: { kind: 'focus-transition', taskId: '15' } }
+  }), false);
+  assert.equal(fns._handleTaskNotificationActionPerformed({
+    actionId: 'dismiss',
+    notification: { extra: { kind: 'task-reminder', taskId: '15' } }
+  }), false);
 });
