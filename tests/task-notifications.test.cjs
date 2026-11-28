@@ -53,6 +53,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     async cancel(options) {
       const ids = (options.notifications || []).map((item) => item.id);
       calls.cancel.push(ids);
+      if (failCancelAll) throw new Error('simulated pending cancellation failure');
       currentPending = currentPending.filter((item) => !ids.includes(item.id));
     },
     async checkPermissions() {
