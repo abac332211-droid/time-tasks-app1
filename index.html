@@ -11207,7 +11207,11 @@ function _restoreNativeStopwatchSessionAfterStartup() {
     return _refreshNativeStopwatchClock(true).then(function(ok) {
       if (ok && _focusTimer.running) {
         _startDisplayTick();
-        if (_focusTimer.mode === "pomodoro") _catchUp(true);
+        if (_focusTimer.mode === "pomodoro") {
+          _catchUp(true);
+          if (_focusTimer.running && typeof _scheduleFocusPhaseNotification === "function")
+            _scheduleFocusPhaseNotification();
+        }
         return _startNativeStopwatchForegroundService().then(function(started) {
           if (started) return true;
           _markNativeFocusClockUntrusted("foreground_service_restore_failed");
@@ -12459,7 +12463,15 @@ async function _setCapacitorNotificationsEnabled(enabled) {
     }
     if (!await _setNotificationsPrefWithLock(true)) return false;
     // A permission grant alone is not success: surface a failed reminder sync to the user.
-    return await _queueAllTaskReminderSync() === true;
+    var remindersSynced = await _queueAllTaskReminderSync() === true;
+    var focusAlarmSynced = true;
+    if (_focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro"
+        && typeof _scheduleFocusPhaseNotification === "function") {
+      focusAlarmSynced = await _scheduleFocusPhaseNotification() === true;
+      if (!focusAlarmSynced && typeof _recordTaskReminderSyncResult === "function")
+        _recordTaskReminderSyncResult(false);
+    }
+    return remindersSynced && focusAlarmSynced;
   } catch (e) {
     console.warn("Notification preference update failed:", e);
     return false;
@@ -17188,6 +17200,13 @@ function _completeNormalStartupInit(options) {
     _finalizeFocusTimerColdStartRestore();
   renderAll();
   if (!storageRecoveryRequired) _catchUp(true);
+  // Reconcile the native Pomodoro alarm after cold-start catch-up. Android may
+  // have discarded scheduled alarms after a force-stop or permission change.
+  if (!storageRecoveryRequired && _focusTimer.running
+      && _focusTimer.mode === "pomodoro"
+      && typeof _scheduleFocusPhaseNotification === "function") {
+    _scheduleFocusPhaseNotification();
+  }
   _renderFocusTimer();
   if (!storageRecoveryRequired && _focusTimer.awaitingConfirmation) {
     setTimeout(function() { _showAwaySessionConfirmation(); }, 300);
