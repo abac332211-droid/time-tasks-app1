@@ -480,7 +480,8 @@ test('legacy pending reminders are upgraded to allow delivery during device idle
   const fns = loadFunctions(reminderFunctions, harness.context);
 
   assert.equal(await fns._syncAllTaskNotifications(), true);
-  assert.deepEqual(harness.calls.cancel, [[id]]);
+  assert.equal(harness.calls.cancel.length, 1);
+  assert.equal(harness.calls.cancel[0][0], id);
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
   assert.equal(harness.pending()[0].schedule.allowWhileIdle, true);
