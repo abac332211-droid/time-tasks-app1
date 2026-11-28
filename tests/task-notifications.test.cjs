@@ -302,7 +302,7 @@ test('startup reconciliation leaves an unchanged pending reminder untouched', as
       title: 'تذكير بمهمة',
       body: task.name,
       schedule: { at, allowWhileIdle: true },
-      extra: { kind: 'task-reminder', taskId: String(task.id) }
+      extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle' }
     }]
   });
   const fns = loadFunctions(reminderFunctions, harness.context);
@@ -365,6 +365,7 @@ test('failed replacement restores the previous reminder instead of leaving no re
   assert.equal(harness.pending().length, 1);
   assert.equal(harness.pending()[0].body, 'العنوان السابق');
   assert.equal(new Date(harness.pending()[0].schedule.at).getTime(), new Date(previous.schedule.at).getTime());
+  assert.equal(harness.pending()[0].schedule.allowWhileIdle, false);
 });
 
 
@@ -484,7 +485,8 @@ test('legacy pending reminders are upgraded to allow delivery during device idle
   assert.equal(harness.calls.cancel[0][0], id);
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
-  assert.equal(harness.pending()[0].schedule.allowWhileIdle, true);
+  assert.equal(harness.calls.schedule[0].extra.deliveryMode, 'allowWhileIdle');
+  assert.equal(harness.pending()[0].extra.deliveryMode, 'allowWhileIdle');
 });
 
 test('task reminder tap navigates to its task only after startup is ready', () => {

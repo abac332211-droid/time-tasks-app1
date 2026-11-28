@@ -12106,7 +12106,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
           schedule: { at: at, allowWhileIdle: true },
           sound: null,
           autoCancel: true,
-          extra: { kind: "task-reminder", taskId: String(task.id) }
+          extra: { kind: "task-reminder", taskId: String(task.id), deliveryMode: "allowWhileIdle" }
         }]
       });
       return true;
@@ -12122,7 +12122,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
               body: previous.body || "لديك مهمة مستحقة",
               schedule: {
               at: new Date(previous.schedule.at),
-              allowWhileIdle: previous.schedule.allowWhileIdle === true
+              allowWhileIdle: !!(previous.extra && previous.extra.deliveryMode === "allowWhileIdle")
             },
               sound: previous.sound === undefined ? null : previous.sound,
               autoCancel: previous.autoCancel !== false,
@@ -12199,8 +12199,8 @@ async function _syncAllTaskNotifications() {
         && existing.title === "تذكير بمهمة"
         && existing.body === expectedBody
         && existingAt === entry.at.getTime()
-        && existing.schedule && existing.schedule.allowWhileIdle === true
         && existing.extra && existing.extra.kind === "task-reminder"
+        && existing.extra.deliveryMode === "allowWhileIdle"
         && existing.extra.taskId === String(entry.task.id);
       if (matches) continue;
       if (!await _syncTaskNotification(entry.task, entry.id, true, existing || null)) allOk = false;
