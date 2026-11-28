@@ -29,7 +29,7 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install exact regenerated dependency tree
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run npm audit and capture its exact result
         id: audit
@@ -60,3 +60,50 @@ jobs:
         run: |
           echo "::error::The dependency audit is not clean. Inspect npm-audit.json before proceeding."
           exit 1
+
+  commit-verified-lockfile:
+    needs: resolve-lockfile
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'codex/security-npm-audit-2026-11-28' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the verified lockfile artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: security-lockfile-${{ github.sha }}
+          path: generated
+
+      - name: Commit the verified lockfile to the security branch only
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const path = 'package-lock.json';
+            const branch = 'codex/security-npm-audit-2026-11-28';
+            const expectedRepository = `${context.repo.owner}/${context.repo.repo}`;
+            if (context.payload.pull_request.head.ref !== branch ||
+                context.payload.pull_request.head.repo.full_name !== expectedRepository) {
+              throw new Error('Refusing to write outside the designated same-repository security branch.');
+            }
+            const content = fs.readFileSync('generated/package-lock.json', 'utf8');
+            const existing = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              ref: branch
+            });
+            const sha = Array.isArray(existing.data) ? undefined : existing.data.sha;
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              branch,
+              sha,
+              message: 'chore(security): commit audited dependency lockfile',
+              content: Buffer.from(content, 'utf8').toString('base64')
+            });
