@@ -12235,7 +12235,7 @@ function _openTaskFromNotification(taskId) {
   if (filterButtons && typeof filterButtons.forEach === "function") {
     filterButtons.forEach(function(button) {
       var filterAction = button.getAttribute("onclick") || "";
-      var isAllFilter = /setFilter\\s*\\(\\s*['"]all['"]/.test(filterAction);
+      var isAllFilter = filterAction.indexOf("setFilter('all'") !== -1;
       button.classList.remove("active");
       button.setAttribute("aria-pressed", isAllFilter ? "true" : "false");
       if (isAllFilter) button.classList.add("active");
