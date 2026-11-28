@@ -257,7 +257,7 @@ test('cold startup reconciles the active Pomodoro alarm after elapsed-phase catc
   const end = appScript.indexOf('_setupMainStorageConflictListener();', start);
   assert.ok(start >= 0 && end > start, 'normal startup initializer is present');
   const startup = appScript.slice(start, end);
-  assert.match(startup, /_catchUp\\(true\\);[\\s\\S]*?_scheduleFocusPhaseNotification\\(\\)/);
+  assert.match(startup, /_catchUp\(true\);[\s\S]*?_scheduleFocusPhaseNotification\(\)/);
 });
 
 test('native timer restoration reconciles the active Pomodoro alarm after clock recovery', () => {
@@ -265,7 +265,7 @@ test('native timer restoration reconciles the active Pomodoro alarm after clock 
   const end = appScript.indexOf('function _scheduleNativeStopwatchRestore(', start);
   assert.ok(start >= 0 && end > start, 'native startup restoration function is present');
   const restore = appScript.slice(start, end);
-  assert.match(restore, /_catchUp\\(true\\);[\\s\\S]*?_scheduleFocusPhaseNotification\\(\\)/);
+  assert.match(restore, /_catchUp\(true\);[\s\S]*?_scheduleFocusPhaseNotification\(\)/);
 });
 
 test('saving tasks and app startup both queue reminder reconciliation', () => {
