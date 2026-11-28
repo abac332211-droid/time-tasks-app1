@@ -233,6 +233,41 @@ test('enabling notifications reports a failed reminder reconciliation instead of
   assert.equal(harness.context.preference, true);
 });
 
+test('re-enabling notifications reschedules an active Pomodoro phase alarm', async () => {
+  const harness = makeNotificationHarness({ enabled: false, permission: 'granted' });
+  let focusAlarmSchedules = 0;
+  harness.context._focusTimer = { running: true, mode: 'pomodoro' };
+  harness.context._scheduleFocusPhaseNotification = async () => {
+    focusAlarmSchedules++;
+    return true;
+  };
+  harness.context._queueAllTaskReminderSync = async () => true;
+  const { _setNotificationsPrefWithLock, _setCapacitorNotificationsEnabled } = loadFunctions(
+    ['_setNotificationsPrefWithLock', '_setCapacitorNotificationsEnabled'],
+    harness.context
+  );
+
+  assert.equal(await _setCapacitorNotificationsEnabled(true), true);
+  assert.equal(focusAlarmSchedules, 1);
+  assert.equal(harness.context.preference, true);
+});
+
+test('cold startup reconciles the active Pomodoro alarm after elapsed-phase catch-up', () => {
+  const start = appScript.indexOf('function _completeNormalStartupInit(');
+  const end = appScript.indexOf('\\n}\\n\\n_setupMainStorageConflictListener', start);
+  assert.ok(start >= 0 && end > start, 'normal startup initializer is present');
+  const startup = appScript.slice(start, end);
+  assert.match(startup, /_catchUp\\(true\\);[\\s\\S]*?_scheduleFocusPhaseNotification\\(\\)/);
+});
+
+test('native timer restoration reconciles the active Pomodoro alarm after clock recovery', () => {
+  const start = appScript.indexOf('function _restoreNativeStopwatchSessionAfterStartup(');
+  const end = appScript.indexOf('\\n}\\n\\nfunction _scheduleNativeStopwatchRestore', start);
+  assert.ok(start >= 0 && end > start, 'native startup restoration function is present');
+  const restore = appScript.slice(start, end);
+  assert.match(restore, /_catchUp\\(true\\);[\\s\\S]*?_scheduleFocusPhaseNotification\\(\\)/);
+});
+
 test('saving tasks and app startup both queue reminder reconciliation', () => {
   const saveData = extractFunction('saveData');
   assert.match(saveData, /_queueAllTaskReminderSync\(\)/);
