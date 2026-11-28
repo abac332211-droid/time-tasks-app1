@@ -130,8 +130,3 @@ test('supports Capacitor 8 namespace assignment syntax', (t) => {
   assert.equal(fs.existsSync(path.join(f.java, 'StopwatchClockPlugin.java')), true);
   assert.equal(fs.existsSync(path.join(f.java, 'StopwatchForegroundService.java')), true);
 });
-  const result = run(f.root);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(fs.existsSync(path.join(f.java, 'StopwatchClockPlugin.java')), true);
-  assert.equal(fs.existsSync(path.join(f.java, 'StopwatchForegroundService.java')), true);
-});
