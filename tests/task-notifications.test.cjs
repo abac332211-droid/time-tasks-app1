@@ -301,7 +301,7 @@ test('startup reconciliation leaves an unchanged pending reminder untouched', as
       id,
       title: 'تذكير بمهمة',
       body: task.name,
-      schedule: { at },
+      schedule: { at, allowWhileIdle: true },
       extra: { kind: 'task-reminder', taskId: String(task.id) }
     }]
   });
