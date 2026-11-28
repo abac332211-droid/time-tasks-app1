@@ -491,12 +491,12 @@ test('task reminder tap navigates to its task only after startup is ready', () =
   const task = { id: 15, name: 'مهمة التذكير', status: 'pending' };
   const calls = { page: null, render: 0, scroll: 0, focus: 0, toast: [] };
   const allButton = {
-    getAttribute: () => 'all',
+    getAttribute: (name) => name === 'onclick' ? "setFilter('all', this)" : null,
     classList: { add() { allButton.active = true; }, remove() { allButton.active = false; } },
     setAttribute(name, value) { allButton[name] = value; }
   };
   const urgentButton = {
-    getAttribute: () => 'urgent',
+    getAttribute: (name) => name === 'onclick' ? "setFilter('urgent', this)" : null,
     classList: { add() { urgentButton.active = true; }, remove() { urgentButton.active = false; } },
     setAttribute(name, value) { urgentButton[name] = value; }
   };

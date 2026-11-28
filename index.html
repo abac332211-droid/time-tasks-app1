@@ -12234,12 +12234,11 @@ function _openTaskFromNotification(taskId) {
   var filterButtons = document.querySelectorAll("#page-tasks .filters button");
   if (filterButtons && typeof filterButtons.forEach === "function") {
     filterButtons.forEach(function(button) {
+      var filterAction = button.getAttribute("onclick") || "";
+      var isAllFilter = /setFilter\\s*\\(\\s*['"]all['"]/.test(filterAction);
       button.classList.remove("active");
-      button.setAttribute("aria-pressed", "false");
-      if (button.getAttribute("data-filter") === "all") {
-        button.classList.add("active");
-        button.setAttribute("aria-pressed", "true");
-      }
+      button.setAttribute("aria-pressed", isAllFilter ? "true" : "false");
+      if (isAllFilter) button.classList.add("active");
     });
   }
 
