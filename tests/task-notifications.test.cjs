@@ -1147,3 +1147,81 @@ test('foreground reconciliation defers while the explicit Android settings flow 
   assert.equal(calls.exactChecks, 0);
   assert.equal(calls.taskSyncs, 0);
 });
+
+
+test('Capacitor App appStateChange rechecks exact-alarm access on native resume even before WebView visibility updates', async () => {
+  const calls = { registrations: 0, syncArgs: [] };
+  let appStateListener = null;
+  const context = {
+    console,
+    window: {
+      Capacitor: {
+        getPlatform: () => 'android',
+        Plugins: {
+          LocalNotifications: {},
+          App: {
+            addListener: async (eventName, listener) => {
+              calls.registrations++;
+              assert.equal(eventName, 'appStateChange');
+              appStateListener = listener;
+              return { remove: async () => {} };
+            }
+          }
+        }
+      },
+      _capacitorAppStateListenerRegistered: false,
+      _capacitorAppStateListenerRegistrationPending: false
+    },
+    _hasCapacitorLocalNotifications: () => true,
+    _syncAndroidNotificationAccessAfterForegroundReturn: async nativeResume => {
+      calls.syncArgs.push(nativeResume);
+      return true;
+    }
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_setupCapacitorAppStateListener'
+  ], context);
+
+  assert.equal(fns._setupCapacitorAppStateListener(), true);
+  assert.equal(fns._setupCapacitorAppStateListener(), true,
+    'setup should be idempotent while native listener registration is pending');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.registrations, 1);
+  assert.equal(context.window._capacitorAppStateListenerRegistered, true);
+  assert.equal(typeof appStateListener, 'function');
+
+  appStateListener({ isActive: false });
+  assert.deepEqual(calls.syncArgs, []);
+
+  appStateListener({ isActive: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.syncArgs, [true],
+    'the native resume event must be authoritative even while document visibility is still hidden');
+});
+
+test('Capacitor App listener is not registered on web or when the App plugin is unavailable', () => {
+  const calls = { registrations: 0 };
+  const context = {
+    console,
+    window: { Capacitor: {
+      getPlatform: () => 'web',
+      Plugins: {
+        LocalNotifications: {},
+        App: { addListener: async () => { calls.registrations++; } }
+      }
+    } },
+    _hasCapacitorLocalNotifications: () => true
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_setupCapacitorAppStateListener'
+  ], context);
+
+  assert.equal(fns._setupCapacitorAppStateListener(), false);
+  assert.equal(calls.registrations, 0);
+});
