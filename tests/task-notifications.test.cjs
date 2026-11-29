@@ -154,6 +154,33 @@ test('only pending tasks with a valid future local date and time have reminders'
   assert.equal(_taskReminderAt({ ...future, plannedDate: '2000-01-01' }), null);
 });
 
+test('startup reconciliation migrates previously scheduled task reminders to the versioned sound/vibration channel', async () => {
+  const task = { id: 63, name: 'تذكير قديم', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const taskId = loadFunctions(['_taskNotificationId'])._taskNotificationId(task.id);
+  const oldAt = new Date(2099, 11, 31, 23, 59);
+  const harness = makeNotificationHarness({
+    android: true,
+    exactAlarm: 'denied',
+    tasks: [task],
+    pending: [{
+      id: taskId,
+      title: 'تذكير بمهمة',
+      body: task.name,
+      schedule: { at: oldAt, allowWhileIdle: true },
+      extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle', exactAlarmMode: 'inexact' }
+    }]
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.equal(harness.calls.schedule.length, 1,
+    'an older reminder without channelVersion must be migrated once');
+  assert.equal(harness.calls.schedule[0].id, taskId);
+  assert.equal(harness.calls.schedule[0].channelId, 'timetasks-task-reminders-v1');
+  assert.equal(harness.calls.schedule[0].extra.channelVersion, 'v1');
+  assert.equal(harness.pending()[0].extra.channelVersion, 'v1');
+});
+
 test('startup reconciliation schedules pending tasks and removes stale task reminders only', async () => {
   const task = { id: 15, name: 'مراجعة المشروع', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
   const harness = makeNotificationHarness({
