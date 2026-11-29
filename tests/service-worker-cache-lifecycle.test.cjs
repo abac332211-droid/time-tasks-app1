@@ -84,7 +84,7 @@ test('failed reinstall with the same cache version preserves the previous active
   const shellBefore = await previous.match('./index.html');
   worker.failAdd('./index.html');
 
-  await assert.rejects(worker.dispatch('install'), /simulated cache\\.add failure/);
+  await assert.rejects(worker.dispatch('install'), /simulated cache\.add failure/);
   assert.equal((await previous.match('./index.html')).cached, shellBefore.cached);
   assert.deepEqual(await worker.caches.keys(), [worker.cacheName]);
   assert.equal(worker.state.skipWaiting, 0);
