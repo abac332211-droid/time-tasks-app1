@@ -130,14 +130,6 @@ jobs:
             echo "::error::USE_EXACT_ALARM is not approved for this stable line."
             exit 1
           fi
-          if grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"; then
-            echo "::error::This release does not request exact-alarm special access; use the documented inexact notification policy."
-            exit 1
-          fi
-          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
-            echo "::error::USE_EXACT_ALARM is not approved for this app."
-            exit 1
-          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
