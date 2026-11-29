@@ -17,5 +17,6 @@ test('release candidate app, HTML, npm lock, and PWA cache all use one version',
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
   assert.match(html, /const APP_VERSION = "2\.9\.1";/);
-  assert.match(sw, /const CACHE_NAME = 'timetasks-cache-v2\.9\.1';/);
+  assert.match(sw, new RegExp("const CACHE_VERSION_PREFIX = 'timetasks-cache-v" + pkg.version.replace(/\./g, "\\.") + "-r1';"));
+  assert.match(sw, /const CACHE_NAME = CACHE_VERSION_PREFIX \+ '-' \+ CACHE_INSTANCE_ID;/);
 });
