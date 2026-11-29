@@ -4015,10 +4015,10 @@ test('a save waiting for the storage lock cannot persist a checklist after cance
   const session = { taskId: 44, checklist: draft };
   const replacementDraft = [{ text: 'الجديدة', done: false }];
   const replacementSession = { taskId: 45, checklist: replacementDraft };
-  let queuedLockCallback = null;
   let writes = 0;
   let closes = 0;
   const sandbox = {
+    queuedLockCallback: null,
     tasks: originalTasks,
     _activeChecklistTaskId: 44,
     _draftChecklist: draft,
@@ -4044,13 +4044,13 @@ test('a save waiting for the storage lock cannot persist a checklist after cance
   ].join('\n'), sandbox);
 
   sandbox._requestChecklistDraftSave(session);
-  assert.equal(typeof queuedLockCallback, 'function');
+  assert.equal(typeof sandbox.queuedLockCallback, 'function');
   sandbox._cancelChecklistDraft(session);
   sandbox._activeChecklistTaskId = 45;
   sandbox._draftChecklist = replacementDraft;
   sandbox._draftChecklistSession = replacementSession;
 
-  queuedLockCallback();
+  sandbox.queuedLockCallback();
 
   assert.equal(writes, 0, 'the delayed callback must not call saveData for a cancelled session');
   assert.strictEqual(sandbox.tasks, originalTasks);
