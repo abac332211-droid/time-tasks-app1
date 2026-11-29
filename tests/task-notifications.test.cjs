@@ -664,7 +664,7 @@ function foregroundNotificationHarness({
   pluginAvailable = true,
   timerRunning = true,
   timerMode = 'pomodoro',
-  taskSyncResult = true,
+  taskSyncResult = permission === 'granted',
   focusScheduleResult = true,
   focusCancelResult = true,
   permissionError = null
