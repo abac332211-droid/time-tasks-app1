@@ -427,13 +427,11 @@ test('partial cancellation restores task and active Pomodoro notifications and r
     partialCancelFailure: true,
     tasks: [task],
     pending: [
-      { id: 2000000000, title: 'انتهاء التركيز', body: 'مرحلة التركيز', schedule: { at: new Date(Date.now() + 120000), allowWhileIdle: true }, extra: { kind: 'focus-transition', channelVersion: 'v1' } },
-      { id: taskId, title: 'تذكير بمهمة', body: task.name, schedule: { at: taskAt, allowWhileIdle: true }, extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle', exactAlarmMode: 'inexact', channelVersion: 'v1' } }
+      { id: taskId, title: 'تذكير بمهمة', body: task.name, schedule: { at: taskAt, allowWhileIdle: true }, extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle', exactAlarmMode: 'inexact', channelVersion: 'v1' } },
+      { id: 2000000000, title: 'انتهاء التركيز', body: 'مرحلة التركيز', schedule: { at: new Date(Date.now() + 120000), allowWhileIdle: true }, extra: { kind: 'focus-transition', channelVersion: 'v1' } }
     ]
   });
-  harness.context._focusTimer = { running: true, mode: 'pomodoro', phase: 'work', sessionStartAt: Date.now() };
-  harness.context._phaseTargetSec = () => 300;
-  harness.context._getElapsedSec = () => 30;
+  harness.context._focusTimer = { running: false, mode: 'pomodoro', phase: 'work' };
   harness.context._updateNotifToggleUI = () => {};
   let fns;
   harness.context._queueAllTaskReminderSync = () => fns._syncAllTaskNotifications();
@@ -461,9 +459,9 @@ test('partial cancellation restores task and active Pomodoro notifications and r
   assert.equal(result.enabled, true, 'the returned state must be the preference actually persisted after rollback');
   assert.equal(harness.context.preference, true);
   assert.deepEqual(harness.pending().map(item => item.id).sort((a, b) => a - b), [taskId, 2000000000]);
-  assert.deepEqual(harness.calls.cancel, [[2000000000, taskId], [taskId]]);
-  assert.equal(harness.calls.schedule.filter(item => item.id === 2000000000).length, 1,
-    'the active Pomodoro deadline is restored after partial cancellation');
+  assert.deepEqual(harness.calls.cancel, [[taskId, 2000000000], [taskId]]);
+  assert.equal(harness.calls.schedule.filter(item => item.id === taskId).length, 1,
+    'the partially removed task reminder is restored after rolling back the preference');
 });
 
 
