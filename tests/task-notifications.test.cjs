@@ -23,7 +23,13 @@ function extractFunction(name) {
 }
 
 function loadFunctions(names, context = {}) {
-  const source = names.map(extractFunction).join('\n')
+  const needsCancellationVerifier = names.some(name =>
+    ['_cancelTaskNotification', '_syncTaskNotification', '_syncAllTaskNotifications'].includes(name)
+  );
+  const sourceNames = needsCancellationVerifier && !names.includes('_cancelTaskNotificationsAndVerify')
+    ? ['_cancelTaskNotificationsAndVerify'].concat(names)
+    : names;
+  const source = sourceNames.map(extractFunction).join('\n')
     + '\n({ ' + names.map((name) => name + ': ' + name).join(', ') + ' })';
   return vm.runInNewContext(source, context);
 }
@@ -58,7 +64,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     },
     async cancel(options) {
       const ids = (options.notifications || []).map((item) => item.id);
-      calls.cancel.push(ids);
+      calls.cancel.push(Array.from(ids));
       cancelAttempts++;
       if (failCancelAll || cancelAttempts <= failCancelTimes) {
         if (partialCancelFailure) {

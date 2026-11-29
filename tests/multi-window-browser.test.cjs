@@ -501,7 +501,9 @@ test('a stale page refuses manual and rolling backups while another page has a p
         };
         const before = snapshot();
         let exportError = null;
-        try { buildBackupObject(); } catch (error) { exportError = error.message; }
+        try {
+          await _withStopwatchTransactionLock(() => buildBackupObject());
+        } catch (error) { exportError = error.message; }
         const afterExport = snapshot();
         const exportChangedKeys = Array.from(new Set(Object.keys(before).concat(Object.keys(afterExport))))
           .filter(key => before[key] !== afterExport[key]);

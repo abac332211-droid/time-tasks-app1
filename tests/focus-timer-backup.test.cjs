@@ -231,6 +231,11 @@ test('backup builder includes the paused focus timer and uses backup format v2',
     APP_VERSION: '2.9.0',
     CURRENT_SCHEMA_VERSION: 2,
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     localStorage: {
       getItem(key) {
         return key === 'main'
@@ -308,6 +313,11 @@ test('backup builder validates raw session records instead of silently filtering
     APP_VERSION: '2.9.0',
     CURRENT_SCHEMA_VERSION: 2,
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     localStorage: {
       getItem(key) {
         if (key === 'main') return JSON.stringify({ settings: {}, tasks: [], dailyLogs: [] });
@@ -342,6 +352,11 @@ test('backup validator is wired to focus-timer validation', () => {
 
   const context = {
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     CURRENT_SCHEMA_VERSION: 2,
     VALID_STATUS: ['pending'],
     VALID_TYPES: ['معرفية'],
@@ -432,6 +447,11 @@ test('legacy format-v1 backup without focusTimer remains import-compatible', () 
   const sourceEnd = html.indexOf('\n}', sourceStart);
   const context = {
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     CURRENT_SCHEMA_VERSION: 2,
     VALID_STATUS: [],
     VALID_TYPES: [],
@@ -1256,6 +1276,11 @@ function integrationBackup(data) {
 function backupValidationContext() {
   return {
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     CURRENT_SCHEMA_VERSION: 2,
     VALID_STATUS: ['pending', 'done', 'cancelled'],
     VALID_TYPES: ['معرفية', 'إدارية', 'إبداعية', 'اجتماعية'],
@@ -2264,6 +2289,11 @@ function buildBackupForCreditLedgerTest(mainRecord) {
     APP_VERSION: '2.9.0',
     CURRENT_SCHEMA_VERSION: 2,
     BACKUP_FORMAT_VERSION: 2,
+    _isTaskStorageLockHeld: () => true,
+    RESET_IN_PROGRESS_KEY: 'resetInProgress',
+    ROLLING_RESTORE_IN_PROGRESS_KEY: 'rollingRestoreInProgress',
+    IMPORT_IN_PROGRESS_KEY: 'importInProgress',
+    MIGRATION_IN_PROGRESS_KEY: 'migrationInProgress',
     localStorage: {
       getItem(key) {
         return key === STORAGE_KEYS.MAIN ? JSON.stringify(mainRecord) : null;

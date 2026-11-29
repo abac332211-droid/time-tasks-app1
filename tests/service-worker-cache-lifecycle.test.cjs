@@ -67,15 +67,16 @@ function makeWorker({ failAdds = [] } = {}) {
     return event;
   }
 
-  return { caches, stores, state, dispatch, cachePrefix };
+  return { caches, stores, state, dispatch, cachePrefix, failAdd(url) { failed.add(url); } };
 }
 
 test('failed reinstall with the same cache version preserves the previous active offline shell', async () => {
-  const worker = makeWorker({ failAdds: ['./index.html'] });
+  const worker = makeWorker();
   const previous = await worker.caches.open('timetasks-cache-v2.9.1-r1-previous-worker');
   await previous.add('./');
   await previous.add('./index.html');
   const shellBefore = await previous.match('./index.html');
+  worker.failAdd('./index.html');
 
   await assert.rejects(worker.dispatch('install'), /simulated cache\.add failure/);
   assert.equal((await previous.match('./index.html')).cached, shellBefore.cached);
