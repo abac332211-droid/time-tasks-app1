@@ -47,13 +47,13 @@ test('Android version config accepts a stable build-specific cache prefix and in
   const f = fixture();
   t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(f.root, 'sw.js'),
-    "const CACHE_VERSION_PREFIX = 'timetasks-cache-v2.9.1-r1';\n"
-    + "const CACHE_NAME = CACHE_VERSION_PREFIX;\\n"
+    "const CACHE_VERSION_PREFIX = 'timetasks-cache-v2.9.1-r2';\n"
+    + "const CACHE_NAME = CACHE_VERSION_PREFIX;\n"
     + "const STAGING_CACHE_NAME = CACHE_NAME + '-install';");
 
   const result = run(f.root);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /versionName=2\\.9\\.1 versionCode=2009001/);
+  assert.ok(result.stdout.includes('versionName=2.9.1 versionCode=2009001'), result.stderr);
 });
 
 test('Android version config rejects mismatched source versions without changing Gradle', (t) => {
