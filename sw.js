@@ -25,7 +25,17 @@ const OPTIONAL_ASSETS_TO_CACHE = [
 ];
 
 // Complete asset inventory retained for audits and regression checks.
-const ASSETS_TO_CACHE = CORE_ASSETS_TO_CACHE.concat(OPTIONAL_ASSETS_TO_CACHE);
+const ASSETS_TO_CACHE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png',
+  './apple-touch-icon.png',
+  './favicon-32.png',
+  './favicon-16.png'
+];
 
 self.addEventListener('install', function(event) {
   event.waitUntil((async function() {
