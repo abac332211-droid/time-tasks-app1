@@ -13308,8 +13308,12 @@ async function _setCapacitorNotificationsEnabled(enabled) {
         var pendingResult = await LN.getPending();
         var pendingNotifications = pendingResult && Array.isArray(pendingResult.notifications)
           ? pendingResult.notifications : [];
-        if (pendingNotifications.length) {
-          await LN.cancel({ notifications: pendingNotifications.map(function(item) {
+        var ownedPendingNotifications = pendingNotifications.filter(function(item) {
+          var kind = item && item.extra && item.extra.kind;
+          return kind === "task-reminder" || kind === "focus-transition" || kind === "focus-immediate";
+        });
+        if (ownedPendingNotifications.length) {
+          await LN.cancel({ notifications: ownedPendingNotifications.map(function(item) {
             return { id: item.id };
           }) });
         }
@@ -13319,6 +13323,26 @@ async function _setCapacitorNotificationsEnabled(enabled) {
       } catch (cancelError) {
         // Do not report "disabled" while native alarms may still be queued.
         await _setNotificationsPrefWithLock(wasEnabled);
+        if (wasEnabled) {
+          var restored = false;
+          try {
+            var remindersRestored = await _queueAllTaskReminderSync() === true;
+            var focusRestored = true;
+            if (typeof _focusTimer !== "undefined" && _focusTimer
+                && _focusTimer.running && _focusTimer.mode === "pomodoro"
+                && typeof _scheduleFocusPhaseNotification === "function") {
+              focusRestored = await _scheduleFocusPhaseNotification() === true;
+            }
+            restored = remindersRestored && focusRestored;
+          } catch (restoreError) {
+            console.error("Could not fully restore notifications after a partial cancellation:", restoreError);
+          }
+          if (typeof _recordTaskReminderSyncResult === "function")
+            _recordTaskReminderSyncResult(restored);
+          else
+            _taskReminderSyncStatus = restored;
+          _updateNotifToggleUI();
+        }
         throw cancelError;
       }
     }
@@ -13358,7 +13382,11 @@ async function _toggleCapacitorNotifications() {
   // of treating the default stored preference as an instruction to switch off.
   var newValue = permission && permission.display === "granted" ? !pref.enabled : true;
   var ok = await _setCapacitorNotificationsEnabled(newValue);
-  return { enabled: newValue, ok: ok };
+  return {
+    enabled: _getNotificationsPref().enabled,
+    requestedEnabled: newValue,
+    ok: ok
+  };
 }
 
 /* فك قفل الصوت (Web Audio Unlock) */
@@ -13719,9 +13747,12 @@ function toggleNotifications() {
     _toggleCapacitorNotifications().then(function(result) {
       _updateNotifToggleUI();
       if (!result.ok) {
-        showAlertModal("الإشعارات", result.enabled
+        var failureMessage = result.requestedEnabled
           ? "لم يُمنح إذن الإشعارات أو تعذرت جدولة التنبيهات. يمكنك المحاولة مجددًا من هذا الزر."
-          : "تم إيقاف الإشعارات، لكن تعذر إلغاء جميع التنبيهات السابقة.");
+          : (result.enabled
+            ? "تعذر إلغاء جميع تنبيهات التطبيق؛ بقي الإعداد مفعّلًا وأُعيدت محاولة استعادة التذكيرات. حاول الإيقاف مجددًا."
+            : "تعذر التحقق من إلغاء جميع التنبيهات السابقة. راجع إعدادات إشعارات Android قبل الاعتماد على الإيقاف.");
+        showAlertModal("الإشعارات", failureMessage);
         return;
       }
       showToast(result.enabled ? "🔔 الإشعارات مفعّلة" : "🔕 الإشعارات معطّلة");
