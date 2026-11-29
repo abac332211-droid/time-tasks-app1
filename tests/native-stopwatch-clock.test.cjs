@@ -1015,3 +1015,84 @@ test('cancelling Android Finish keeps its action identity and remainder, then re
   assert.deepEqual(attachedTokens, [UUID_NEW_SESSION],
     'a new run attaches only the new token, never the cancelled action token');
 });
+
+
+test('native timer pauses at its last trusted duration after reboot instead of counting an estimated interval', async () => {
+  const token = '11111111-1111-4111-8111-111111111111';
+  const timer = {
+    running: true,
+    startedAt: 1_700_000_000_000,
+    baseElapsed: 45,
+    nativeClockActive: true,
+    nativeRestorePending: true,
+    nativeBootMismatch: false,
+    clockAdjusted: false,
+    nativeSessionToken: token,
+    nativeAnchorElapsedRealtimeMs: 120_000,
+    nativeAnchorBootCount: 17,
+    nativeAnchorBaseMs: 45_250
+  };
+  let savedState = null;
+  let stoppedTokens = [];
+  let stopDisplayCalls = 0;
+  let renderCalls = 0;
+  const sandbox = {
+    _focusTimer: timer,
+    _focusElapsedRemainderMs: 250,
+    _nativeStopwatchSyncPromise: null,
+    _nativeStopwatchSyncInFlight: false,
+    _nativeStopwatchPlugin: () => ({}),
+    _withStopwatchTransactionLock: callback => Promise.resolve().then(callback),
+    _readNativeStopwatchClock: async () => ({
+      elapsedRealtimeMs: 70_000,
+      bootCountAvailable: true,
+      bootCount: 18,
+      wallTimeMs: 1_700_000_500_000
+    }),
+    _captureFocusTimerClockState: () => ({
+      timer: { ...timer },
+      remainderMs: sandbox._focusElapsedRemainderMs
+    }),
+    _restoreFocusTimerClockState: previous => {
+      Object.assign(timer, previous.timer);
+      sandbox._focusElapsedRemainderMs = previous.remainderMs;
+    },
+    _stopDisplayTick: () => { stopDisplayCalls++; },
+    _clearFocusTimerClock: () => {},
+    _saveFocusTimer: () => {
+      savedState = JSON.parse(JSON.stringify(timer));
+      return true;
+    },
+    _stopNativeStopwatchForegroundService: sessionToken => {
+      stoppedTokens.push(sessionToken);
+      return Promise.resolve(true);
+    },
+    _renderFocusTimer: () => { renderCalls++; }
+  };
+
+  for (const name of [
+    '_computeNativeFocusElapsedMs',
+    '_markNativeFocusClockUntrusted',
+    '_refreshNativeStopwatchClock'
+  ]) {
+    vm.runInNewContext(extractFunction(name), sandbox);
+  }
+
+  assert.equal(await sandbox._refreshNativeStopwatchClock(true), false);
+  assert.equal(timer.running, false);
+  assert.equal(timer.startedAt, null);
+  assert.equal(timer.nativeClockActive, false);
+  assert.equal(timer.nativeRestorePending, false);
+  assert.equal(timer.nativeBootMismatch, true);
+  assert.equal(timer.clockAdjusted, true);
+  assert.equal(timer.baseElapsed, 45,
+    'reboot handling must retain the last trusted base and not add speculative time');
+  assert.equal(savedState.running, false);
+  assert.equal(savedState.baseElapsed, 45);
+  assert.equal(savedState.nativeBootMismatch, true);
+  assert.deepEqual(stoppedTokens, [token]);
+  assert.equal(stopDisplayCalls, 1);
+  assert.equal(renderCalls, 1);
+  assert.equal(sandbox._nativeStopwatchSyncPromise, null);
+  assert.equal(sandbox._nativeStopwatchSyncInFlight, false);
+});
