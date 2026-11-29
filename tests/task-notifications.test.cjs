@@ -41,11 +41,12 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
+function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failCancelTimes = 0, partialCancelFailure = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
   const calls = { cancel: [], schedule: [], createChannel: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
   let scheduleAttempts = 0;
+  let cancelAttempts = 0;
   const LN = {
     async getPending() {
       return { notifications: currentPending.map((item) => ({ ...item })) };
@@ -53,7 +54,17 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     async cancel(options) {
       const ids = (options.notifications || []).map((item) => item.id);
       calls.cancel.push(ids);
-      if (failCancelAll) throw new Error('simulated pending cancellation failure');
+      cancelAttempts++;
+      if (failCancelAll || cancelAttempts <= failCancelTimes) {
+        if (partialCancelFailure) {
+          let removedOne = false;
+          currentPending = currentPending.filter((item) => {
+            if (!removedOne && ids.includes(item.id)) { removedOne = true; return false; }
+            return true;
+          });
+        }
+        throw new Error('simulated pending cancellation failure');
+      }
       currentPending = currentPending.filter((item) => !ids.includes(item.id));
     },
     async createChannel(channel) {
@@ -383,7 +394,7 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   assert.deepEqual(harness.pending(), []);
 });
 
-test('failed Capacitor 6 pending-notification cancellation restores the prior enabled preference', async () => {
+test('failed pending-notification cancellation restores the prior enabled preference', async () => {
   const harness = makeNotificationHarness({
     enabled: true,
     failCancelAll: true,
@@ -402,6 +413,57 @@ test('failed Capacitor 6 pending-notification cancellation restores the prior en
   assert.deepEqual(harness.pending().map((item) => item.id), [777, 2000000000]);
   assert.equal(harness.calls.cancelAll, 0);
   assert.deepEqual(harness.calls.cancel, [[777, 2000000000]]);
+});
+
+test('partial cancellation restores task and active Pomodoro notifications and reports the stored preference', async () => {
+  const task = { id: 64, name: 'مهمة تستعاد', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const taskId = loadFunctions(['_taskNotificationId'])._taskNotificationId(task.id);
+  const taskAt = new Date(2099, 11, 31, 23, 59);
+  const harness = makeNotificationHarness({
+    enabled: true,
+    android: true,
+    exactAlarm: 'denied',
+    failCancelTimes: 1,
+    partialCancelFailure: true,
+    tasks: [task],
+    pending: [
+      { id: 2000000000, title: 'انتهاء التركيز', body: 'مرحلة التركيز', schedule: { at: new Date(Date.now() + 120000), allowWhileIdle: true }, extra: { kind: 'focus-transition', channelVersion: 'v1' } },
+      { id: taskId, title: 'تذكير بمهمة', body: task.name, schedule: { at: taskAt, allowWhileIdle: true }, extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle', exactAlarmMode: 'inexact', channelVersion: 'v1' } }
+    ]
+  });
+  harness.context._focusTimer = { running: true, mode: 'pomodoro', phase: 'work', sessionStartAt: Date.now() };
+  harness.context._phaseTargetSec = () => 300;
+  harness.context._getElapsedSec = () => 30;
+  harness.context._updateNotifToggleUI = () => {};
+  let fns;
+  harness.context._queueAllTaskReminderSync = () => fns._syncAllTaskNotifications();
+  fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_ensureAndroidNotificationChannels',
+    '_scheduleNativeLocalNotifications',
+    '_taskNotificationId',
+    '_taskReminderAt',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications',
+    '_recordTaskReminderSyncResult',
+    '_scheduleFocusPhaseNotification',
+    '_setNotificationsPrefWithLock',
+    '_setCapacitorNotificationsEnabled',
+    '_toggleCapacitorNotifications'
+  ], harness.context);
+
+  const result = await fns._toggleCapacitorNotifications();
+  assert.equal(result.ok, false);
+  assert.equal(result.requestedEnabled, false);
+  assert.equal(result.enabled, true, 'the returned state must be the preference actually persisted after rollback');
+  assert.equal(harness.context.preference, true);
+  assert.deepEqual(harness.pending().map(item => item.id).sort((a, b) => a - b), [taskId, 2000000000]);
+  assert.deepEqual(harness.calls.cancel, [[2000000000, taskId], [taskId]]);
+  assert.equal(harness.calls.schedule.filter(item => item.id === 2000000000).length, 1,
+    'the active Pomodoro deadline is restored after partial cancellation');
 });
 
 
