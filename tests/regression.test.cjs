@@ -73,10 +73,12 @@ test('inline application and service worker JavaScript parse', () => {
 });
 
 test('application, package, and PWA cache versions agree', () => {
-  assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.0<\/title>/);
-  assert.match(appScript, /const APP_VERSION = "2\.9\.0";/);
-  assert.equal(pkg.version, '2.9.0');
-  assert.match(sw, /timetasks-cache-v2\.9\.0/);
+  assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
+  assert.match(appScript, /const APP_VERSION = "2\.9\.1";/);
+  assert.equal(pkg.version, '2.9.1');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.match(sw, /timetasks-cache-v2\.9\.1/);
 });
 
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
@@ -1369,7 +1371,16 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.doesNotMatch(apk, /run: npm install/);
   assert.match(apk, /permissions:\s*\n\s*contents: read/);
   assert.match(release, /actions\/setup-java@v6/);
+  assert.match(apk, /java-version:\s*'21'/, 'Capacitor 7 Debug builds use JDK 21');
+  assert.match(release, /java-version:\s*'21'/, 'Capacitor 7 Release builds use JDK 21');
+  assert.doesNotMatch(apk + release, /java-version:\s*'17'/);
   assert.doesNotMatch(apk + release, /actions\/setup-java@v5/);
+  assert.match(apk, /SCHEDULE_EXACT_ALARM/);
+  assert.match(apk, /USE_EXACT_ALARM/);
+  assert.match(release, /FOREGROUND_SERVICE_SPECIAL_USE/);
+  assert.match(release, /PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
+  assert.match(release, /SCHEDULE_EXACT_ALARM/);
+  assert.match(release, /USE_EXACT_ALARM/);
   assert.match(release, /name: Run regression tests/);
   assert.match(release, /run: npm test/);
   assert.match(release, /name: Install dependencies from lockfile/);
