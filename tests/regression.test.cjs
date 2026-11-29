@@ -4242,7 +4242,7 @@ test('a checklist persistence failure can be retried without losing the draft', 
 // Exercise the real import confirmation callback and the production
 // _restoreStorageSnapshot rollback engine together. Inject one secondary import
 // write failure, then optionally fail a compensating restore write.
-function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
+function createImportPreviewFailureHarness({ rollbackFails = false, failAt = 'secondary' } = {}) {
   const keys = {
     main: 'main',
     focusSessions: 'focus-sessions',
@@ -4283,7 +4283,8 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
   ];
   const values = new Map(propertyToKey.map(([property, key]) => [key, original[property]]));
   values.set(keys.preImport, 'previous-undo-snapshot');
-  let failSecondaryWrite = true;
+  let failPrimaryWrite = failAt === 'primary';
+  let failSecondaryWrite = failAt === 'secondary';
   let confirmCallback = null;
   let confirmationPromise = null;
   let promptCallback = null;
@@ -4334,6 +4335,10 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     localStorage: {
       getItem(key) { return values.has(key) ? values.get(key) : null; },
       setItem(key, value) {
+        if (key === keys.main && failPrimaryWrite) {
+          failPrimaryWrite = false;
+          throw new Error('simulated primary main-record write failure');
+        }
         if (key === keys.focusSessions && failSecondaryWrite) {
           failSecondaryWrite = false;
           throw new Error('simulated secondary collection write failure');
@@ -4390,6 +4395,44 @@ test('real import preview path rolls back after a secondary collection write fai
   ]) {
     assert.equal(harness.values.get(key), harness.original[property],
       property + ' must match its exact pre-import value after rollback');
+  }
+  assert.equal(harness.values.has(harness.keys.importMarker), false);
+  assert.equal(harness.values.get(harness.keys.preImport), 'previous-undo-snapshot');
+  assert.equal(harness.sandbox.storageRecoveryRequired, false);
+  assert.equal(harness.sandbox.reloaded, undefined);
+  assert.ok(harness.alerts.some(args => /فشل الاستعادة/.test(args[0])));
+});
+
+test('real import preview path rolls back all collections when the primary main-record write fails', async () => {
+  const harness = createImportPreviewFailureHarness({ failAt: 'primary' });
+  harness.sandbox.showImportPreview({
+    appVersion: '2.9.1',
+    exportedAt: '2026-11-29',
+    data: {
+      settings: { firstUseDate: '2026-11-29', operationalDayStart: 4 },
+      tasks: [{ id: 2, name: 'Imported task', status: 'pending', type: 'معرفية' }],
+      dailyLogs: [],
+      focusSessions: []
+    }
+  });
+  const callbacks = harness.getCallbacks();
+  await callbacks.confirmationPromise;
+  const confirmed = harness.getCallbacks();
+  assert.equal(typeof confirmed.promptCallback, 'function');
+  await confirmed.promptCallback('استبدال');
+
+  for (const [property, key] of [
+    ['main', harness.keys.main],
+    ['focusSessions', harness.keys.focusSessions],
+    ['focusTimer', harness.keys.focusTimer],
+    ['mentalInbox', harness.keys.mentalInbox],
+    ['thoughts', harness.keys.thoughts],
+    ['projects', harness.keys.projects],
+    ['focusSettings', harness.keys.focusSettings],
+    ['notifications', harness.keys.notifications]
+  ]) {
+    assert.equal(harness.values.get(key), harness.original[property],
+      property + ' must remain at its exact pre-import value after a primary write failure');
   }
   assert.equal(harness.values.has(harness.keys.importMarker), false);
   assert.equal(harness.values.get(harness.keys.preImport), 'previous-undo-snapshot');
