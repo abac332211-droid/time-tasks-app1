@@ -736,8 +736,8 @@ test('an Android ScheduleResult warning is recorded as inexact rather than exact
   assert.equal(await fns._syncAllTaskNotifications(), true,
     'the notification exists, but its precision must be degraded rather than reported as exact');
   assert.equal(harness.calls.schedule[0].isExactNotification, true);
-  assert.equal(harness.context._nativeNotificationPrecisionState, 'inexact');
-  assert.ok(harness.context._nativeNotificationScheduleWarning);
+  assert.equal(harness.context.window._nativeNotificationPrecisionState, 'inexact');
+  assert.ok(harness.context.window._nativeNotificationScheduleWarning);
 });
 
 test('Android Pomodoro scheduling uses inexact fallback without asking for exact-alarm access', async () => {
@@ -828,7 +828,7 @@ test('Android task reminder preserves an inexact notification when exact-alarm s
   assert.equal(harness.calls.changeExactNotificationSetting, 0);
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].isExactNotification, false);
-  assert.equal(harness.context._nativeExactAlarmAccessState, 'unavailable');
+  assert.equal(harness.context.window._nativeExactAlarmAccessState, 'unavailable');
 });
 
 test('explicit exact-alarm settings flow honors denial and keeps the approximate fallback', async () => {
