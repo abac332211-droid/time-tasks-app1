@@ -116,6 +116,11 @@ jobs:
           PERMISSIONS="$("$AAPT" dump permissions "$APK")"
           printf '%s\n' "$PERMISSIONS"
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
+          grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"
+          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::USE_EXACT_ALARM must not be added without a separate policy review"
+            exit 1
+          fi
           grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
           grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
           grep -q "android.permission.FOREGROUND_SERVICE" <<< "$PERMISSIONS"
