@@ -12599,13 +12599,29 @@ async function _checkAndroidExactAlarmAccess(LN) {
   if (!LN || typeof LN.checkExactNotificationSetting !== "function") {
     _nativeExactAlarmAccessState = "unavailable";
     _nativeNotificationPrecisionState = "inexact";
+    _nativeNotificationScheduleWarning = null;
     return false;
   }
-  var setting = await LN.checkExactNotificationSetting();
-  var granted = !!(setting && setting.exact_alarm === "granted");
-  _nativeExactAlarmAccessState = granted ? "granted" : "denied";
-  if (!granted) _nativeNotificationPrecisionState = "inexact";
-  return granted;
+  try {
+    var setting = await LN.checkExactNotificationSetting();
+    var granted = !!(setting && setting.exact_alarm === "granted");
+    _nativeExactAlarmAccessState = granted ? "granted" : "denied";
+    if (granted) {
+      if (!_nativeNotificationScheduleWarning) _nativeNotificationPrecisionState = "unknown";
+    } else {
+      _nativeNotificationPrecisionState = "inexact";
+      _nativeNotificationScheduleWarning = null;
+    }
+    return granted;
+  } catch (error) {
+    // A failed permission probe must not trigger the plugin's implicit Settings prompt.
+    // Explicitly schedule inexact notifications instead of losing the reminder entirely.
+    _nativeExactAlarmAccessState = "unavailable";
+    _nativeNotificationPrecisionState = "inexact";
+    _nativeNotificationScheduleWarning = null;
+    console.warn("Android exact-alarm access could not be checked; using inexact scheduling:", error);
+    return false;
+  }
 }
 
 function _updateExactAlarmAccessUI() {
@@ -12625,14 +12641,16 @@ function _updateExactAlarmAccessUI() {
     button.textContent = _nativeExactAlarmAccessState === "granted" ? "إدارة الإذن" : "السماح بالدقة";
   }
   if (!status) return;
-  if (_nativeNotificationPrecisionState === "inexact") {
-    status.textContent = "التنبيهات مجدولة بوقت تقريبي؛ منح إذن «المنبهات والتذكيرات» يسمح بجدولة أدق.";
-  } else if (_nativeExactAlarmAccessState === "granted") {
-    status.textContent = "إذن «المنبهات والتذكيرات» متاح. ستُطلب الجدولة الدقيقة، مع إظهار أي تحذير من النظام.";
-  } else if (_nativeExactAlarmAccessState === "unavailable") {
+  if (_nativeExactAlarmAccessState === "unavailable") {
     status.textContent = "تعذر التحقق من إذن المنبهات الدقيقة؛ سيستخدم التطبيق الجدولة التقريبية احتياطيًا.";
   } else if (_nativeExactAlarmAccessState === "denied") {
-    status.textContent = "لم يُمنح إذن المنبهات الدقيقة؛ ستبقى التنبيهات متاحة بوقت تقريبي.";
+    status.textContent = "لم يُمنح إذن المنبهات الدقيقة؛ ستبقى التنبيهات متاحة بوقت تقريبي وقد تتأخر.";
+  } else if (_nativeNotificationScheduleWarning) {
+    status.textContent = "أعاد Android تحذيرًا بأن تنبيهًا واحدًا أو أكثر جُدول بوقت تقريبي؛ راجع إذن المنبهات والتذكيرات.";
+  } else if (_nativeExactAlarmAccessState === "granted") {
+    status.textContent = "إذن «المنبهات والتذكيرات» متاح؛ ستُجدول التنبيهات بدقة ما لم يُرجع النظام تحذيرًا.";
+  } else if (_nativeNotificationPrecisionState === "inexact") {
+    status.textContent = "سيستخدم التطبيق الجدولة التقريبية وقد تتأخر التنبيهات.";
   } else {
     status.textContent = "جارٍ التحقق من إذن المنبهات والتذكيرات…";
   }
