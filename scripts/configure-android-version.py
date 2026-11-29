@@ -46,14 +46,32 @@ def configure(root: Path) -> tuple[str, int]:
         raise ValueError("Could not find APP_VERSION in index.html")
 
     sw = sw_path.read_text(encoding="utf-8")
-    cache_match = re.search(r'\bconst\s+CACHE_NAME\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;', sw)
-    if not cache_match:
-        raise ValueError("Could not find the versioned TimeTasks cache in sw.js")
+    # Workers now use a versioned prefix plus a unique per-worker cache ID.
+    # Keep compatibility with the fixed CACHE_NAME format on older branches.
+    prefix_match = re.search(
+        r'\bconst\s+CACHE_VERSION_PREFIX\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;',
+        sw,
+    )
+    legacy_cache_match = re.search(
+        r'\bconst\s+CACHE_NAME\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;',
+        sw,
+    )
+    cache_value = prefix_match.group(1) if prefix_match else (
+        legacy_cache_match.group(1) if legacy_cache_match else None
+    )
+    if cache_value is None:
+        raise ValueError("Could not find the versioned TimeTasks cache prefix in sw.js")
+    version_match = re.match(
+        r'(0|[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-.+)?\Z',
+        cache_value,
+    )
+    if not version_match:
+        raise ValueError(f"Could not parse app version from TimeTasks cache value: {cache_value!r}")
 
     versions = {
         "package.json": package_version,
         "index.html": app_match.group(1),
-        "sw.js": cache_match.group(1),
+        "sw.js": version_match.group(1),
     }
     if len(set(versions.values())) != 1:
         details = ", ".join(f"{name}={value}" for name, value in versions.items())

@@ -922,6 +922,12 @@ test('non-owner page cannot write main, timer or Pomodoro sessions while a Stopw
       });
     }, tx);
     await pageA.waitForFunction(() => window._ownerLockReady === true, null, { timeout: 5000 });
+    // Drain the owner write's storage event before deliberately re-seeding
+    // the non-owner page's baselines for the recovery assertion.
+    await pageB.waitForFunction(() =>
+      !!(_secondaryStorageConflicts && _secondaryStorageConflicts[FOCUS_TIMER_KEY]),
+      null, { timeout: 5000 }
+    );
 
     const before = await pageB.evaluate(transaction => {
       _focusTimer.pendingStopwatchTransaction = transaction;

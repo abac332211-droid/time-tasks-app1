@@ -43,6 +43,18 @@ test('Android version config follows matching app, package, and service-worker v
   assert.match(gradle, /versionName "2\.9\.1"/);
 });
 
+test('Android version config accepts an isolated per-worker cache prefix', (t) => {
+  const f = fixture();
+  t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(f.root, 'sw.js'),
+    "const CACHE_VERSION_PREFIX = 'timetasks-cache-v2.9.1-r1';\n"
+    + "const CACHE_NAME = CACHE_VERSION_PREFIX + '-' + CACHE_INSTANCE_ID;");
+
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /versionName=2\\.9\\.1 versionCode=2009001/);
+});
+
 test('Android version config rejects mismatched source versions without changing Gradle', (t) => {
   const f = fixture({ packageVersion: '2.9.1', appVersion: '2.9.0', cacheVersion: '2.9.1' });
   t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
