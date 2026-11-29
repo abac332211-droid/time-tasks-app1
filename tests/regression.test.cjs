@@ -3910,3 +3910,75 @@ test('untrusted GitHub workflows limit token access to the required build steps'
   assert.ok(release.includes('name: android-release'));
 });
 
+
+
+test('checklist edits stay in draft and do not mutate the task before save', () => {
+  const task = { id: 41, checklist: [{ text: 'قديم', done: false }] };
+  const sandbox = {
+    tasks: [task],
+    _activeChecklistTaskId: 41,
+    _draftChecklist: [{ text: 'قديم', done: false }],
+    _isTaskStorageLockHeld: () => true,
+    _isFocusCommitBlocked: () => false,
+    _renderChecklistModal: () => {},
+    showToast: () => {},
+    document: {
+      getElementById(id) {
+        if (id !== 'checklistAddInput') return null;
+        return { value: 'جديد' };
+      }
+    }
+  };
+  vm.runInNewContext([
+    extractFunction('_checklistToggle'),
+    extractFunction('_checklistDelete'),
+    extractFunction('_checklistAdd')
+  ].join('\n'), sandbox);
+
+  sandbox._checklistToggle(0);
+  sandbox._checklistAdd();
+  sandbox._checklistDelete(0);
+
+  assert.deepEqual(task.checklist, [{ text: 'قديم', done: false }],
+    'the persisted task remains unchanged while the modal is open');
+  assert.deepEqual(sandbox._draftChecklist, [{ text: 'جديد', done: false }],
+    'all edits are applied only to the draft');
+});
+
+test('failed checklist save restores the original task array and checklist', () => {
+  const task = { id: 42, checklist: [{ text: 'قديم', done: false }] };
+  const originalTasks = [task];
+  const sandbox = {
+    tasks: originalTasks,
+    _activeChecklistTaskId: 42,
+    _draftChecklist: [{ text: 'قديم', done: true }, { text: 'جديد', done: false }],
+    _isTaskStorageLockHeld: () => true,
+    saveData: () => false,
+    showAlertModal: () => {}
+  };
+  vm.runInNewContext(extractFunction('_saveChecklistDraft'), sandbox);
+
+  assert.equal(sandbox._saveChecklistDraft(), false);
+  assert.strictEqual(sandbox.tasks, originalTasks);
+  assert.strictEqual(sandbox.tasks[0], task);
+  assert.deepEqual(task.checklist, [{ text: 'قديم', done: false }]);
+});
+
+test('successful checklist save commits the candidate after saveData verifies it', () => {
+  const task = { id: 43, checklist: [{ text: 'قديم', done: false }] };
+  const sandbox = {
+    tasks: [task],
+    _activeChecklistTaskId: 43,
+    _draftChecklist: [{ text: 'قديم', done: true }, { text: 'جديد', done: false }],
+    _isTaskStorageLockHeld: () => true,
+    saveData: () => true
+  };
+  vm.runInNewContext(extractFunction('_saveChecklistDraft'), sandbox);
+
+  assert.equal(sandbox._saveChecklistDraft(), true);
+  assert.notStrictEqual(sandbox.tasks[0], task);
+  assert.deepEqual(sandbox.tasks[0].checklist, sandbox._draftChecklist || [
+    { text: 'قديم', done: true }, { text: 'جديد', done: false }
+  ]);
+  assert.equal(sandbox._draftChecklist, null);
+});
