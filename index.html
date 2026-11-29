@@ -3815,6 +3815,26 @@ function openChecklistModal(taskId) {
   _renderChecklistModal();
 }
 
+function _saveChecklistDraft() {
+  if (!_isTaskStorageLockHeld()) return false;
+  var originalTasks = tasks;
+  var candidateTasks = originalTasks.map(function(task) {
+    if (!task || task.id !== _activeChecklistTaskId) return task;
+    return Object.assign({}, task, {
+      checklist: JSON.parse(JSON.stringify(_draftChecklist || []))
+    });
+  });
+  tasks = candidateTasks;
+  var saved = false;
+  try {
+    saved = saveData() === true;
+  } finally {
+    if (!saved) tasks = originalTasks;
+  }
+  if (saved) _draftChecklist = null;
+  return saved;
+}
+
 function _renderChecklistModal() {
   var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
   if (!t) { _draftChecklist = null; closeModal(); return; }
@@ -3894,22 +3914,8 @@ function _renderChecklistModal() {
   saveBtn.textContent = 'حفظ وإغلاق';
   saveBtn.onclick = function() {
     return _withTaskStorageLock(function() {
-      var originalTasks = tasks;
-      var candidateTasks = originalTasks.map(function(task) {
-        if (!task || task.id !== _activeChecklistTaskId) return task;
-        return Object.assign({}, task, {
-          checklist: JSON.parse(JSON.stringify(_draftChecklist || []))
-        });
-      });
-      tasks = candidateTasks;
-      var saved = false;
-      try {
-        saved = saveData() === true;
-      } finally {
-        if (!saved) tasks = originalTasks;
-      }
+      var saved = _saveChecklistDraft();
       if (saved) {
-        _draftChecklist = null;
         closeModal();
         renderAll();
         showToast('☑️ حُفظت القائمة');
