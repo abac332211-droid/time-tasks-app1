@@ -900,8 +900,8 @@ test('Android falls back safely when dedicated notification channel creation fai
 
   assert.equal(result.ok, true,
     'channel failure must use the plugin default channel instead of preventing reminder delivery');
-  assert.equal(harness.calls.createChannel.length, 1,
-    'the first rejected createChannel short-circuits channel setup');
+  assert.equal(harness.calls.createChannel.length, 2,
+    'both dedicated channels are attempted before Promise.all reports a channel failure');
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].channelId, undefined);
   assert.equal(harness.calls.schedule[0].extra.channelVersion, 'default');
