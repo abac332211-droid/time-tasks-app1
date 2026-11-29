@@ -109,6 +109,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
 }
 
 const reminderFunctions = [
+  '_updateExactAlarmAccessUI',
   '_isAndroidLocalNotificationPlatform',
   '_checkAndroidExactAlarmAccess',
   '_scheduleNativeLocalNotifications',
@@ -644,6 +645,7 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     } } } }
   };
   const fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
