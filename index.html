@@ -13374,6 +13374,10 @@ window._exactAlarmSettingsFlowInProgress = false;
 var _androidExactAlarmReturnSyncPromise = null;
 window._capacitorAppStateListenerRegistered = false;
 window._capacitorAppStateListenerRegistrationPending = false;
+// Keep POST_NOTIFICATIONS separate from the exact-alarm special app access.
+// A null baseline causes one safe reconciliation on the first native resume.
+if (typeof window._nativeDisplayNotificationPermissionState === "undefined")
+  window._nativeDisplayNotificationPermissionState = null;
 
 function _setupCapacitorAppStateListener() {
   if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()) return false;
@@ -13411,19 +13415,26 @@ function _syncAndroidNotificationAccessAfterForegroundReturn(nativeResumeEvent) 
   }
   if (_androidExactAlarmReturnSyncPromise) return _androidExactAlarmReturnSyncPromise;
 
-  var previousState = window._nativeExactAlarmAccessState;
+  var previousExactAlarmState = window._nativeExactAlarmAccessState;
+  var previousDisplayPermissionState = window._nativeDisplayNotificationPermissionState;
   _androidExactAlarmReturnSyncPromise = Promise.resolve().then(async function() {
     var LN = window.Capacitor.Plugins.LocalNotifications;
     var exactAccess = await _checkAndroidExactAlarmAccess(LN);
+    var displayPermission = await LN.checkPermissions();
+    var displayPermissionState = displayPermission && typeof displayPermission.display === "string"
+      ? displayPermission.display : "unavailable";
+    window._nativeDisplayNotificationPermissionState = displayPermissionState;
     _updateExactAlarmAccessUI();
 
-    var permissionChanged = previousState === "granted"
+    var exactPermissionChanged = previousExactAlarmState === "granted"
       ? exactAccess !== true
       : exactAccess === true;
-    if (!permissionChanged) return true;
+    var displayPermissionChanged = previousDisplayPermissionState !== displayPermissionState;
+    if (!exactPermissionChanged && !displayPermissionChanged) return true;
 
-    var displayPermission = await LN.checkPermissions();
-    if (!displayPermission || displayPermission.display !== "granted") {
+    if (displayPermissionState !== "granted") {
+      // _syncAllTaskNotifications removes the app-owned task reminders when POST_NOTIFICATIONS
+      // is not granted. The focus alarm is separate and must also be removed.
       await _queueAllTaskReminderSync();
       if (typeof _cancelFocusPhaseNotification === "function")
         await _cancelFocusPhaseNotification();
@@ -13431,13 +13442,14 @@ function _syncAndroidNotificationAccessAfterForegroundReturn(nativeResumeEvent) 
       return false;
     }
 
-    // Permission changes must not override the user's notification preference.
+    // Reconcile task alarms even when the user preference is off, so stale alarms
+    // are removed. Never re-enable the user's preference as a side effect of a grant.
+    var remindersOk = await _queueAllTaskReminderSync();
     if (!_getNotificationsPref().enabled) {
       _updateNotifToggleUI();
-      return true;
+      return remindersOk === true;
     }
 
-    var remindersOk = await _queueAllTaskReminderSync();
     var focusOk = true;
     if (_focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro")
       focusOk = await _scheduleFocusPhaseNotification();
@@ -13449,7 +13461,7 @@ function _syncAndroidNotificationAccessAfterForegroundReturn(nativeResumeEvent) 
     }
     return true;
   }).catch(function(error) {
-    console.warn("Android exact-alarm permission reconciliation on foreground return failed:", error);
+    console.warn("Android notification permission reconciliation on foreground return failed:", error);
     _updateExactAlarmAccessUI();
     return false;
   }).finally(function() {
