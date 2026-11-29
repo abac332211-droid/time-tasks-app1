@@ -12737,6 +12737,13 @@ async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAc
   var scheduledIds = new Set(scheduled.map(function(item) { return item && item.id; }));
   var allScheduled = requested.every(function(item) { return scheduledIds.has(item.id); });
   var warning = !!scheduleWarning;
+  if (android && scheduleWarning && !allScheduled) {
+    try {
+      await LN.cancel({ notifications: requested.map(function(item) { return { id: item.id }; }) });
+    } catch (cancelError) {
+      console.error("Could not cancel a partially confirmed inexact fallback:", cancelError);
+    }
+  }
 
   if (android || unknownNative) {
     window._nativeNotificationPrecisionState = android && exactGranted && !warning ? "exact" : "inexact";
@@ -13286,13 +13293,15 @@ function _sendNotification(title, body) {
   _doVibrate([200, 100, 200, 100, 300]);
 }
 
+window._exactAlarmSettingsFlowInProgress = false;
 var _androidExactAlarmReturnSyncPromise = null;
 
 function _syncAndroidNotificationAccessAfterForegroundReturn() {
   if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()
       || typeof document === "undefined" || document.visibilityState !== "visible"
       || storageRecoveryRequired || _startupStopwatchRecoveryInFlight
-      || _startupResetRecoveryInFlight || !_appInitCompleted) {
+      || _startupResetRecoveryInFlight || !_appInitCompleted
+      || window._exactAlarmSettingsFlowInProgress === true) {
     return Promise.resolve(false);
   }
   if (_androidExactAlarmReturnSyncPromise) return _androidExactAlarmReturnSyncPromise;
@@ -13382,6 +13391,7 @@ function configureExactAlarmAccess() {
     "السماح بالتنبيهات الدقيقة",
     "يستخدم TimeTasks هذا الإذن لمحاولة إيصال تنبيه نهاية جلسة التركيز وتذكير المهمة في الموعد المحدد، حتى عند خمول الجهاز. سيحوّلك Android إلى إعداد «المنبهات والتذكيرات». الإذن اختياري؛ عند رفضه ستظل التنبيهات مجدولة بوقت تقريبي وقد تتأخر.",
     function() {
+      window._exactAlarmSettingsFlowInProgress = true;
       return Promise.resolve().then(function() {
         return LN.changeExactNotificationSetting();
       }).then(async function() {
@@ -13406,6 +13416,8 @@ function configureExactAlarmAccess() {
         console.warn("Exact-alarm settings flow failed:", error);
         showAlertModal("دقة التنبيهات", "تعذر فتح إعدادات المنبهات أو التحقق من النتيجة. ستظل الجدولة التقريبية متاحة.");
         return false;
+      }).finally(function() {
+        window._exactAlarmSettingsFlowInProgress = false;
       });
     }
   );
