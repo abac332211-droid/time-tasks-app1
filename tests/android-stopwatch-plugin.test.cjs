@@ -28,6 +28,15 @@ function run(root) { return spawnSync('python3', [script, '--root', root], { enc
 test('installs native elapsedRealtime clock plugin and specialUse foreground service', (t) => {
   const f = fixture(t), result = run(f.root);
   assert.equal(result.status, 0, result.stderr);
+  const soundPath = path.join(f.root, 'android', 'app', 'src', 'main', 'res', 'raw', 'timetasks_notification_v1.wav');
+  const sound = fs.readFileSync(soundPath);
+  assert.equal(sound.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(sound.subarray(8, 12).toString('ascii'), 'WAVE');
+  assert.equal(sound.readUInt16LE(22), 1, 'notification sound is mono');
+  assert.equal(sound.readUInt32LE(24), 16000, 'notification sound is 16 kHz');
+  assert.equal(sound.readUInt16LE(34), 16, 'notification sound uses 16-bit PCM');
+  assert.ok(sound.length > 5000 && sound.length < 20000);
+
   const activity = fs.readFileSync(path.join(f.java, 'MainActivity.java'), 'utf8');
   assert.match(activity, /registerPlugin\(StopwatchClockPlugin\.class\)/);
   assert.match(activity, /super\.onCreate\(savedInstanceState\)/);
@@ -99,11 +108,15 @@ test('configuration is idempotent', (t) => {
   const beforeManifest = fs.readFileSync(manifestPath, 'utf8');
   const receiverPath = path.join(f.java, 'StopwatchNotificationActionReceiver.java');
   const beforeReceiver = fs.readFileSync(receiverPath, 'utf8');
+  const soundPath = path.join(f.root, 'android', 'app', 'src', 'main', 'res', 'raw', 'timetasks_notification_v1.wav');
+  const beforeSound = fs.readFileSync(soundPath);
   const second = run(f.root);
   assert.equal(second.status, 0, second.stderr);
   assert.equal(fs.readFileSync(activityPath, 'utf8'), beforeActivity);
   assert.equal(fs.readFileSync(manifestPath, 'utf8'), beforeManifest);
   assert.equal(fs.readFileSync(receiverPath, 'utf8'), beforeReceiver);
+  assert.deepEqual(fs.readFileSync(soundPath), beforeSound,
+    'the generated notification sound must be stable across repeated configuration');
 });
 
 test('rejects ambiguous Android namespace', (t) => {
