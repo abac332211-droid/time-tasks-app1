@@ -4306,7 +4306,7 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     storageRecoveryRequired: false,
     escapeHTML: value => String(value),
     todayStr: () => '2026-11-29',
-    isValidCalendarDate: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value),
+    isValidCalendarDate: value => /^\d{4}-\d{2}-\d{2}$/.test(value),
     validateV2: data => !!data && data.schemaVersion === 2
       && Array.isArray(data.tasks) && Array.isArray(data.dailyLogs),
     _hasPersistedPendingStopwatchTransaction: () => false,
