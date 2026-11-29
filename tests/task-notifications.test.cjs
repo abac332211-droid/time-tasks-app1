@@ -660,7 +660,10 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     _getElapsedSec: () => 300,
     window: { Capacitor: { Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'granted' }),
-      schedule: async value => { calls.scheduled = value.notifications[0]; }
+      schedule: async value => {
+        calls.scheduled = value.notifications[0];
+        return { notifications: value.notifications.map(({ id }) => ({ id })) };
+      }
     } } } }
   };
   const fns = loadFunctions([
