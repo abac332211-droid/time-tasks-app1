@@ -1329,3 +1329,12 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - **رأس المصدر قبل إصلاح POST:** `0d1f5af4cdb42c7bb4c8e7939bf3dc2796ecb0a0` — PWA/Chromium 606/606؛ Android Debug كان ما يزال قيد البناء حينها؛ Dependency audit ناجح بصفر ثغرات.
 - **الرأس الجديد بعد الإصلاح:** ينتظر تشغيل PWA وAndroid Debug وDependency Audit. لا تُنقل نتائج الرأس السابق إلى هذا الرأس الجديد.
 - **بوابات الإصدار:** مراجعة مستقلة، Release موقّع، واختبار هاتف حقيقي في النهاية فقط.
+
+## 2026-11-29 — تقوية بوابة Manifest في Release الموقّع
+
+- **التغيير:** أضيف إلى `.github/workflows/build-release-apk.yml` تحقق صريح من `SCHEDULE_EXACT_ALARM` ورفض `USE_EXACT_ALARM`، مع التحقق من `FOREGROUND_SERVICE` و`FOREGROUND_SERVICE_SPECIAL_USE` ونوع خدمة `specialUse` وبيانات subtype.
+- **الاختبار:** أضيفت تأكيدات static regression في `tests/regression.test.cjs` تمنع إزالة هذه الفحوص من Release workflow.
+- **الحماية باقية:** workflow لا يعمل إلا على `main` داخل بيئة `android-release` ويطابق بصمة شهادة الإنتاج؛ لم يتم تشغيله أو كشف أسرار التوقيع في فرع المراجعة.
+- **التحقق السابق قبل هذه الإضافة:** PWA على `644db18d49863be860110e4f8d576c2c817b4f95` اجتاز 609/609، وDependency audit نجح بصفر ثغرات؛ Android Debug كان لا يزال قيد Gradle. هذه النتائج ليست بديلاً عن CI على الرأس النهائي التالي.
+- **الرأس التالي:** ينتظر PWA وAndroid Debug وDependency audit بعد تعديل workflow واختباره.
+- **الهاتف:** ما زال آخر بوابة قبول، ولن يبدأ قبل نجاح هذه المراحل والمراجعة المستقلة وRelease الموقّع.
