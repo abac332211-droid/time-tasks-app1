@@ -20,6 +20,7 @@ on:
       - codex/pending-focus-commit-integrated-v1
       - codex/pending-focus-v2-writer-unification
       - codex/2.9.1-integrated-task-focus-cap8
+      - codex/android-exact-alarm-issue-33
   pull_request:
     branches:
       - main
@@ -35,6 +36,7 @@ on:
       - codex/pomodoro-credit-operation-ledger-v1
       - codex/pending-focus-commit-integrated-fix-v1
       - codex/security-npm-audit-2026-11-28
+      - codex/2.9.1-integrated-task-focus-cap8
 
 permissions:
   contents: read
