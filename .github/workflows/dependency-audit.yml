@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - codex/v2.9.1-stability
+      - codex/security-hardening-2026-11
+      - codex/2.9.1-stable-cap7-candidate
   pull_request:
     branches:
       - main
