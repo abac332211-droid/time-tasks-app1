@@ -219,8 +219,8 @@ test('native focus transition does not prompt for permission when a timer phase 
     } } } }
   };
   const send = vm.runInNewContext('(' + extractFunction('_sendCapacitorNotification') + ')', context);
-  assert.equal(send('انتهت الجلسة', 'حان وقت الراحة'), true);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(await send('انتهت الجلسة', 'حان وقت الراحة'), false,
+    'the async native sender reports that no notification was scheduled without display permission');
   assert.equal(calls.requests, 0);
   assert.equal(calls.schedules, 0);
 });
