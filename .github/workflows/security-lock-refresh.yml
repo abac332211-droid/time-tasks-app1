@@ -36,6 +36,25 @@ jobs:
       - name: Regenerate lockfile without running lifecycle scripts
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
+      - name: Report resolved security-sensitive versions
+        run: |
+          node <<'NODE'
+          const lock = require('./package-lock.json');
+          for (const name of [
+            '@capacitor/cli',
+            '@capacitor/core',
+            '@capacitor/android',
+            '@capacitor/local-notifications',
+            'tar',
+            'rimraf',
+            'glob',
+            'minimatch',
+          ]) {
+            const entry = lock.packages?.['node_modules/' + name];
+            console.log(name + ': ' + (entry?.version ?? 'not present'));
+          }
+          NODE
+
       - name: Enforce clean dependency audit
         id: audit
         shell: bash
@@ -69,11 +88,13 @@ jobs:
           git commit -m "security: refresh Capacitor 7 dependency lock"
           git push origin HEAD:codex/security-hardening-2026-11
 
-      - name: Upload audit report
+      - name: Upload audit and lockfile evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: npm-audit-security-hardening
-          path: npm-audit-security-branch.json
+          path: |
+            npm-audit-security-branch.json
+            package-lock.json
           if-no-files-found: ignore
           retention-days: 30
