@@ -82,7 +82,8 @@ test('application, package, and PWA cache versions agree', () => {
   assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
   assert.match(appScript, /const APP_VERSION = "2\.9\.1";/);
   assert.equal(pkg.version, '2.9.1');
-  assert.match(sw, /timetasks-cache-.*v2\.9\.1/);
+  assert.match(sw, /const CACHE_NAMESPACE = 'timetasks-cache-'/);
+  assert.match(sw, /const CACHE_VERSION_PREFIX = CACHE_NAMESPACE \+ 'v2\.9\.1-r3';/);
 });
 
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
@@ -1420,22 +1421,22 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   const verify = fs.readFileSync(path.join(root, '.github/workflows/verify-pwa.yml'), 'utf8');
   const apk = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
   const release = fs.readFileSync(path.join(root, '.github/workflows/build-release-apk.yml'), 'utf8');
-  assert.match(verify, /actions\/checkout@v7/);
-  assert.match(verify, /actions\/setup-node@v7/);
+  assert.match(verify, /actions\/checkout@[a-f0-9]{40} # v7/);
+  assert.match(verify, /actions\/setup-node@[a-f0-9]{40} # v7/);
   assert.match(verify, /node-version:\s*'22'/);
   assert.match(verify, /zip -9 -r \.\.\/time-tasks-app-2\.9\.1-web\.zip/);
   assert.match(verify, /name:\s*time-tasks-app-2\.9\.1-web/);
   assert.match(verify, /retention-days:\s*90/);
   assert.match(verify, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
-  assert.match(apk, /actions\/checkout@v7/);
-  assert.match(apk, /actions\/setup-node@v7/);
-  assert.match(apk, /actions\/setup-java@v6/);
+  assert.match(apk, /actions\/checkout@[a-f0-9]{40} # v7/);
+  assert.match(apk, /actions\/setup-node@[a-f0-9]{40} # v7/);
+  assert.match(apk, /actions\/setup-java@[a-f0-9]{40} # v6/);
   assert.match(apk, /name: Run regression tests/);
   assert.match(apk, /run: npm test/);
   assert.match(apk, /run: npm ci --no-audit --no-fund/);
   assert.doesNotMatch(apk, /run: npm install/);
   assert.match(apk, /permissions:\s*\n\s*contents: read/);
-  assert.match(release, /actions\/setup-java@v6/);
+  assert.match(release, /actions\/setup-java@[a-f0-9]{40} # v6/);
   assert.doesNotMatch(apk + release, /actions\/setup-java@v5/);
   assert.match(release, /name: Run regression tests/);
   assert.match(release, /run: npm test/);
@@ -4285,6 +4286,7 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
   values.set(keys.preImport, 'previous-undo-snapshot');
   let failSecondaryWrite = true;
   let confirmCallback = null;
+  let confirmationPromise = null;
   let promptCallback = null;
   const alerts = [];
   const sandbox = {
@@ -4329,7 +4331,12 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     },
     _storeRollingRecoveryBackup: () => true,
     _reloadAfterVerifiedOperation: () => { sandbox.reloaded = true; },
-    showConfirmModal: (_title, _body, callback) => { confirmCallback = callback; },
+    showConfirmModal: (_title, _body, callback) => {
+      confirmCallback = callback;
+      // Automatically accept the preview and await its asynchronous modal callback.
+      confirmationPromise = Promise.resolve().then(callback);
+      return confirmationPromise;
+    },
     showPromptModal: (_title, _body, _value, _placeholder, callback) => { promptCallback = callback; },
     showAlertModal: (...args) => alerts.push(args),
     showToast: () => {},
@@ -4348,7 +4355,10 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     console
   };
   vm.runInNewContext(extractFunction('showImportPreview'), sandbox);
-  return { keys, original, values, alerts, sandbox, getCallbacks: () => ({ confirmCallback, promptCallback }) };
+  return {
+    keys, original, values, alerts, sandbox,
+    getCallbacks: () => ({ confirmCallback, confirmationPromise, promptCallback })
+  };
 }
 
 test('real import preview path rolls back after a secondary collection write fails', async () => {
@@ -4365,9 +4375,10 @@ test('real import preview path rolls back after a secondary collection write fai
   });
   const callbacks = harness.getCallbacks();
   assert.equal(typeof callbacks.confirmCallback, 'function');
-  callbacks.confirmCallback();
-  assert.equal(typeof callbacks.promptCallback, 'function');
-  await callbacks.promptCallback('استبدال');
+  await callbacks.confirmationPromise;
+  const confirmed = harness.getCallbacks();
+  assert.equal(typeof confirmed.promptCallback, 'function');
+  await confirmed.promptCallback('استبدال');
 
   for (const [property, key] of [
     ['main', harness.keys.main],
@@ -4402,8 +4413,10 @@ test('real import preview path retains durable recovery controls when rollback f
     }
   });
   const callbacks = harness.getCallbacks();
-  callbacks.confirmCallback();
-  await callbacks.promptCallback('استبدال');
+  await callbacks.confirmationPromise;
+  const confirmed = harness.getCallbacks();
+  assert.equal(typeof confirmed.promptCallback, 'function');
+  await confirmed.promptCallback('استبدال');
 
   assert.equal(harness.sandbox.storageRecoveryRequired, true);
   assert.equal(harness.values.get(harness.keys.importMarker), '1',
