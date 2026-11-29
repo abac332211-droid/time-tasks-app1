@@ -1,14 +1,30 @@
 /* ============================================================
    Service Worker — إدارة الوقت والمهام
-   - CACHE_NAME واحد، مشتق من رقم الإصدار.
-   - عند رفع إصدار جديد: غيّر الرقم هنا فقط.
-   - install: pre-cache للأصول (فشل ملف لا يُلغي الباقي).
-   - activate: يمسح الكاشات القديمة.
+   - CACHE_NAME يطابق APP_VERSION وpackage.json.
+   - تثبيت الملفات الأساسية ذري: لا ينشط الإصدار الجديد إذا تعذر تخزين الواجهة أو manifest.
+   - الأيقونات ملفات اختيارية؛ فشل أيقونة لا يمنع التحديث.
+   - لا تُحذف ذاكرة الإصدار السابق إلا بعد نجاح تثبيت المرشح وتنشيطه.
    - fetch: network-first للتنقل، cache-first للأصول.
    ============================================================ */
 
-const CACHE_NAME = 'timetasks-cache-v2.9.0';
+const CACHE_NAME = 'timetasks-cache-v2.9.1';
 
+const CORE_ASSETS_TO_CACHE = [
+  './',
+  './index.html',
+  './manifest.json'
+];
+
+const OPTIONAL_ASSETS_TO_CACHE = [
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png',
+  './apple-touch-icon.png',
+  './favicon-32.png',
+  './favicon-16.png'
+];
+
+// Complete asset inventory retained for audits and regression checks.
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -22,18 +38,29 @@ const ASSETS_TO_CACHE = [
 ];
 
 self.addEventListener('install', function(event) {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) {
-      /* Promise.all + cache.add فردية: فشل ملف واحد لا يُلغي الباقي */
-      return Promise.all(
-        ASSETS_TO_CACHE.map(function(url) {
-          return cache.add(url).catch(function(err) {
-            console.warn('Precache failed for:', url, err);
-          });
-        })
-      );
-    }).then(function() { return self.skipWaiting(); })
-  );
+  event.waitUntil((async function() {
+    const cache = await caches.open(CACHE_NAME);
+
+    // Wait for all core writes to settle before rollback, preventing delete/write races.
+    const coreResults = await Promise.allSettled(
+      CORE_ASSETS_TO_CACHE.map(function(url) { return cache.add(url); })
+    );
+    const failedCore = coreResults.find(function(result) { return result.status === 'rejected'; });
+    if (failedCore) {
+      await caches.delete(CACHE_NAME);
+      throw failedCore.reason || new Error('A required TimeTasks offline asset could not be cached.');
+    }
+
+    // Icons are optional: continue when an individual icon is unavailable.
+    await Promise.all(OPTIONAL_ASSETS_TO_CACHE.map(function(url) {
+      return cache.add(url).catch(function(error) {
+        console.warn('Optional precache failed for:', url, error);
+      });
+    }));
+
+    // Never promote a partially installed application shell.
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', function(event) {
