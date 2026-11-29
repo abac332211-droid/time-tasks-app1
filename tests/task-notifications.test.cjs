@@ -270,12 +270,12 @@ test('first native toggle requests permission instead of silently switching off 
 
 test('notification preference cannot change while a focus session is running', async () => {
   const harness = makeNotificationHarness({ enabled: true, permission: 'granted' });
+  let toastCalls = 0;
   const context = Object.assign({}, harness.context, {
     _focusTimer: { running: true, mode: 'pomodoro' },
     _unlockAudioContext() {},
     _updateNotifToggleUI() {},
-    showToast() { calls.toasts++; },
-    calls: { toasts: 0 }
+    showToast() { toastCalls++; }
   });
   const fns = loadFunctions([
     '_isNotificationToggleLocked',
@@ -289,7 +289,7 @@ test('notification preference cannot change while a focus session is running', a
     'the internal setter must also enforce the active-session lock');
   assert.equal(fns.toggleNotifications(), false,
     'the user-facing action must stop before requesting permission or cancelling alarms');
-  assert.equal(context.calls.toasts, 1);
+  assert.equal(toastCalls, 1);
   assert.equal(harness.calls.cancel.length, 0);
   assert.equal(harness.calls.requestPermissions, 0);
   assert.equal(context.preference, true);
