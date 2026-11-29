@@ -13132,7 +13132,7 @@ async function _syncAllTaskNotifications() {
         && existing.extra && existing.extra.kind === "task-reminder"
         && existing.extra.deliveryMode === "allowWhileIdle"
         && precisionMatches
-        && existing.extra.channelVersion === expectedChannelVersion
+        && (!androidPlatform || existing.extra.channelVersion === expectedChannelVersion)
         && existing.extra.taskId === String(entry.task.id);
       if (matches) continue;
       if (!await _syncTaskNotification(entry.task, entry.id, true, existing || null, exactAlarmAccess)) allOk = false;
