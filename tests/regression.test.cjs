@@ -1393,6 +1393,11 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.ok(release.includes('ANDROID_EXPECTED_CERT_SHA256'));
   assert.ok(release.includes('Signer #[0-9]+ certificate SHA-256 digest'));
   assert.ok(release.includes('verify --verbose --print-certs'));
+  assert.match(release, /grep -q "android\.permission\.SCHEDULE_EXACT_ALARM"/);
+  assert.match(release, /if grep -q "android\.permission\.USE_EXACT_ALARM"/);
+  assert.match(release, /grep -q "android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE"/);
+  assert.match(release, /android:foregroundServiceType="specialUse"/);
+  assert.match(release, /android\.app\.PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
   for (const workflow of [verify, apk, release]) {
     assert.ok(workflow.includes('actions/upload-artifact@v7.0.2'));
     assert.ok(!workflow.includes('actions/upload-artifact@v4'));
