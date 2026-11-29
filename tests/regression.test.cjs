@@ -1464,7 +1464,7 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.ok(androidConfigurator.includes('timetasks_notification_v1.wav'));
   assert.ok(androidConfigurator.includes('def _notification_sound_wav'));
   for (const workflow of [verify, apk, release]) {
-    assert.ok(workflow.includes('actions/upload-artifact@v7.0.2'));
+    assert.ok(workflow.includes('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2'));
     assert.ok(!workflow.includes('actions/upload-artifact@v4'));
   }
   assert.doesNotMatch(verify + apk + release, /actions\/(?:checkout|setup-node)@v5/);
