@@ -52,12 +52,21 @@ def configure(root: Path) -> tuple[str, int]:
         r'\bconst\s+CACHE_VERSION_PREFIX\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;',
         sw,
     )
+    # New scoped names are composed from CACHE_NAMESPACE + a literal version
+    # suffix (for example: CACHE_NAMESPACE + 'v2.9.1-r3').
+    scoped_prefix_match = re.search(
+        r'\bconst\s+CACHE_VERSION_PREFIX\s*=\s*CACHE_NAMESPACE\s*\+\s*["\']v([^"\']+)["\']\s*;',
+        sw,
+    )
     legacy_cache_match = re.search(
         r'\bconst\s+CACHE_NAME\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;',
         sw,
     )
-    cache_value = prefix_match.group(1) if prefix_match else (
-        legacy_cache_match.group(1) if legacy_cache_match else None
+    cache_value = (
+        prefix_match.group(1) if prefix_match
+        else scoped_prefix_match.group(1) if scoped_prefix_match
+        else legacy_cache_match.group(1) if legacy_cache_match
+        else None
     )
     if cache_value is None:
         raise ValueError("Could not find the versioned TimeTasks cache prefix in sw.js")
