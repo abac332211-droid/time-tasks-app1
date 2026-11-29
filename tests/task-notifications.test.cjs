@@ -42,7 +42,7 @@ function validTime(value) {
 }
 
 function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
-  const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
+  const calls = { cancel: [], schedule: [], createChannel: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
   let scheduleAttempts = 0;
@@ -55,6 +55,9 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
       calls.cancel.push(ids);
       if (failCancelAll) throw new Error('simulated pending cancellation failure');
       currentPending = currentPending.filter((item) => !ids.includes(item.id));
+    },
+    async createChannel(channel) {
+      calls.createChannel.push({ ...channel });
     },
     async checkPermissions() {
       calls.checkPermissions++;
@@ -115,6 +118,7 @@ const reminderFunctions = [
   '_getLocalNotificationPlatformKind',
   '_isAndroidLocalNotificationPlatform',
   '_checkAndroidExactAlarmAccess',
+  '_ensureAndroidNotificationChannels',
   '_scheduleNativeLocalNotifications',
   '_taskNotificationId',
   '_taskReminderAt',
@@ -665,6 +669,7 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     _getElapsedSec: () => 300,
     window: { Capacitor: { Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'granted' }),
+      createChannel: async () => {},
       schedule: async value => {
         calls.scheduled = value.notifications[0];
         return { notifications: value.notifications.map(({ id }) => ({ id })) };
@@ -676,18 +681,20 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
+    '_ensureAndroidNotificationChannels',
     '_scheduleNativeLocalNotifications',
     '_scheduleFocusPhaseNotification'
   ], context);
   assert.equal(await fns._scheduleFocusPhaseNotification(), true);
   assert.equal(calls.scheduled.id, 2000000000);
+  assert.equal(calls.scheduled.channelId, 'timetasks-focus-alerts-v1');
   assert.equal(calls.scheduled.schedule.allowWhileIdle, true);
   assert.ok(new Date(calls.scheduled.schedule.at).getTime() > Date.now());
   assert.equal(Object.prototype.hasOwnProperty.call(calls.scheduled, 'sound'), false);
   assert.equal(calls.scheduled.extra.kind, 'focus-transition');
 });
 
-test('focus phase notification cancellation uses Capacitor 6 getPending and cancel APIs', async () => {
+test('focus phase notification cancellation uses the supported getPending and cancel APIs', async () => {
   const calls = [];
   const context = {
     console,
@@ -695,6 +702,7 @@ test('focus phase notification cancellation uses Capacitor 6 getPending and canc
     window: { Capacitor: { Plugins: { LocalNotifications: {
       getPending: async () => ({ notifications: [
         { id: 2000000000, extra: { kind: 'focus-transition' } },
+        { id: 2000000001, extra: { kind: 'focus-immediate' } },
         { id: 44, extra: { kind: 'task-reminder' } }
       ] }),
       cancel: async value => calls.push(value.notifications.map(item => item.id))
@@ -702,7 +710,34 @@ test('focus phase notification cancellation uses Capacitor 6 getPending and canc
   };
   const fns = loadFunctions(['_cancelFocusPhaseNotification'], context);
   assert.equal(await fns._cancelFocusPhaseNotification(), true);
-  assert.deepEqual(calls, [[2000000000]]);
+  assert.deepEqual(calls, [[2000000000]],
+    'cancelling the phase alarm must not cancel a separate immediate focus notification');
+});
+
+test('Android creates independent task/focus alert channels with sound and vibration before scheduling', async () => {
+  const harness = makeNotificationHarness({ android: true, exactAlarm: 'denied' });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+  const LN = harness.context.window.Capacitor.Plugins.LocalNotifications;
+  const result = await fns._scheduleNativeLocalNotifications(LN, [
+    { id: 81, title: 'تذكير', schedule: { at: new Date(Date.now() + 60000) }, extra: { kind: 'task-reminder' } },
+    { id: 2000000000, title: 'تركيز', schedule: { at: new Date(Date.now() + 60000) }, extra: { kind: 'focus-transition' } }
+  ], false);
+
+  assert.equal(result.ok, true);
+  assert.equal(harness.calls.createChannel.length, 2);
+  assert.deepEqual(harness.calls.createChannel.map(channel => channel.id), [
+    'timetasks-task-reminders-v1',
+    'timetasks-focus-alerts-v1'
+  ]);
+  assert.ok(harness.calls.createChannel.every(channel => channel.vibration === true));
+  assert.ok(harness.calls.createChannel.every(channel => channel.sound === 'timetasks_notification_v1.wav'));
+  assert.equal(harness.calls.schedule[0].channelId, 'timetasks-task-reminders-v1');
+  assert.equal(harness.calls.schedule[1].channelId, 'timetasks-focus-alerts-v1');
+
+  await fns._scheduleNativeLocalNotifications(LN, [
+    { id: 82, title: 'تذكير آخر', schedule: { at: new Date(Date.now() + 60000) }, extra: { kind: 'task-reminder' } }
+  ], false);
+  assert.equal(harness.calls.createChannel.length, 2, 'channel creation should be idempotent for the app session');
 });
 
 
@@ -891,6 +926,7 @@ test('Android immediate Pomodoro alerts use an explicit inexact fallback without
     Date,
     window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'granted' }),
+      createChannel: async () => {},
       checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'denied' }; },
       changeExactNotificationSetting: async () => { calls.exactChanges++; return { exact_alarm: 'granted' }; },
       schedule: async value => {
@@ -905,6 +941,7 @@ test('Android immediate Pomodoro alerts use an explicit inexact fallback without
     '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
+    '_ensureAndroidNotificationChannels',
     '_scheduleNativeLocalNotifications',
     '_sendCapacitorNotification'
   ], context);
@@ -913,7 +950,9 @@ test('Android immediate Pomodoro alerts use an explicit inexact fallback without
   assert.equal(calls.exactChecks, 1);
   assert.equal(calls.exactChanges, 0);
   assert.equal(calls.scheduled.isExactNotification, false);
-  assert.equal(calls.scheduled.id, 2000000000);
+  assert.equal(calls.scheduled.id, 2000000001);
+  assert.equal(calls.scheduled.channelId, 'timetasks-focus-alerts-v1');
+  assert.equal(calls.scheduled.extra.kind, 'focus-immediate');
 });
 
 
