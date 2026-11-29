@@ -12703,7 +12703,7 @@ async function _cancelTaskNotification(taskId) {
   }
 }
 
-async async function _syncTaskNotification(task, notificationId, permissionAlreadyGranted, previousNotification, exactAlarmAccess) {
+async function _syncTaskNotification(task, notificationId, permissionAlreadyGranted, previousNotification, exactAlarmAccess) {
   if (!_hasCapacitorLocalNotifications() || !task) return false;
   var id = Number.isSafeInteger(notificationId) ? notificationId : _taskNotificationId(task.id);
   if (id === null) return false;
@@ -12795,7 +12795,7 @@ async async function _syncTaskNotification(task, notificationId, permissionAlrea
 
 
 
-async async function _syncAllTaskNotifications() {
+async function _syncAllTaskNotifications() {
   if (!_hasCapacitorLocalNotifications()) return false;
   var LN = window.Capacitor.Plugins.LocalNotifications;
   try {
