@@ -4033,10 +4033,14 @@ test('a save waiting for the storage lock cannot persist a checklist after cance
     renderAll() {},
     showToast() {}
   };
+  const delayedRequest = extractFunction('_requestChecklistDraftSave').replace(
+    'function _withTaskStorageLock(callback) { return typeof callback === "function" ? callback() : false; }',
+    'function _withTaskStorageLock(callback) { queuedLockCallback = callback; return false; }'
+  );
   vm.runInNewContext([
     extractFunction('_cancelChecklistDraft'),
     extractFunction('_saveChecklistDraft'),
-    extractFunction('_requestChecklistDraftSave')
+    delayedRequest
   ].join('\n'), sandbox);
 
   sandbox._requestChecklistDraftSave(session);
