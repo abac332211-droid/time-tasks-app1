@@ -10,7 +10,11 @@
 // Increment the suffix for every published service-worker build, even when
 // APP_VERSION stays the same. This identifier must remain stable across
 // worker restarts; install writes only to the separate staging cache.
-const CACHE_VERSION_PREFIX = 'timetasks-cache-v2.9.1-r2';
+// Cache Storage is shared by every service worker on the same origin. Encode this
+// registration's exact path so sibling apps cannot delete one another's caches.
+const CACHE_SCOPE_KEY = encodeURIComponent(new URL(self.registration.scope).pathname);
+const CACHE_NAMESPACE = 'timetasks-cache-' + CACHE_SCOPE_KEY + '-';
+const CACHE_VERSION_PREFIX = CACHE_NAMESPACE + 'v2.9.1-r3';
 const CACHE_NAME = CACHE_VERSION_PREFIX;
 const STAGING_CACHE_NAME = CACHE_NAME + '-install';
 
@@ -106,9 +110,10 @@ self.addEventListener('activate', function(event) {
 
     const cacheNames = await caches.keys();
     await Promise.all(cacheNames.map(function(name) {
-      // This app can share an origin (for example, username.github.io).
-      // Delete older app caches only after the new versioned shell is complete.
-      if (name.indexOf('timetasks-cache-') === 0
+      // Delete only caches owned by this exact registration scope. Legacy caches
+      // without the scope namespace are intentionally left untouched: ownership
+      // cannot be proven safely on a shared origin.
+      if (name.indexOf(CACHE_NAMESPACE) === 0
           && name !== CACHE_NAME && name !== STAGING_CACHE_NAME) {
         return caches.delete(name);
       }

@@ -1941,6 +1941,13 @@ function _cancelFocusPhaseNotification() {
   var FOCUS_PHASE_NOTIFICATION_ID = 2000000000;
   if (!_hasCapacitorLocalNotifications()) return Promise.resolve(false);
   var LN = window.Capacitor.Plugins.LocalNotifications;
+  function hasPendingFocusPhaseNotification(result) {
+    var pending = result && Array.isArray(result.notifications) ? result.notifications : [];
+    return pending.some(function(item) {
+      return item && item.id === FOCUS_PHASE_NOTIFICATION_ID
+        && item.extra && item.extra.kind === "focus-transition";
+    });
+  }
   return Promise.resolve(LN.getPending()).then(function(result) {
     var pending = result && Array.isArray(result.notifications) ? result.notifications : [];
     var matching = pending.filter(function(item) {
@@ -1948,7 +1955,15 @@ function _cancelFocusPhaseNotification() {
         && item.extra && item.extra.kind === "focus-transition";
     }).map(function(item) { return { id: item.id }; });
     if (!matching.length) return true;
-    return LN.cancel({ notifications: matching }).then(function() { return true; });
+    return Promise.resolve(LN.cancel({ notifications: matching })).then(function() {
+      return LN.getPending();
+    }).then(function(verifiedResult) {
+      if (hasPendingFocusPhaseNotification(verifiedResult)) {
+        console.warn("Focus phase notification is still pending after cancellation.");
+        return false;
+      }
+      return true;
+    });
   }).catch(function(error) {
     console.warn("Could not cancel scheduled focus phase notification:", error);
     return false;

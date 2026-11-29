@@ -82,7 +82,7 @@ test('application, package, and PWA cache versions agree', () => {
   assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
   assert.match(appScript, /const APP_VERSION = "2\.9\.1";/);
   assert.equal(pkg.version, '2.9.1');
-  assert.match(sw, /timetasks-cache-v2\.9\.1/);
+  assert.match(sw, /timetasks-cache-.*v2\.9\.1/);
 });
 
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
@@ -107,10 +107,67 @@ test('service worker precache only references files that exist', () => {
   }
 });
 
-test('service worker is isolated from unrelated origin caches', () => {
-  assert.match(sw, /name\.indexOf\('timetasks-cache-'\)\s*===\s*0/);
+test('service worker cache cleanup is limited to the exact registration scope', () => {
+  assert.match(sw, /encodeURIComponent\(new URL\(self\.registration\.scope\)\.pathname\)/);
+  assert.match(sw, /name\.indexOf\(CACHE_NAMESPACE\)\s*===\s*0/);
+  assert.doesNotMatch(sw, /name\.indexOf\('timetasks-cache-'\)/);
   assert.match(sw, /cache\.match\(req\)/);
   assert.doesNotMatch(sw, /caches\.match\(/);
+});
+
+test('focus phase notification cancellation verifies that the pending notification is gone', async () => {
+  const notificationId = 2000000000;
+  let pendingReads = 0;
+  let cancelCalls = 0;
+  let pending = [{
+    id: notificationId,
+    extra: { kind: 'focus-transition' }
+  }];
+  const plugin = {
+    getPending: async () => {
+      pendingReads++;
+      return { notifications: pending.slice() };
+    },
+    cancel: async ({ notifications }) => {
+      cancelCalls++;
+      assert.equal(notifications.length, 1);
+      assert.equal(notifications[0].id, notificationId);
+      pending = pending.filter((item) => item.id !== notificationId);
+    }
+  };
+  const sandbox = {
+    _hasCapacitorLocalNotifications: () => true,
+    window: { Capacitor: { Plugins: { LocalNotifications: plugin } } },
+    console
+  };
+  vm.runInNewContext(extractFunction('_cancelFocusPhaseNotification'), sandbox);
+
+  assert.equal(await sandbox._cancelFocusPhaseNotification(), true);
+  assert.equal(cancelCalls, 1);
+  assert.equal(pendingReads, 2, 'the second read must verify the native cancellation');
+  assert.deepEqual(pending, []);
+});
+
+test('focus phase notification cancellation fails closed when the notification remains pending', async () => {
+  const notificationId = 2000000000;
+  let pendingReads = 0;
+  const pending = [{ id: notificationId, extra: { kind: 'focus-transition' } }];
+  const plugin = {
+    getPending: async () => {
+      pendingReads++;
+      return { notifications: pending.slice() };
+    },
+    cancel: async () => {}
+  };
+  const sandbox = {
+    _hasCapacitorLocalNotifications: () => true,
+    window: { Capacitor: { Plugins: { LocalNotifications: plugin } } },
+    console: { warn() {} }
+  };
+  vm.runInNewContext(extractFunction('_cancelFocusPhaseNotification'), sandbox);
+
+  assert.equal(await sandbox._cancelFocusPhaseNotification(), false);
+  assert.equal(pendingReads, 2);
 });
 
 
