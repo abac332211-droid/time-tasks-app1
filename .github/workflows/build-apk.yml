@@ -127,6 +127,8 @@ jobs:
           grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
+          RESOURCES="$("$AAPT" dump resources "$APK")"
+          printf '%s\n' "$RESOURCES" | grep -q "timetasks_notification_v1"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
