@@ -63,6 +63,12 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.ok(stopMethod.includes('stopService(new Intent'));
   const service = fs.readFileSync(path.join(f.java, 'StopwatchForegroundService.java'), 'utf8');
   assert.match(service, /FOREGROUND_SERVICE_TYPE_SPECIAL_USE/);
+  assert.match(service, /\.setWhen\(startWall\)/,
+    'the foreground notification uses the persisted elapsed start time');
+  assert.match(service, /\.setUsesChronometer\(true\)/,
+    'Android renders the foreground timer as a live system chronometer');
+  assert.match(service, /\.setShowWhen\(true\)/,
+    'the elapsed chronometer remains visible in the notification');
   assert.match(service, /PendingIntent\.getBroadcast/);
   assert.match(service, /إيقاف مؤقت/);
   assert.match(service, /إنهاء الجلسة/);

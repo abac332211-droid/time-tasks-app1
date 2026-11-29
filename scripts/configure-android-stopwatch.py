@@ -526,7 +526,11 @@ public final class {SERVICE} extends Service {{
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false);
+            // Use Android's monotonic notification chronometer instead of a frozen text value.
+            // startWall is recalculated from the persisted elapsedRealtime anchor on every restore.
+            .setWhen(startWall)
+            .setUsesChronometer(true)
+            .setShowWhen(true);
         PendingIntent content = contentIntent();
         if (content != null) builder.setContentIntent(content);
         builder.addAction(new Notification.Action.Builder(
