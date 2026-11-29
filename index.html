@@ -1269,6 +1269,13 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
         <span style="font-size:13px;font-weight:600;">🔔 الإشعارات (صوت + اهتزاز)</span>
         <button type="button" id="notifToggleBtn" class="btn-ghost" style="padding:6px 12px;font-size:12px;margin:0;" onclick="toggleNotifications()">تفعيل</button>
       </div>
+      <div id="exactAlarmSettingsRow" style="display:none;margin-top:8px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;gap:8px;align-items:center;justify-content:space-between;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:13px;font-weight:600;">⏰ دقة تنبيهات Android</div>
+          <p id="exactAlarmStatus" class="small" style="margin:4px 0 0;">جارٍ التحقق من إذن المنبهات والتذكيرات…</p>
+        </div>
+        <button type="button" id="exactAlarmSettingsBtn" class="btn-ghost" style="margin:0;padding:6px 10px;font-size:12px;white-space:nowrap;" onclick="configureExactAlarmAccess()">ضبط الدقة</button>
+      </div>
 
       <p class="small" style="margin-top:6px;">لا يمكن التغيير أثناء وجود جلسة جارية.</p>
     </details>
@@ -1953,9 +1960,9 @@ function _scheduleFocusPhaseNotification() {
       || !_getNotificationsPref().enabled || !_hasCapacitorLocalNotifications())
     return Promise.resolve(false);
   var LN = window.Capacitor.Plugins.LocalNotifications;
-  var permissionPromise = Promise.resolve(LN.checkPermissions());
-  return permissionPromise.then(function(permission) {
+  return Promise.resolve(LN.checkPermissions()).then(async function(permission) {
     if (!permission || permission.display !== "granted") return false;
+    var exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
     var target = _phaseTargetSec();
     var elapsed = _getElapsedSec();
     if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(elapsed)) return false;
@@ -1970,19 +1977,21 @@ function _scheduleFocusPhaseNotification() {
       "long-break": ["🌿 انتهت الاستراحة الطويلة", "حان وقت العودة للتركيز"]
     };
     var copy = labels[phase] || labels.work;
-    return LN.schedule({ notifications: [{
+    var scheduled = await _scheduleNativeLocalNotifications(LN, [{
       id: FOCUS_PHASE_NOTIFICATION_ID,
       title: copy[0],
       body: task && task.name ? copy[1] + " — " + String(task.name).slice(0, 80) : copy[1],
       schedule: { at: new Date(Date.now() + remainingMs), allowWhileIdle: true },
       extra: { kind: "focus-transition", phase: phase,
         sessionStartAt: String(_focusTimer.sessionStartAt || "") }
-    }] }).then(function() { return true; });
+    }], exactAlarmAccess);
+    return scheduled.ok;
   }).catch(function(error) {
     console.warn("Could not schedule focus phase notification:", error);
     return false;
   });
 }
+
 
 
 const PENDING_PHASE_NOTIFICATION_TTL_MS = 10000;
@@ -12571,6 +12580,88 @@ function _isCapacitor() {
 function _hasCapacitorLocalNotifications() {
   return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications);
 }
+
+var _nativeExactAlarmAccessState = "unknown";
+var _nativeNotificationPrecisionState = "unknown";
+var _nativeNotificationScheduleWarning = null;
+
+function _isAndroidLocalNotificationPlatform() {
+  try {
+    return !!(window.Capacitor && typeof window.Capacitor.getPlatform === "function"
+      && window.Capacitor.getPlatform() === "android");
+  } catch (error) {
+    return false;
+  }
+}
+
+async function _checkAndroidExactAlarmAccess(LN) {
+  if (!_isAndroidLocalNotificationPlatform()) return null;
+  if (!LN || typeof LN.checkExactNotificationSetting !== "function") {
+    _nativeExactAlarmAccessState = "unavailable";
+    _nativeNotificationPrecisionState = "inexact";
+    return false;
+  }
+  var setting = await LN.checkExactNotificationSetting();
+  var granted = !!(setting && setting.exact_alarm === "granted");
+  _nativeExactAlarmAccessState = granted ? "granted" : "denied";
+  if (!granted) _nativeNotificationPrecisionState = "inexact";
+  return granted;
+}
+
+function _updateExactAlarmAccessUI() {
+  if (typeof document === "undefined" || !document.getElementById) return;
+  var row = document.getElementById("exactAlarmSettingsRow");
+  var status = document.getElementById("exactAlarmStatus");
+  var button = document.getElementById("exactAlarmSettingsBtn");
+  if (!row) return;
+  if (!_isAndroidLocalNotificationPlatform()) {
+    row.style.display = "none";
+    return;
+  }
+  row.style.display = "flex";
+  if (button) {
+    button.disabled = !_hasCapacitorLocalNotifications()
+      || typeof window.Capacitor.Plugins.LocalNotifications.changeExactNotificationSetting !== "function";
+    button.textContent = _nativeExactAlarmAccessState === "granted" ? "إدارة الإذن" : "السماح بالدقة";
+  }
+  if (!status) return;
+  if (_nativeNotificationPrecisionState === "inexact") {
+    status.textContent = "التنبيهات مجدولة بوقت تقريبي؛ منح إذن «المنبهات والتذكيرات» يسمح بجدولة أدق.";
+  } else if (_nativeExactAlarmAccessState === "granted") {
+    status.textContent = "إذن «المنبهات والتذكيرات» متاح. ستُطلب الجدولة الدقيقة، مع إظهار أي تحذير من النظام.";
+  } else if (_nativeExactAlarmAccessState === "unavailable") {
+    status.textContent = "تعذر التحقق من إذن المنبهات الدقيقة؛ سيستخدم التطبيق الجدولة التقريبية احتياطيًا.";
+  } else if (_nativeExactAlarmAccessState === "denied") {
+    status.textContent = "لم يُمنح إذن المنبهات الدقيقة؛ ستبقى التنبيهات متاحة بوقت تقريبي.";
+  } else {
+    status.textContent = "جارٍ التحقق من إذن المنبهات والتذكيرات…";
+  }
+}
+
+async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAccess) {
+  var android = _isAndroidLocalNotificationPlatform();
+  var requested = notifications.map(function(notification) {
+    var copy = Object.assign({}, notification);
+    if (android) copy.isExactNotification = exactAlarmAccess === true;
+    return copy;
+  });
+  var result = await LN.schedule({ notifications: requested });
+  var scheduled = result && Array.isArray(result.notifications) ? result.notifications : [];
+  var scheduledIds = new Set(scheduled.map(function(item) { return item && item.id; }));
+  var allScheduled = requested.every(function(item) { return scheduledIds.has(item.id); });
+  var warning = !!(result && result.warning);
+  if (android) {
+    var wasExact = exactAlarmAccess === true && !warning;
+    _nativeNotificationPrecisionState = wasExact ? "exact" : "inexact";
+    _nativeNotificationScheduleWarning = warning ? result.warning : null;
+    if (warning) {
+      console.warn("Android scheduled at least one notification inexactly:", result.warning);
+    }
+    _updateExactAlarmAccessUI();
+  }
+  return { ok: allScheduled, exact: !android || (exactAlarmAccess === true && !warning), warning: warning, result: result };
+}
+
 function _taskNotificationId(taskId) {
   if (typeof taskId !== "number" || !Number.isSafeInteger(taskId) || taskId <= 0) return null;
   var text = String(taskId);
@@ -12612,7 +12703,7 @@ async function _cancelTaskNotification(taskId) {
   }
 }
 
-async function _syncTaskNotification(task, notificationId, permissionAlreadyGranted, previousNotification) {
+async async function _syncTaskNotification(task, notificationId, permissionAlreadyGranted, previousNotification, exactAlarmAccess) {
   if (!_hasCapacitorLocalNotifications() || !task) return false;
   var id = Number.isSafeInteger(notificationId) ? notificationId : _taskNotificationId(task.id);
   if (id === null) return false;
@@ -12637,50 +12728,59 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       return true;
     }
 
-    // Do not destroy the currently scheduled reminder merely because permission
-    // is missing or has been revoked.
+    // Notification display permission and exact-alarm special access are separate.
     if (!permissionAlreadyGranted) {
       var permission = await LN.checkPermissions();
       if (!permission || permission.display !== "granted") return false;
     }
+    if (_isAndroidLocalNotificationPlatform() && typeof exactAlarmAccess !== "boolean")
+      exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
 
     if (previous && (!previous.extra || previous.extra.kind !== "task-reminder")) {
       console.warn("Refusing to replace a notification not owned by the task-reminder feature:", id);
       return false;
     }
+    var exactAlarmMode = _isAndroidLocalNotificationPlatform()
+      ? (exactAlarmAccess === true ? "exact" : "inexact")
+      : "platform-default";
+    var nextExtra = {
+      kind: "task-reminder",
+      taskId: String(task.id),
+      deliveryMode: "allowWhileIdle",
+      exactAlarmMode: exactAlarmMode
+    };
     await LN.cancel({ notifications: [{ id: id }] });
     try {
-      await LN.schedule({
-        notifications: [{
-          id: id,
-          title: "تذكير بمهمة",
-          body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
-          schedule: { at: at, allowWhileIdle: true },
-          sound: null,
-          autoCancel: true,
-          extra: { kind: "task-reminder", taskId: String(task.id), deliveryMode: "allowWhileIdle" }
-        }]
-      });
+      var scheduled = await _scheduleNativeLocalNotifications(LN, [{
+        id: id,
+        title: "تذكير بمهمة",
+        body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
+        schedule: { at: at, allowWhileIdle: true },
+        sound: null,
+        autoCancel: true,
+        extra: nextExtra
+      }], exactAlarmAccess);
+      if (!scheduled.ok) throw new Error("The plugin did not confirm the task reminder ID.");
       return true;
     } catch (scheduleError) {
       // Best-effort restoration of the previous app-owned reminder.
       if (previous && previous.extra && previous.extra.kind === "task-reminder"
           && previous.schedule && previous.schedule.at) {
         try {
-          await LN.schedule({
-            notifications: [{
-              id: id,
-              title: previous.title || "تذكير بمهمة",
-              body: previous.body || "لديك مهمة مستحقة",
-              schedule: {
+          var previousExtra = Object.assign({}, previous.extra, { exactAlarmMode: exactAlarmMode });
+          var restored = await _scheduleNativeLocalNotifications(LN, [{
+            id: id,
+            title: previous.title || "تذكير بمهمة",
+            body: previous.body || "لديك مهمة مستحقة",
+            schedule: {
               at: new Date(previous.schedule.at),
               allowWhileIdle: !!(previous.extra && previous.extra.deliveryMode === "allowWhileIdle")
             },
-              sound: previous.sound === undefined ? null : previous.sound,
-              autoCancel: previous.autoCancel !== false,
-              extra: previous.extra
-            }]
-          });
+            sound: previous.sound === undefined ? null : previous.sound,
+            autoCancel: previous.autoCancel !== false,
+            extra: previousExtra
+          }], exactAlarmAccess);
+          if (!restored.ok) throw new Error("Restored reminder ID was not confirmed.");
         } catch (restoreError) {
           console.error("Previous task reminder could not be restored:", restoreError);
         }
@@ -12693,7 +12793,9 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
   }
 }
 
-async function _syncAllTaskNotifications() {
+
+
+async async function _syncAllTaskNotifications() {
   if (!_hasCapacitorLocalNotifications()) return false;
   var LN = window.Capacitor.Plugins.LocalNotifications;
   try {
@@ -12741,21 +12843,29 @@ async function _syncAllTaskNotifications() {
       return false;
     }
 
+    // This is a read-only permission check: cold start and reconciliation must never open Settings.
+    var exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
+    var expectedExactMode = _isAndroidLocalNotificationPlatform()
+      ? (exactAlarmAccess === true ? "exact" : "inexact") : "platform-default";
+
     for (var i = 0; i < desired.length; i++) {
       var entry = desired[i];
       var existing = pendingById.get(entry.id);
       var existingAt = existing && existing.schedule && existing.schedule.at
         ? new Date(existing.schedule.at).getTime() : NaN;
       var expectedBody = String(entry.task.name || "لديك مهمة مستحقة").slice(0, 180);
+      var precisionMatches = !_isAndroidLocalNotificationPlatform()
+        || (existing && existing.extra && existing.extra.exactAlarmMode === expectedExactMode);
       var matches = existing
         && existing.title === "تذكير بمهمة"
         && existing.body === expectedBody
         && existingAt === entry.at.getTime()
         && existing.extra && existing.extra.kind === "task-reminder"
         && existing.extra.deliveryMode === "allowWhileIdle"
+        && precisionMatches
         && existing.extra.taskId === String(entry.task.id);
       if (matches) continue;
-      if (!await _syncTaskNotification(entry.task, entry.id, true, existing || null)) allOk = false;
+      if (!await _syncTaskNotification(entry.task, entry.id, true, existing || null, exactAlarmAccess)) allOk = false;
     }
     return allOk;
   } catch (e) {
@@ -12763,6 +12873,8 @@ async function _syncAllTaskNotifications() {
     return false;
   }
 }
+
+
 var _taskNotificationActionListenerRegistered = false;
 var _pendingTaskNotificationOpenId = null;
 
@@ -13079,7 +13191,75 @@ function _sendNotification(title, body) {
   _doVibrate([200, 100, 200, 100, 300]);
 }
 
+function _refreshExactAlarmAccessUI() {
+  if (!_isAndroidLocalNotificationPlatform()) {
+    _updateExactAlarmAccessUI();
+    return Promise.resolve(null);
+  }
+  if (!_hasCapacitorLocalNotifications()) {
+    _nativeExactAlarmAccessState = "unavailable";
+    _nativeNotificationPrecisionState = "inexact";
+    _updateExactAlarmAccessUI();
+    return Promise.resolve(false);
+  }
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  return _checkAndroidExactAlarmAccess(LN).then(function(access) {
+    _updateExactAlarmAccessUI();
+    return access;
+  }).catch(function(error) {
+    _nativeExactAlarmAccessState = "unavailable";
+    _nativeNotificationPrecisionState = "inexact";
+    console.warn("Could not check Android exact-alarm access:", error);
+    _updateExactAlarmAccessUI();
+    return false;
+  });
+}
+
+function configureExactAlarmAccess() {
+  if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()) {
+    showAlertModal("دقة التنبيهات", "هذا الإعداد متاح داخل تطبيق Android فقط.");
+    return false;
+  }
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  if (typeof LN.changeExactNotificationSetting !== "function") {
+    showAlertModal("دقة التنبيهات", "لا تتوفر واجهة تغيير إذن المنبهات الدقيقة في إصدار الإضافة الحالي.");
+    return false;
+  }
+  showConfirmModal(
+    "السماح بالتنبيهات الدقيقة",
+    "يستخدم TimeTasks هذا الإذن لمحاولة إيصال تنبيه نهاية جلسة التركيز وتذكير المهمة في الموعد المحدد، حتى عند خمول الجهاز. سيحوّلك Android إلى إعداد «المنبهات والتذكيرات». الإذن اختياري؛ عند رفضه ستظل التنبيهات مجدولة بوقت تقريبي وقد تتأخر.",
+    function() {
+      return Promise.resolve().then(function() {
+        return LN.changeExactNotificationSetting();
+      }).then(async function() {
+        var exact = await _checkAndroidExactAlarmAccess(LN);
+        _updateExactAlarmAccessUI();
+        var remindersOk = await _queueAllTaskReminderSync();
+        var focusOk = true;
+        if (_focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro")
+          focusOk = await _scheduleFocusPhaseNotification();
+        if (!exact) {
+          showAlertModal("لم يُمنح إذن الدقة", "لم يتم تفعيل إذن «المنبهات والتذكيرات». ستبقى التنبيهات متاحة بوقت تقريبي، وقد تتأخر عن موعدها.");
+          return false;
+        }
+        if (!remindersOk || !focusOk) {
+          showAlertModal("إذن الدقة متاح", "تم تفعيل الإذن، لكن تعذرت مزامنة تنبيه واحد أو أكثر. أعد فتح التطبيق أو حاول مزامنة الإشعارات مجددًا.");
+          return false;
+        }
+        showToast("✅ أصبح إذن التنبيهات الدقيقة متاحًا");
+        return true;
+      }).catch(function(error) {
+        console.warn("Exact-alarm settings flow failed:", error);
+        showAlertModal("دقة التنبيهات", "تعذر فتح إعدادات المنبهات أو التحقق من النتيجة. ستظل الجدولة التقريبية متاحة.");
+        return false;
+      });
+    }
+  );
+  return true;
+}
+
 function _updateNotifToggleUI() {
+  if (typeof _refreshExactAlarmAccessUI === "function") _refreshExactAlarmAccessUI();
   var btn = document.getElementById('notifToggleBtn');
   if (!btn) return;
   var pref = _getNotificationsPref();
