@@ -13284,6 +13284,9 @@ function _queueAllTaskReminderSync() {
 }
 
 async function _setCapacitorNotificationsEnabled(enabled) {
+  if (typeof _isNotificationToggleLocked === "function"
+      && _isNotificationToggleLocked()
+      && !!enabled !== _getNotificationsPref().enabled) return false;
   if (!_hasCapacitorLocalNotifications()) return false;
   var LN = window.Capacitor.Plugins.LocalNotifications;
   try {
@@ -13626,6 +13629,10 @@ function configureExactAlarmAccess() {
   return true;
 }
 
+function _isNotificationToggleLocked() {
+  return typeof _focusTimer !== "undefined" && !!(_focusTimer && _focusTimer.running);
+}
+
 function _updateNotifToggleUI() {
   if (typeof _refreshExactAlarmAccessUI === "function") _refreshExactAlarmAccessUI();
   if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
@@ -13635,16 +13642,17 @@ function _updateNotifToggleUI() {
   if (_isCapacitor() && !_hasCapacitorLocalNotifications()) {
     btn.textContent = 'صوت + اهتزاز';
     btn.className = 'btn-primary';
-    btn.disabled = false;
+    btn.disabled = _isNotificationToggleLocked();
     return;
   }
   if (_hasCapacitorLocalNotifications()) {
-    btn.disabled = false;
+    btn.disabled = _isNotificationToggleLocked();
     btn.textContent = !pref.enabled ? 'معطّل'
       : (_taskReminderSyncStatus === false ? 'مفعّل — المزامنة متعثرة'
         : (_taskReminderSyncStatus === null ? 'مفعّل — جارٍ التحقق' : '✓ مفعّل'));
     btn.className = pref.enabled && _taskReminderSyncStatus !== false ? 'btn-primary' : 'btn-ghost';
     window.Capacitor.Plugins.LocalNotifications.checkPermissions().then(function(permission) {
+      btn.disabled = _isNotificationToggleLocked();
       var current = _getNotificationsPref();
       if (!permission || permission.display !== 'granted') {
         btn.textContent = current.enabled ? 'إذن مطلوب' : 'تفعيل';
@@ -13668,10 +13676,10 @@ function _updateNotifToggleUI() {
   if (typeof Notification === 'undefined') {
     btn.textContent = 'صوت + اهتزاز';
     btn.className = 'btn-primary';
-    btn.disabled = false;
+    btn.disabled = _isNotificationToggleLocked();
     return;
   }
-  btn.disabled = false;
+  btn.disabled = _isNotificationToggleLocked();
   var perm = Notification.permission;
   if (perm === 'denied') {
     btn.textContent = 'محظور';
@@ -13690,6 +13698,11 @@ function _updateNotifToggleUI() {
 
 function toggleNotifications() {
   _unlockAudioContext();
+  if (typeof _isNotificationToggleLocked === "function" && _isNotificationToggleLocked()) {
+    _updateNotifToggleUI();
+    showToast("⏳ لا يمكن تغيير إعداد الإشعارات أثناء وجود جلسة جارية");
+    return false;
+  }
   var pref = _getNotificationsPref();
   if (_hasCapacitorLocalNotifications()) {
     _toggleCapacitorNotifications().then(function(result) {
