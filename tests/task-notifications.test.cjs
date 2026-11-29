@@ -41,14 +41,19 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failCancelTimes = 0, partialCancelFailure = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
-  const calls = { cancel: [], schedule: [], createChannel: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
+function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failCancelTimes = 0, partialCancelFailure = false, failCancelVerification = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
+  const calls = { cancel: [], schedule: [], createChannel: [], getPending: 0, checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
+  const initialPendingSnapshot = pending.map((item) => ({ ...item }));
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
   let scheduleAttempts = 0;
   let cancelAttempts = 0;
   const LN = {
     async getPending() {
+      calls.getPending++;
+      if (failCancelVerification && calls.getPending === 2) {
+        return { notifications: initialPendingSnapshot.map((item) => ({ ...item })) };
+      }
       return { notifications: currentPending.map((item) => ({ ...item })) };
     },
     async cancel(options) {
@@ -392,6 +397,26 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   assert.equal(harness.calls.schedule[0].extra.taskId, '31');
   assert.equal(harness.calls.cancel.length, 2);
   assert.deepEqual(harness.pending(), []);
+});
+
+test('notification disable is rejected when the post-cancel pending read-back still shows an owned alarm', async () => {
+  const harness = makeNotificationHarness({
+    enabled: true,
+    failCancelVerification: true,
+    pending: [{ id: 777, extra: { kind: 'task-reminder', taskId: '42' } }]
+  });
+  harness.context._updateNotifToggleUI = () => {};
+  harness.context._queueAllTaskReminderSync = async () => true;
+  const fns = loadFunctions(
+    ['_setNotificationsPrefWithLock', '_setCapacitorNotificationsEnabled'],
+    harness.context
+  );
+
+  assert.equal(await fns._setCapacitorNotificationsEnabled(false), false);
+  assert.equal(harness.context.preference, true,
+    'the preference must roll back when Android still reports a scheduled TimeTasks alarm');
+  assert.equal(harness.calls.getPending, 2);
+  assert.equal(harness.calls.cancel.length, 1);
 });
 
 test('failed pending-notification cancellation restores the prior enabled preference', async () => {
