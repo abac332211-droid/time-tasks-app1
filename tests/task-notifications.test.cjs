@@ -864,3 +864,34 @@ test('explicit exact-alarm settings flow honors denial and keeps the approximate
   assert.match(calls.alerts[0][1], /وقت تقريبي/);
   assert.equal(calls.toasts.length, 0);
 });
+ 
+test('Android immediate Pomodoro alerts use an explicit inexact fallback without opening Settings', async () => {
+  const calls = { scheduled: null, exactChecks: 0, exactChanges: 0 };
+  const context = {
+    console,
+    Date,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkPermissions: async () => ({ display: 'granted' }),
+      checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'denied' }; },
+      changeExactNotificationSetting: async () => { calls.exactChanges++; return { exact_alarm: 'granted' }; },
+      schedule: async value => {
+        calls.scheduled = value.notifications[0];
+        return { notifications: value.notifications.map(({ id }) => ({ id })) };
+      }
+    } } } },
+    _hasCapacitorLocalNotifications: () => true
+  };
+  const fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
+    '_sendCapacitorNotification'
+  ], context);
+
+  assert.equal(await fns._sendCapacitorNotification('انتهت الجلسة', 'حان وقت الاستراحة'), true);
+  assert.equal(calls.exactChecks, 1);
+  assert.equal(calls.exactChanges, 0);
+  assert.equal(calls.scheduled.isExactNotification, false);
+  assert.equal(calls.scheduled.id, 2000000000);
+});
