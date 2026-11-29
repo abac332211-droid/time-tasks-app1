@@ -296,6 +296,10 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   const task = { id: 31, name: 'مهمة مجدولة', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
   const harness = makeNotificationHarness({ tasks: [task], permission: 'granted' });
   const names = [
+    '_updateExactAlarmAccessUI',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
     '_taskNotificationId',
     '_taskReminderAt',
     '_cancelTaskNotification',
@@ -475,7 +479,14 @@ test('colliding task reminder identifiers mark full reconciliation as incomplete
     _taskNotificationId: () => 501,
     _taskReminderAt: () => new Date(2099, 11, 31, 23, 59, 0, 0)
   });
-  const fns = loadFunctions(['_syncTaskNotification', '_syncAllTaskNotifications'], context);
+  const fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications'
+  ], context);
 
   assert.equal(await fns._syncAllTaskNotifications(), false);
   assert.equal(harness.calls.schedule.length, 1);
@@ -502,7 +513,14 @@ test('full reconciliation after deleting a colliding task transfers the shared I
     _taskNotificationId: () => 501,
     _taskReminderAt: () => new Date(2099, 11, 31, 23, 59, 0, 0)
   });
-  const fns = loadFunctions(['_syncTaskNotification', '_syncAllTaskNotifications'], context);
+  const fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications'
+  ], context);
 
   tasks.splice(0, 1);
   assert.equal(await fns._syncAllTaskNotifications(), true);
@@ -741,6 +759,7 @@ test('Android Pomodoro scheduling uses inexact fallback without asking for exact
     } } } }
   };
   const fns = loadFunctions([
+    '_updateExactAlarmAccessUI',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
