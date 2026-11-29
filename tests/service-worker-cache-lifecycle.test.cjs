@@ -13,7 +13,9 @@ function makeWorker({ failAdds = [] } = {}) {
   const stores = new Map();
   const failed = new Set(failAdds);
   const state = { skipWaiting: 0, claim: 0 };
-  const cachePrefix = 'timetasks-cache-v2.9.1-r1-';
+  const cacheName = 'timetasks-cache-v2.9.1-r2';
+  const cachePrefix = cacheName;
+  const stagingCacheName = cacheName + '-install';
 
   const caches = {
     async open(name) {
@@ -29,6 +31,9 @@ function makeWorker({ failAdds = [] } = {}) {
             ? request
             : request && (request.url || String(request));
           return entries.get(String(key)) || null;
+        },
+        async keys() {
+          return Array.from(entries.keys()).map(url => ({ url }));
         },
         async put(request, response) {
           const key = typeof request === 'string'
@@ -67,20 +72,21 @@ function makeWorker({ failAdds = [] } = {}) {
     return event;
   }
 
-  return { caches, stores, state, dispatch, cachePrefix, failAdd(url) { failed.add(url); } };
+  return { caches, stores, state, dispatch, cacheName, cachePrefix, stagingCacheName,
+    failAdd(url) { failed.add(url); } };
 }
 
 test('failed reinstall with the same cache version preserves the previous active offline shell', async () => {
   const worker = makeWorker();
-  const previous = await worker.caches.open('timetasks-cache-v2.9.1-r1-previous-worker');
+  const previous = await worker.caches.open(worker.cacheName);
   await previous.add('./');
   await previous.add('./index.html');
   const shellBefore = await previous.match('./index.html');
   worker.failAdd('./index.html');
 
-  await assert.rejects(worker.dispatch('install'), /simulated cache\.add failure/);
+  await assert.rejects(worker.dispatch('install'), /simulated cache\\.add failure/);
   assert.equal((await previous.match('./index.html')).cached, shellBefore.cached);
-  assert.deepEqual(await worker.caches.keys(), ['timetasks-cache-v2.9.1-r1-previous-worker']);
+  assert.deepEqual(await worker.caches.keys(), [worker.cacheName]);
   assert.equal(worker.state.skipWaiting, 0);
 });
 
@@ -100,16 +106,16 @@ test('PWA install can proceed when only an optional icon is unavailable', async 
 
   await worker.dispatch('install');
   assert.equal(worker.state.skipWaiting, 1);
-  const candidateNames = (await worker.caches.keys()).filter(name => name.startsWith(worker.cachePrefix));
-  assert.equal(candidateNames.length, 1);
-  const current = worker.stores.get(candidateNames[0]);
+  assert.ok((await worker.caches.keys()).includes(worker.stagingCacheName));
+  const current = worker.stores.get(worker.stagingCacheName);
   assert.ok(current.has('./'));
   assert.ok(current.has('./index.html'));
   assert.ok(current.has('./manifest.json'));
   assert.equal(current.has('./icon-512.png'), false);
   assert.ok(current.has('./icon-192.png'));
   await worker.dispatch('activate');
-  assert.equal((await worker.caches.keys()).includes(candidateNames[0]), true);
+  assert.equal((await worker.caches.keys()).includes(worker.cacheName), true);
+  assert.equal((await worker.caches.keys()).includes(worker.stagingCacheName), false);
 });
 
 test('successful activation validates the new worker shell before removing older TimeTasks caches', async () => {
@@ -117,13 +123,12 @@ test('successful activation validates the new worker shell before removing older
   await worker.caches.open('timetasks-cache-v2.9.0');
   await worker.caches.open('unrelated-origin-app-cache');
   await worker.dispatch('install');
-  const candidateNames = (await worker.caches.keys()).filter(name => name.startsWith(worker.cachePrefix));
-  assert.equal(candidateNames.length, 1);
+  assert.ok((await worker.caches.keys()).includes(worker.stagingCacheName));
   await worker.dispatch('activate');
 
   assert.deepEqual(
     (await worker.caches.keys()).sort(),
-    [candidateNames[0], 'unrelated-origin-app-cache'].sort()
+    [worker.cacheName, 'unrelated-origin-app-cache'].sort()
   );
   assert.equal(worker.state.claim, 1);
 });
