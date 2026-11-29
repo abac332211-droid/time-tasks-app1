@@ -1320,3 +1320,9 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - **الوثائق:** تحديث `docs/ANDROID-NOTIFICATIONS.md` ليطابق Capacitor 7.6.11 / Local Notifications 7.0.7 بدلاً من وصف Capacitor 6 القديم.
 - **الملفات في هذه الدفعة:** `.github/workflows/build-apk.yml`، `.github/workflows/build-release-apk.yml`، `tests/regression.test.cjs`، `docs/ANDROID-NOTIFICATIONS.md`، `docs/DAILY-PROGRESS.md`.
 - **بوابات لم تُغلق:** CI على الرأس الجديد، مراجعة مستقلة، إعادة اختبار Release بعد اكتمال CI، اختبار Android الميداني المضبوط لـDoze/استئناف الزمن/إعادة التشغيل، والتحقق الإداري من بيئة `android-release` وبصمة الشهادة الأصلية. التطبيق بقي `2.9.0`؛ لا دمج ولا Release.
+
+### استكمال بيئة اختبار Release وتدقيق الاعتمادات — 29 نوفمبر 2026
+
+- أضيف تثبيت Playwright 1.65.1 وChromium واعتماديات النظام قبل `npm test` في Signed Release؛ بذلك لا تُشغّل اختبارات تعدد النوافذ في وضع تخطٍّ بسبب غياب المتصفح.
+- أضيف `npm audit --audit-level=low` بعد `npm ci` داخل مسار Release، إضافة إلى Workflow التدقيق المستقل، كي يرفض Release وجود ثغرة بأي مستوى معلن.
+- أضيفت اختبارات static لتثبيت وجود خطوتي Playwright وnpm audit في workflow الموقّع. لا يزال Release نفسه غير قابل للتشغيل من الفرع؛ شرطه `main` والبيئة المحمية قائم كما هو.

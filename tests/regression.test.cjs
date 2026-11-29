@@ -1372,9 +1372,12 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(apk, /permissions:\s*\n\s*contents: read/);
   assert.match(release, /actions\/setup-java@v6/);
   assert.doesNotMatch(apk + release, /actions\/setup-java@v5/);
+  assert.match(release, /Install Playwright Chromium for real multi-window tests/);
+  assert.match(release, /npx playwright install --with-deps chromium/);
   assert.match(release, /name: Run regression tests/);
   assert.match(release, /run: npm test/);
   assert.match(release, /name: Install dependencies from lockfile/);
+  assert.match(release, /npm audit --audit-level=low/);
   assert.match(release, /run: npm ci --no-audit --no-fund/);
   assert.doesNotMatch(release, /run: npm install/);
   assert.match(apk, /android\.permission\.SCHEDULE_EXACT_ALARM/);
