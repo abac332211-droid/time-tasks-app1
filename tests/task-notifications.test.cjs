@@ -41,7 +41,7 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failCancelTimes = 0, partialCancelFailure = false, failCancelVerification = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
+function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failCancelTimes = 0, partialCancelFailure = false, failCancelVerification = false, failScheduleTimes = 0, failCreateChannel = false, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
   const calls = { cancel: [], schedule: [], createChannel: [], getPending: 0, checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
   const initialPendingSnapshot = pending.map((item) => ({ ...item }));
   let currentPending = pending.map((item) => ({ ...item }));
@@ -74,6 +74,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     },
     async createChannel(channel) {
       calls.createChannel.push({ ...channel });
+      if (failCreateChannel) throw new Error('simulated Android channel creation failure');
     },
     async checkPermissions() {
       calls.checkPermissions++;
@@ -417,6 +418,31 @@ test('notification disable is rejected when the post-cancel pending read-back st
     'the preference must roll back when Android still reports a scheduled TimeTasks alarm');
   assert.equal(harness.calls.getPending, 2);
   assert.equal(harness.calls.cancel.length, 1);
+});
+
+test('disabling notifications cancels only TimeTasks-owned alarms and verifies the remaining list', async () => {
+  const harness = makeNotificationHarness({
+    enabled: true,
+    pending: [
+      { id: 701, extra: { kind: 'task-reminder', taskId: '7' } },
+      { id: 2000000000, extra: { kind: 'focus-transition' } },
+      { id: 2000000001, extra: { kind: 'focus-immediate' } },
+      { id: 9901, extra: { kind: 'third-party' } }
+    ]
+  });
+  harness.context._updateNotifToggleUI = () => {};
+  const fns = loadFunctions(
+    ['_setNotificationsPrefWithLock', '_setCapacitorNotificationsEnabled'],
+    harness.context
+  );
+
+  assert.equal(await fns._setCapacitorNotificationsEnabled(false), true);
+  assert.equal(harness.context.preference, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.calls.cancel)), [[701, 2000000000, 2000000001]]);
+  assert.deepEqual(harness.pending().map(item => item.id), [9901],
+    'unrelated plugin notifications must not be cancelled by TimeTasks preference');
+  assert.equal(harness.calls.getPending, 2,
+    'the app must verify cancellation using a second native pending-list read');
 });
 
 test('failed pending-notification cancellation restores the prior enabled preference', async () => {
@@ -857,6 +883,29 @@ test('focus phase notification cancellation uses the supported getPending and ca
   assert.equal(await fns._cancelFocusPhaseNotification(), true);
   assert.deepEqual(calls, [[2000000000]],
     'cancelling the phase alarm must not cancel a separate immediate focus notification');
+});
+
+test('Android falls back safely when dedicated notification channel creation fails', async () => {
+  const harness = makeNotificationHarness({
+    android: true,
+    failCreateChannel: true,
+    exactAlarm: 'denied'
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+  const LN = harness.context.window.Capacitor.Plugins.LocalNotifications;
+
+  const result = await fns._scheduleNativeLocalNotifications(LN, [
+    { id: 84, title: 'تذكير احتياطي', schedule: { at: new Date(Date.now() + 60000) }, extra: { kind: 'task-reminder' } }
+  ], false);
+
+  assert.equal(result.ok, true,
+    'channel failure must use the plugin default channel instead of preventing reminder delivery');
+  assert.equal(harness.calls.createChannel.length, 1,
+    'the first rejected createChannel short-circuits channel setup');
+  assert.equal(harness.calls.schedule.length, 1);
+  assert.equal(harness.calls.schedule[0].channelId, undefined);
+  assert.equal(harness.calls.schedule[0].extra.channelVersion, 'default');
+  assert.equal(harness.context.window._nativeNotificationChannelsState, 'fallback');
 });
 
 test('Android creates independent task/focus alert channels with sound and vibration before scheduling', async () => {
