@@ -190,7 +190,6 @@ jobs:
           RESOURCES="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCES" | grep -q "timetasks_notification_v1"
           sha256sum "$APK" | tee "$APK.sha256"
-          sha256sum "$APK" | tee "$APK.sha256"
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v7.0.2
