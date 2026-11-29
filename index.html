@@ -12687,6 +12687,7 @@ function _updateNotificationChannelsUI() {
 function _ensureAndroidNotificationChannels(LN) {
   if (!_isAndroidLocalNotificationPlatform()) return Promise.resolve(false);
   if (window._nativeNotificationChannelsState === "ready") return Promise.resolve(true);
+  if (window._nativeNotificationChannelsState === "fallback") return Promise.resolve(false);
   if (window._nativeNotificationChannelsPromise) return window._nativeNotificationChannelsPromise;
   if (!LN || typeof LN.createChannel !== "function") {
     window._nativeNotificationChannelsState = "fallback";
@@ -12856,10 +12857,14 @@ async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAc
               exactAlarmMode: copy.isExactNotification ? "exact" : "inexact"
             });
           }
-          if (android && channelsReady) {
-            if (copy.extra.kind === "task-reminder") {
+          if (android) {
+            copy.extra = Object.assign({}, copy.extra, {
+              channelVersion: channelsReady ? "v1" : "default"
+            });
+            if (channelsReady && copy.extra.kind === "task-reminder") {
               copy.channelId = "timetasks-task-reminders-v1";
-            } else if (copy.extra.kind === "focus-transition" || copy.extra.kind === "focus-immediate") {
+            } else if (channelsReady
+                && (copy.extra.kind === "focus-transition" || copy.extra.kind === "focus-immediate")) {
               copy.channelId = "timetasks-focus-alerts-v1";
             }
           }
@@ -13104,8 +13109,13 @@ async function _syncAllTaskNotifications() {
 
     // This is a read-only permission check: cold start and reconciliation must never open Settings.
     var exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
-    var expectedExactMode = _isAndroidLocalNotificationPlatform()
+    var androidPlatform = _isAndroidLocalNotificationPlatform();
+    var expectedExactMode = androidPlatform
       ? (exactAlarmAccess === true ? "exact" : "inexact") : "platform-default";
+    var channelsReady = false;
+    if (androidPlatform && typeof _ensureAndroidNotificationChannels === "function")
+      channelsReady = await _ensureAndroidNotificationChannels(LN);
+    var expectedChannelVersion = androidPlatform ? (channelsReady ? "v1" : "default") : "platform-default";
 
     for (var i = 0; i < desired.length; i++) {
       var entry = desired[i];
@@ -13122,6 +13132,7 @@ async function _syncAllTaskNotifications() {
         && existing.extra && existing.extra.kind === "task-reminder"
         && existing.extra.deliveryMode === "allowWhileIdle"
         && precisionMatches
+        && existing.extra.channelVersion === expectedChannelVersion
         && existing.extra.taskId === String(entry.task.id);
       if (matches) continue;
       if (!await _syncTaskNotification(entry.task, entry.id, true, existing || null, exactAlarmAccess)) allOk = false;
