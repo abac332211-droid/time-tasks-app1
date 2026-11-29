@@ -4315,7 +4315,7 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     _getHighestCreditOperationTaskId: () => 0,
     _healTaskArray: () => {},
     _restoreFocusTimerSnapshot: () => {},
-    _withStopwatchTransactionLock: callback => callback(),
+    _withStopwatchTransactionLock: callback => Promise.resolve().then(callback),
     _rollbackRestore(snapshot) {
       if (rollbackFails) {
         sandbox.storageRecoveryRequired = true;
