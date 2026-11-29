@@ -81,7 +81,8 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
       currentPending = currentPending.filter((item) => !ids.includes(item.id));
       currentPending.push(...options.notifications);
       const result = { notifications: options.notifications.map(({ id }) => ({ id })) };
-      if (scheduleWarning) result.warning = { code: 'OS-PLUG-LNOT-0001', message: 'Exact alarms unavailable; used an inexact alarm.' };
+      if (scheduleWarning && options.notifications.some(item => item.isExactNotification !== false))
+        result.warning = { code: 'OS-PLUG-LNOT-0017', message: 'Unable to schedule an exact alarm due to lack of permissions. Scheduled as an inexact alarm instead.' };
       return result;
     },
     async cancelAll() {
@@ -111,6 +112,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
 
 const reminderFunctions = [
   '_updateExactAlarmAccessUI',
+  '_getLocalNotificationPlatformKind',
   '_isAndroidLocalNotificationPlatform',
   '_checkAndroidExactAlarmAccess',
   '_scheduleNativeLocalNotifications',
@@ -297,6 +299,7 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   const harness = makeNotificationHarness({ tasks: [task], permission: 'granted' });
   const names = [
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -481,6 +484,7 @@ test('colliding task reminder identifiers mark full reconciliation as incomplete
   });
   const fns = loadFunctions([
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -515,6 +519,7 @@ test('full reconciliation after deleting a colliding task transfers the shared I
   });
   const fns = loadFunctions([
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -668,6 +673,7 @@ test('focus phase notification is scheduled ahead with system sound defaults and
   };
   const fns = loadFunctions([
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -720,8 +726,10 @@ test('Android task reminders request exact scheduling only after the special acc
   const fns = loadFunctions(reminderFunctions, harness.context);
 
   assert.equal(await fns._syncAllTaskNotifications(), true);
-  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.checkExactNotificationSetting, 2,
+    'the central scheduler re-checks immediately before the native schedule call');
   assert.equal(harness.calls.changeExactNotificationSetting, 0);
+  assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].isExactNotification, true);
   assert.equal(harness.calls.schedule[0].extra.exactAlarmMode, 'exact');
 });
@@ -735,9 +743,15 @@ test('an Android ScheduleResult warning is recorded as inexact rather than exact
 
   assert.equal(await fns._syncAllTaskNotifications(), true,
     'the notification exists, but its precision must be degraded rather than reported as exact');
+  assert.equal(harness.calls.schedule.length, 2,
+    'the warning result is re-submitted with an explicit inexact request');
   assert.equal(harness.calls.schedule[0].isExactNotification, true);
+  assert.equal(harness.calls.schedule[1].isExactNotification, false);
+  assert.equal(harness.calls.schedule[1].extra.exactAlarmMode, 'inexact');
+  assert.equal(harness.pending()[0].extra.exactAlarmMode, 'inexact',
+    'persisted notification metadata must describe the actual fallback mode');
   assert.equal(harness.context.window._nativeNotificationPrecisionState, 'inexact');
-  assert.ok(harness.context.window._nativeNotificationScheduleWarning);
+  assert.equal(harness.context.window._nativeNotificationScheduleWarning.code, 'OS-PLUG-LNOT-0017');
 });
 
 test('Android Pomodoro scheduling uses inexact fallback without asking for exact-alarm access', async () => {
@@ -763,6 +777,7 @@ test('Android Pomodoro scheduling uses inexact fallback without asking for exact
   };
   const fns = loadFunctions([
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -883,6 +898,7 @@ test('Android immediate Pomodoro alerts use an explicit inexact fallback without
   };
   const fns = loadFunctions([
     '_updateExactAlarmAccessUI',
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_scheduleNativeLocalNotifications',
@@ -894,4 +910,160 @@ test('Android immediate Pomodoro alerts use an explicit inexact fallback without
   assert.equal(calls.exactChanges, 0);
   assert.equal(calls.scheduled.isExactNotification, false);
   assert.equal(calls.scheduled.id, 2000000000);
+});
+
+
+test('an unknown native platform never uses the plugin exact-by-default behavior', async () => {
+  const calls = { scheduled: null, exactChecks: 0 };
+  const context = {
+    console,
+    window: { Capacitor: {
+      isNativePlatform: () => true,
+      Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'granted' }; },
+        schedule: async options => {
+          calls.scheduled = options.notifications[0];
+          return { notifications: options.notifications.map(({ id }) => ({ id })) };
+        }
+      } }
+    } }
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications'
+  ], context);
+
+  assert.equal(fns._getLocalNotificationPlatformKind(), 'unknown-native');
+  assert.equal(await fns._checkAndroidExactAlarmAccess(context.window.Capacitor.Plugins.LocalNotifications), false);
+  assert.equal(calls.exactChecks, 0);
+  const scheduled = await fns._scheduleNativeLocalNotifications(
+    context.window.Capacitor.Plugins.LocalNotifications,
+    [{ id: 77, title: 'unknown platform', schedule: { at: new Date(Date.now() + 60000) } }],
+    false
+  );
+  assert.equal(scheduled.ok, true);
+  assert.equal(scheduled.exact, false);
+  assert.equal(calls.scheduled.isExactNotification, false);
+});
+
+test('foreground return after exact-alarm grant reconciles task and active Pomodoro reminders once', async () => {
+  const calls = { exactChecks: 0, taskSyncs: 0, focusSyncs: 0, ui: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return true; },
+    _scheduleFocusPhaseNotification: async () => { calls.focusSyncs++; return true; },
+    _updateNotifToggleUI() { calls.ui++; },
+    window: {
+      _nativeExactAlarmAccessState: 'denied',
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'granted' }; },
+        checkPermissions: async () => ({ display: 'granted' })
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(), true);
+  assert.equal(context.window._nativeExactAlarmAccessState, 'granted');
+  assert.equal(calls.taskSyncs, 1);
+  assert.equal(calls.focusSyncs, 1);
+  assert.equal(calls.exactChecks, 1);
+  assert.equal(calls.ui, 1);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(), true);
+  assert.equal(calls.taskSyncs, 1, 'a repeated focus/pageshow event must not rerun reconciliation');
+  assert.equal(calls.focusSyncs, 1);
+});
+
+test('foreground return after exact-alarm revocation re-schedules inexact reminders', async () => {
+  const calls = { taskSyncs: 0, focusSyncs: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return true; },
+    _scheduleFocusPhaseNotification: async () => { calls.focusSyncs++; return true; },
+    _updateNotifToggleUI() {},
+    window: {
+      _nativeExactAlarmAccessState: 'granted',
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => ({ exact_alarm: 'denied' }),
+        checkPermissions: async () => ({ display: 'granted' })
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(), true);
+  assert.equal(context.window._nativeExactAlarmAccessState, 'denied');
+  assert.equal(context.window._nativeNotificationPrecisionState, 'inexact');
+  assert.equal(calls.taskSyncs, 1);
+  assert.equal(calls.focusSyncs, 1);
+});
+
+test('exact-alarm settings flow does not report a Pomodoro sync failure when notifications are disabled', async () => {
+  const calls = { changed: 0, focus: 0, alerts: [], toasts: 0 };
+  const context = {
+    console,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkExactNotificationSetting: async () => ({ exact_alarm: 'granted' }),
+      changeExactNotificationSetting: async () => { calls.changed++; return { exact_alarm: 'granted' }; }
+    } } } },
+    document: { getElementById: () => null },
+    _getNotificationsPref: () => ({ enabled: false }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => true,
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _scheduleFocusPhaseNotification: async () => { calls.focus++; return false; },
+    showConfirmModal(title, body, onConfirm) { calls.confirm = onConfirm; },
+    showAlertModal(...args) { calls.alerts.push(args); },
+    showToast() { calls.toasts++; }
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_refreshExactAlarmAccessUI',
+    'configureExactAlarmAccess'
+  ], context);
+
+  assert.equal(fns.configureExactAlarmAccess(), true);
+  await calls.confirm();
+  assert.equal(calls.changed, 1);
+  assert.equal(calls.focus, 0, 'a disabled notification preference must not attempt a Pomodoro alarm');
+  assert.equal(calls.alerts.length, 0);
+  assert.equal(calls.toasts, 1);
 });
