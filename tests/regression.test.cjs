@@ -72,6 +72,16 @@ test('inline application and service worker JavaScript parse', () => {
   new vm.Script(sw);
 });
 
+test('Android foreground return reconciles task reminders and Pomodoro notifications after permission changes', () => {
+  const reconciliation = extractFunction('_reconcileForegroundNotifications');
+  assert.match(reconciliation, /checkPermissions\(\)/);
+  assert.match(reconciliation, /_queueAllTaskReminderSync\(\)/);
+  assert.match(reconciliation, /_scheduleFocusPhaseNotification\(\)/);
+  assert.match(reconciliation, /_cancelFocusPhaseNotification\(\)/);
+  assert.match(reconciliation, /_getNotificationsPref\(\)\.enabled/);
+  assert.match(appScript, /return syncClockAfterQueue\(\)\.then\(function\(\)\s*\{\s*return _reconcileForegroundNotifications\(\)/);
+});
+
 test('application, package, and PWA cache versions agree', () => {
   assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
   assert.match(appScript, /const APP_VERSION = "2\.9\.1";/);
