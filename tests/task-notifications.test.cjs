@@ -41,7 +41,7 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false } = {}) {
+function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false, failExactAlarmCheck = false } = {}) {
   const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
@@ -62,6 +62,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     },
     async checkExactNotificationSetting() {
       calls.checkExactNotificationSetting++;
+      if (failExactAlarmCheck) throw new Error('simulated exact-alarm probe failure');
       return { exact_alarm: exactAlarm };
     },
     async changeExactNotificationSetting() {
@@ -790,4 +791,54 @@ test('explicit exact-alarm settings flow waits for Arabic confirmation before op
   await calls.confirm();
   assert.equal(calls.changed, 1);
   assert.equal(calls.alerts.length, 0);
+});
+
+
+test('Android task reminder preserves an inexact notification when exact-alarm status cannot be read', async () => {
+  const task = { id: 64, name: 'تذكير مع فشل فحص الإذن', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const harness = makeNotificationHarness({
+    android: true, tasks: [task], failExactAlarmCheck: true
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.changeExactNotificationSetting, 0);
+  assert.equal(harness.calls.schedule.length, 1);
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
+  assert.equal(harness.context._nativeExactAlarmAccessState, 'unavailable');
+});
+
+test('explicit exact-alarm settings flow honors denial and keeps the approximate fallback', async () => {
+  const calls = { changed: 0, confirm: null, alerts: [], toasts: [] };
+  const context = {
+    console,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkExactNotificationSetting: async () => ({ exact_alarm: 'denied' }),
+      changeExactNotificationSetting: async () => { calls.changed++; return { exact_alarm: 'denied' }; }
+    } } } },
+    document: { getElementById: () => null },
+    showConfirmModal(title, body, onConfirm) { calls.confirm = onConfirm; },
+    showAlertModal(...args) { calls.alerts.push(args); },
+    showToast(message) { calls.toasts.push(message); },
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => true,
+    _focusTimer: { running: false, mode: 'pomodoro' }
+  };
+  const fns = loadFunctions([
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_refreshExactAlarmAccessUI',
+    'configureExactAlarmAccess'
+  ], context);
+
+  assert.equal(fns.configureExactAlarmAccess(), true);
+  assert.equal(calls.changed, 0);
+  await calls.confirm();
+  assert.equal(calls.changed, 1);
+  assert.equal(calls.alerts.length, 1);
+  assert.match(calls.alerts[0][1], /وقت تقريبي/);
+  assert.equal(calls.toasts.length, 0);
 });
