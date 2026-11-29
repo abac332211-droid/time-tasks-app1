@@ -812,6 +812,7 @@ test('explicit exact-alarm settings flow waits for Arabic confirmation before op
     _focusTimer: { running: false, mode: 'pomodoro' }
   };
   const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_updateExactAlarmAccessUI',
@@ -863,6 +864,7 @@ test('explicit exact-alarm settings flow honors denial and keeps the approximate
     _focusTimer: { running: false, mode: 'pomodoro' }
   };
   const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
     '_isAndroidLocalNotificationPlatform',
     '_checkAndroidExactAlarmAccess',
     '_updateExactAlarmAccessUI',
