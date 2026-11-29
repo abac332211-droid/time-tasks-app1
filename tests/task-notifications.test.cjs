@@ -860,6 +860,7 @@ test('explicit exact-alarm settings flow honors denial and keeps the approximate
     showConfirmModal(title, body, onConfirm) { calls.confirm = onConfirm; },
     showAlertModal(...args) { calls.alerts.push(args); },
     showToast(message) { calls.toasts.push(message); },
+    _getNotificationsPref: () => ({ enabled: true }),
     _hasCapacitorLocalNotifications: () => true,
     _queueAllTaskReminderSync: async () => true,
     _focusTimer: { running: false, mode: 'pomodoro' }
