@@ -1070,3 +1070,79 @@ test('exact-alarm settings flow does not report a Pomodoro sync failure when not
   assert.equal(calls.alerts.length, 0);
   assert.equal(calls.toasts, 1);
 });
+
+
+test('central scheduling re-checks a granted exact alarm and downgrades if access was revoked before schedule', async () => {
+  const calls = { exactChecks: 0, scheduled: null, settingChanges: 0 };
+  const context = {
+    console,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkExactNotificationSetting: async () => {
+        calls.exactChecks++;
+        return { exact_alarm: calls.exactChecks === 1 ? 'granted' : 'denied' };
+      },
+      changeExactNotificationSetting: async () => { calls.settingChanges++; },
+      schedule: async options => {
+        calls.scheduled = options.notifications[0];
+        return { notifications: options.notifications.map(({ id }) => ({ id })) };
+      }
+    } } } }
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications'
+  ], context);
+  const LN = context.window.Capacitor.Plugins.LocalNotifications;
+
+  assert.equal(await fns._checkAndroidExactAlarmAccess(LN), true);
+  const result = await fns._scheduleNativeLocalNotifications(
+    LN,
+    [{ id: 91, title: 'race', schedule: { at: new Date(Date.now() + 60000) }, extra: { kind: 'task-reminder', exactAlarmMode: 'exact' } }],
+    true
+  );
+
+  assert.equal(calls.exactChecks, 2);
+  assert.equal(calls.settingChanges, 0);
+  assert.equal(result.exact, false);
+  assert.equal(calls.scheduled.isExactNotification, false);
+  assert.equal(calls.scheduled.extra.exactAlarmMode, 'inexact');
+});
+
+test('foreground reconciliation defers while the explicit Android settings flow owns the return', async () => {
+  const calls = { exactChecks: 0, taskSyncs: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return true; },
+    _updateNotifToggleUI() {},
+    window: {
+      _nativeExactAlarmAccessState: 'denied',
+      _exactAlarmSettingsFlowInProgress: true,
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'granted' }; }
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(), false);
+  assert.equal(calls.exactChecks, 0);
+  assert.equal(calls.taskSyncs, 0);
+});
