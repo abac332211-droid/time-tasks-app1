@@ -77,19 +77,46 @@ jobs:
         run: npm test
 
       - name: Prepare 2.9.1 candidate web ZIP
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/v2.9.1-stability'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/codex/v2.9.1-stability') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/v2.9.1-stability')
         id: candidate_web
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          INTEGRATION_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
+          set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          test "$ACTUAL_SHA" = "$SOURCE_SHA"
           mkdir -p candidate-web
           cp index.html manifest.json sw.js docs/TESTING-2.9.1.md candidate-web/
           cp icon-192.png icon-512.png icon-512-maskable.png apple-touch-icon.png favicon-32.png favicon-16.png candidate-web/
+          cat > candidate-web/build-provenance.json <<EOF
+          {
+            "workflow": "Verify PWA and regression cases",
+            "artifact": "candidate-web",
+            "event": "$GITHUB_EVENT_NAME",
+            "source_sha": "$ACTUAL_SHA",
+            "integration_sha": "$INTEGRATION_SHA",
+            "pull_request_head_sha": "$PR_HEAD_SHA",
+            "pull_request_base_sha": "$PR_BASE_SHA",
+            "run_id": "$RUN_ID",
+            "run_attempt": "$RUN_ATTEMPT"
+          }
+          EOF
           cd candidate-web
           zip -9 -r "../time-tasks-app-${VERSION}-candidate-web.zip" .
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Upload 2.9.1 candidate web ZIP
-        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/v2.9.1-stability'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/codex/v2.9.1-stability') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/v2.9.1-stability')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: time-tasks-app-${{ steps.candidate_web.outputs.version }}-candidate-web
