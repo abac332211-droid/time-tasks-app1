@@ -55,7 +55,7 @@ def configure(root: Path) -> tuple[str, int]:
     # New scoped names are composed from CACHE_NAMESPACE + a literal version
     # suffix (for example: CACHE_NAMESPACE + 'v2.9.1-r3').
     scoped_prefix_match = re.search(
-        r'\bconst\s+CACHE_VERSION_PREFIX\s*=\s*CACHE_NAMESPACE\s*\+\s*["\']v([^"\']+)["\']\s*;',
+        r'\bconst\s+CACHE_VERSION_PREFIX\s*=[^;\n]*?["\']v([^"\']+)["\']\s*;',
         sw,
     )
     legacy_cache_match = re.search(
