@@ -6,6 +6,7 @@ on:
       - codex/v2.9.1-stability
       - codex/2.9.1-integrated-task-focus-cap8
       - codex/android-exact-alarm-issue-33
+      - codex/2.9.1-unified-cap8-candidate
   pull_request:
     branches:
       - main
