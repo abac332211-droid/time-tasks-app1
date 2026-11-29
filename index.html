@@ -13000,7 +13000,9 @@ async function _cancelTaskNotificationsAndVerify(LN, notificationIds) {
   if (!LN || typeof LN.cancel !== "function" || typeof LN.getPending !== "function")
     throw new Error("The notification plugin cannot verify cancellation.");
   var ids = Array.isArray(notificationIds) ? notificationIds.slice() : [notificationIds];
-  ids = Array.from(new Set(ids.filter(function(id) { return Number.isSafeInteger(id); })));
+  if (ids.some(function(id) { return !Number.isSafeInteger(id); }))
+    throw new Error("A task notification cancellation contained an invalid ID.");
+  ids = Array.from(new Set(ids));
   if (!ids.length) return true;
   await LN.cancel({ notifications: ids.map(function(id) { return { id: id }; }) });
   var pendingResult = await LN.getPending();
