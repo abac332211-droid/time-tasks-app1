@@ -922,24 +922,35 @@ test('focus phase notification is scheduled ahead with system sound defaults and
   assert.equal(calls.scheduled.extra.kind, 'focus-transition');
 });
 
-test('focus phase notification cancellation uses the supported getPending and cancel APIs', async () => {
+test('focus phase notification cancellation verifies removal and preserves other pending notifications', async () => {
   const calls = [];
+  let pending = [
+    { id: 2000000000, extra: { kind: 'focus-transition' } },
+    { id: 2000000001, extra: { kind: 'focus-immediate' } },
+    { id: 44, extra: { kind: 'task-reminder' } }
+  ];
+  let reads = 0;
   const context = {
     console,
     _hasCapacitorLocalNotifications: () => true,
     window: { Capacitor: { Plugins: { LocalNotifications: {
-      getPending: async () => ({ notifications: [
-        { id: 2000000000, extra: { kind: 'focus-transition' } },
-        { id: 2000000001, extra: { kind: 'focus-immediate' } },
-        { id: 44, extra: { kind: 'task-reminder' } }
-      ] }),
-      cancel: async value => calls.push(value.notifications.map(item => item.id))
+      getPending: async () => {
+        reads++;
+        return { notifications: pending.slice() };
+      },
+      cancel: async value => {
+        const ids = value.notifications.map(item => item.id);
+        calls.push(ids);
+        pending = pending.filter(item => !ids.includes(item.id));
+      }
     } } } }
   };
   const fns = loadFunctions(['_cancelFocusPhaseNotification'], context);
   assert.equal(await fns._cancelFocusPhaseNotification(), true);
   assert.deepEqual(calls, [[2000000000]],
     'cancelling the phase alarm must not cancel a separate immediate focus notification');
+  assert.equal(reads, 2, 'the native pending list must be re-read after cancellation');
+  assert.deepEqual(pending.map(item => item.id), [2000000001, 44]);
 });
 
 test('Android falls back safely when dedicated notification channel creation fails', async () => {
