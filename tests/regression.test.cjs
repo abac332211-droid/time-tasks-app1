@@ -4239,10 +4239,9 @@ test('a checklist persistence failure can be retried without losing the draft', 
 });
 
 
-// Exercise the real user-facing import confirmation callback, including a write
-// failure after the primary record has been replaced. The rollback engine is
-// isolated so this test can deterministically model success and failure; the
-// production _restoreStorageSnapshot implementation has separate fault tests.
+// Exercise the real import confirmation callback and the production
+// _restoreStorageSnapshot rollback engine together. Inject one secondary import
+// write failure, then optionally fail a compensating restore write.
 function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
   const keys = {
     main: 'main',
@@ -4306,6 +4305,9 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     CURRENT_SCHEMA_VERSION: 2,
     APP_VERSION: '2.9.1',
     storageRecoveryRequired: false,
+    _stopwatchTransactionLockDepth: 1,
+    _invalidateProjectsCache: () => {},
+    _setMainStorageBaseline: () => {},
     escapeHTML: value => String(value),
     todayStr: () => '2026-11-29',
     isValidCalendarDate: value => /^\d{4}-\d{2}-\d{2}$/.test(value),
@@ -4318,17 +4320,6 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     _healTaskArray: () => {},
     _restoreFocusTimerSnapshot: () => {},
     _withStopwatchTransactionLock: callback => Promise.resolve().then(callback),
-    _rollbackRestore(snapshot) {
-      if (rollbackFails) {
-        sandbox.storageRecoveryRequired = true;
-        return false;
-      }
-      for (const [property, key] of propertyToKey) {
-        if (snapshot[property] === null) values.delete(key);
-        else values.set(key, snapshot[property]);
-      }
-      return true;
-    },
     _storeRollingRecoveryBackup: () => true,
     _reloadAfterVerifiedOperation: () => { sandbox.reloaded = true; },
     showConfirmModal: (_title, _body, callback) => {
@@ -4347,6 +4338,9 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
           failSecondaryWrite = false;
           throw new Error('simulated secondary collection write failure');
         }
+        if (rollbackFails && key === keys.projects) {
+          throw new Error('simulated production rollback/compensation write failure');
+        }
         values.set(key, String(value));
       },
       removeItem(key) { values.delete(key); }
@@ -4354,7 +4348,11 @@ function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
     sessionStorage: { setItem() {} },
     console
   };
-  vm.runInNewContext(extractFunction('showImportPreview'), sandbox);
+  vm.runInNewContext([
+    extractFunction('_restoreStorageSnapshot'),
+    extractFunction('_rollbackRestore'),
+    extractFunction('showImportPreview')
+  ].join('\n'), sandbox);
   return {
     keys, original, values, alerts, sandbox,
     getCallbacks: () => ({ confirmCallback, confirmationPromise, promptCallback })
