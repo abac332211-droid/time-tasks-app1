@@ -8547,6 +8547,24 @@ function _validateFocusTimerBackupSnapshot(timer, taskIds) {
 }
 
 function buildBackupObject() {
+  if (typeof _isTaskStorageLockHeld !== "function" || !_isTaskStorageLockHeld())
+    throw new Error("تعذر تصدير النسخة: يجب الحصول على القفل الحصري قبل قراءة لقطة متعددة المفاتيح.");
+  function assertNoBackupBlockingRecoveryMarkers() {
+    var markerKeys = [
+      RESET_IN_PROGRESS_KEY, ROLLING_RESTORE_IN_PROGRESS_KEY,
+      IMPORT_IN_PROGRESS_KEY, MIGRATION_IN_PROGRESS_KEY
+    ];
+    for (var mi = 0; mi < markerKeys.length; mi++) {
+      var markerValue;
+      try { markerValue = localStorage.getItem(markerKeys[mi]); }
+      catch (markerReadError) {
+        throw new Error("تعذر التحقق من علامات الاسترداد قبل التصدير؛ أُوقف إنشاء النسخة.");
+      }
+      if (markerValue !== null)
+        throw new Error("تعذر تصدير النسخة: توجد عملية استيراد أو ترحيل أو إعادة ضبط أو استرداد غير محسومة.");
+    }
+  }
+  assertNoBackupBlockingRecoveryMarkers();
   if (typeof storageRecoveryRequired !== 'undefined' && storageRecoveryRequired)
     throw new Error("تعذر تصدير النسخة: توجد حالة استرداد أو تعارض تخزين غير محسوم.");
   if ((typeof _mainStorageExternalChangeObserved !== "undefined" && _mainStorageExternalChangeObserved)
@@ -8622,6 +8640,9 @@ function buildBackupObject() {
         seconds: Number.isFinite(timerRecord.baseElapsed) ? Math.max(0, Math.floor(timerRecord.baseElapsed)) : 0,
         remainderMs: Number.isInteger(timerRecord.elapsedRemainderMs) ? timerRecord.elapsedRemainderMs : 0
       };
+  var notificationsPref = _getNotificationsPref();
+  if (!notificationsPref || notificationsPref.valid === false)
+    throw new Error("تعذر تصدير النسخة: تفضيل الإشعارات تالف أو تعذرت قراءته؛ أصلح التفضيل أولًا.");
   var backup = {
     backupFormatVersion: BACKUP_FORMAT_VERSION,
     exportedAt: localDateTimeString(), appVersion: APP_VERSION, schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -8635,7 +8656,8 @@ function buildBackupObject() {
       mentalInbox: readArray("mentalInbox", "العقل المفتوح"),
       thoughts: readArray("thoughts", "الخواطر"),
       projects: readArray("projects", "المشاريع"),
-      focusSettings: _getFocusSettingsSnapshot(), notifications: _getNotificationsPref()
+      focusSettings: _getFocusSettingsSnapshot(),
+      notifications: { enabled: notificationsPref.enabled === true }
     }
   };
   var validation = validateBackup(backup);
@@ -8650,6 +8672,7 @@ function buildBackupObject() {
       || (typeof _focusTimerExternalConflict !== "undefined" && _focusTimerExternalConflict)
       || Object.keys(typeof _secondaryStorageConflicts !== "undefined" ? _secondaryStorageConflicts : {}).some(function(key) { return !!_secondaryStorageConflicts[key]; }))
     throw new Error("تعذر تصدير النسخة: رُصد تعارض تخزين أثناء إنشاء اللقطة.");
+  assertNoBackupBlockingRecoveryMarkers();
   return backup;
 }
 
@@ -8748,32 +8771,44 @@ function showBackupTextModal(text, filename) {
 }
 
 function exportBackup() {
-  try {
-    const backup = buildBackupObject();
-    const json = JSON.stringify(backup, null, 2);
-    const filename = "time_tasks_backup_" + todayStr() + ".json";
+  // Build the immutable multi-key snapshot while holding the same exclusive
+  // lock as import, migration, reset and storage writers. Do not keep the lock
+  // while the user interacts with the share sheet.
+  return _withStopwatchTransactionLock(function() {
+    try {
+      const backup = buildBackupObject();
+      const json = JSON.stringify(backup, null, 2);
+      const filename = "time_tasks_backup_" + todayStr() + ".json";
 
-    if (navigator.share && navigator.canShare) {
-      try {
-        const file = new File([json], filename, { type: "application/json" });
-        if (navigator.canShare({ files: [file] })) {
-          navigator.share({
-            files: [file],
-            title: "نسخة احتياطية — إدارة الوقت والمهام"
-          }).then(function() {
-            showToast("✅ تم إرسال النسخة");
-          }).catch(function(err) {
-            if (err && err.name === "AbortError") return;
-            shareAsTextOrModal(json, filename);
-          });
-          return;
-        }
-      } catch (e) {}
+      if (navigator.share && navigator.canShare) {
+        try {
+          const file = new File([json], filename, { type: "application/json" });
+          if (navigator.canShare({ files: [file] })) {
+            navigator.share({
+              files: [file],
+              title: "نسخة احتياطية — إدارة الوقت والمهام"
+            }).then(function() {
+              showToast("✅ تم إرسال النسخة");
+            }).catch(function(err) {
+              if (err && err.name === "AbortError") return;
+              shareAsTextOrModal(json, filename);
+            });
+            return true;
+          }
+        } catch (e) {}
+      }
+      shareAsTextOrModal(json, filename);
+      return true;
+    } catch (e) {
+      showAlertModal("خطأ التصدير", "فشل التصدير: " + e.message);
+      return false;
     }
-    shareAsTextOrModal(json, filename);
-  } catch (e) {
-    showAlertModal("خطأ التصدير", "فشل التصدير: " + e.message);
-  }
+  }).catch(function(lockError) {
+    showAlertModal("خطأ التصدير",
+      "فشل التصدير: تعذر الحصول على القفل الحصري لقراءة نسخة متسقة. " +
+      (lockError && lockError.message ? lockError.message : String(lockError)));
+    return false;
+  });
 }
 
 function _restoreFocusTimerSnapshot(data, storage, storageKey) {
@@ -12630,11 +12665,18 @@ var NOTIFICATIONS_KEY = "timeTasksApp_notifications";
 function _getNotificationsPref() {
   try {
     var raw = _trackSecondaryStorageRead(NOTIFICATIONS_KEY, localStorage.getItem(NOTIFICATIONS_KEY));
-    if (!raw) return { enabled: true };
+    // Only an absent preference receives the legacy first-run default.
+    // Corrupt or unreadable state must never be interpreted as consent.
+    if (raw === null) return { enabled: true, valid: true };
     var p = JSON.parse(raw);
-    if (!p || typeof p !== "object") return { enabled: true };
-    return { enabled: p.enabled !== false };
-  } catch (e) { return { enabled: true }; }
+    if (!p || typeof p !== "object" || Array.isArray(p)
+        || typeof p.enabled !== "boolean") {
+      return { enabled: false, valid: false };
+    }
+    return { enabled: p.enabled, valid: true };
+  } catch (e) {
+    return { enabled: false, valid: false };
+  }
 }
 
 function _setNotificationsPref(enabled) {
@@ -12954,12 +12996,31 @@ function _taskReminderAt(task) {
   return at;
 }
 
+async function _cancelTaskNotificationsAndVerify(LN, notificationIds) {
+  if (!LN || typeof LN.cancel !== "function" || typeof LN.getPending !== "function")
+    throw new Error("The notification plugin cannot verify cancellation.");
+  var ids = Array.isArray(notificationIds) ? notificationIds.slice() : [notificationIds];
+  ids = Array.from(new Set(ids.filter(function(id) { return Number.isSafeInteger(id); })));
+  if (!ids.length) return true;
+  await LN.cancel({ notifications: ids.map(function(id) { return { id: id }; }) });
+  var pendingResult = await LN.getPending();
+  if (!pendingResult || !Array.isArray(pendingResult.notifications))
+    throw new Error("Android did not return a verifiable pending notification list.");
+  var cancelledIds = new Set(ids);
+  return !pendingResult.notifications.some(function(item) {
+    return item && cancelledIds.has(item.id);
+  });
+}
+
 async function _cancelTaskNotification(taskId) {
   if (!_hasCapacitorLocalNotifications()) return false;
   var id = _taskNotificationId(taskId);
   if (id === null) return false;
   try {
-    await window.Capacitor.Plugins.LocalNotifications.cancel({ notifications: [{ id: id }] });
+    var cancelled = await _cancelTaskNotificationsAndVerify(
+      window.Capacitor.Plugins.LocalNotifications, [id]
+    );
+    if (!cancelled) throw new Error("The task reminder remained pending after cancellation.");
     return true;
   } catch (e) {
     console.warn("Task notification cancellation failed:", e);
@@ -12983,12 +13044,14 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
     }
 
     if (!_getNotificationsPref().enabled) {
-      await LN.cancel({ notifications: [{ id: id }] });
+      if (!await _cancelTaskNotificationsAndVerify(LN, [id]))
+        throw new Error("The disabled task reminder remained pending after cancellation.");
       return true;
     }
     var at = _taskReminderAt(task);
     if (!at) {
-      await LN.cancel({ notifications: [{ id: id }] });
+      if (!await _cancelTaskNotificationsAndVerify(LN, [id]))
+        throw new Error("The stale task reminder remained pending after cancellation.");
       return true;
     }
 
@@ -13013,7 +13076,8 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       deliveryMode: "allowWhileIdle",
       exactAlarmMode: exactAlarmMode
     };
-    await LN.cancel({ notifications: [{ id: id }] });
+    if (!await _cancelTaskNotificationsAndVerify(LN, [id]))
+      throw new Error("The old task reminder remained pending; replacement was not scheduled.");
     try {
       var scheduled = await _scheduleNativeLocalNotifications(LN, [{
         id: id,
@@ -13095,7 +13159,11 @@ async function _syncAllTaskNotifications() {
     var staleIds = pendingTaskReminders.filter(function(item) {
       return !pref.enabled || !desiredIds.has(item.id);
     }).map(function(item) { return { id: item.id }; });
-    if (staleIds.length) await LN.cancel({ notifications: staleIds });
+    if (staleIds.length) {
+      var staleTaskIds = staleIds.map(function(item) { return item.id; });
+      if (!await _cancelTaskNotificationsAndVerify(LN, staleTaskIds))
+        throw new Error("Some stale task reminders remained pending after cancellation.");
+    }
     if (!pref.enabled) return true;
 
     var permission = await LN.checkPermissions();
@@ -13103,7 +13171,10 @@ async function _syncAllTaskNotifications() {
       var remainingIds = pendingTaskReminders.filter(function(item) {
         return desiredIds.has(item.id);
       }).map(function(item) { return { id: item.id }; });
-      if (remainingIds.length) await LN.cancel({ notifications: remainingIds });
+      if (remainingIds.length
+          && !await _cancelTaskNotificationsAndVerify(
+            LN, remainingIds.map(function(item) { return item.id; })))
+        throw new Error("Task reminders remained pending after notification permission was revoked.");
       return false;
     }
 

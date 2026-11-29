@@ -51,7 +51,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
   const LN = {
     async getPending() {
       calls.getPending++;
-      if (failCancelVerification && calls.getPending === 2) {
+      if (failCancelVerification && cancelAttempts > 0) {
         return { notifications: initialPendingSnapshot.map((item) => ({ ...item })) };
       }
       return { notifications: currentPending.map((item) => ({ ...item })) };
@@ -139,11 +139,38 @@ const reminderFunctions = [
   '_scheduleNativeLocalNotifications',
   '_taskNotificationId',
   '_taskReminderAt',
+  '_cancelTaskNotificationsAndVerify',
   '_cancelTaskNotification',
   '_syncTaskNotification',
   '_syncAllTaskNotifications',
   '_recordTaskReminderSyncResult'
 ];
+
+test('only a missing notification preference defaults to enabled; corrupt and unreadable values fail closed', () => {
+  function readPreference(raw, shouldThrow) {
+    const context = {
+      NOTIFICATIONS_KEY: 'timeTasksApp_notifications',
+      _secondaryStorageBaselines: Object.create(null),
+      localStorage: {
+        getItem(key) {
+          assert.equal(key, 'timeTasksApp_notifications');
+          if (shouldThrow) throw new Error('storage read denied');
+          return raw;
+        }
+      }
+    };
+    const fns = loadFunctions(['_trackSecondaryStorageRead', '_getNotificationsPref'], context);
+    return JSON.parse(JSON.stringify(fns._getNotificationsPref()));
+  }
+
+  assert.deepEqual(readPreference(null, false), { enabled: true, valid: true });
+  assert.deepEqual(readPreference('{"enabled":false}', false), { enabled: false, valid: true });
+  assert.deepEqual(readPreference('{"enabled":true}', false), { enabled: true, valid: true });
+  assert.deepEqual(readPreference('{broken-json', false), { enabled: false, valid: false });
+  assert.deepEqual(readPreference('{"enabled":"false"}', false), { enabled: false, valid: false });
+  assert.deepEqual(readPreference('[]', false), { enabled: false, valid: false });
+  assert.deepEqual(readPreference(null, true), { enabled: false, valid: false });
+});
 
 test('task reminder IDs are stable and stay separate from the reserved focus notification ID', () => {
   const { _taskNotificationId } = loadFunctions(['_taskNotificationId']);
@@ -223,6 +250,30 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
   assert.ok(cancelled.includes(fns._taskNotificationId(task.id)));
   assert.ok(!cancelled.includes(2000000000));
   assert.equal(harness.calls.schedule.length, 1);
+});
+
+test('single task reminder cancellation fails when Android still reports the ID as pending', async () => {
+  const id = loadFunctions(['_taskNotificationId'])._taskNotificationId(5);
+  const harness = makeNotificationHarness({
+    failCancelVerification: true,
+    pending: [{ id, extra: { kind: 'task-reminder', taskId: '5' } }]
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+  assert.equal(await fns._cancelTaskNotification(5), false);
+  assert.equal(harness.calls.cancel.length, 1);
+  assert.equal(harness.calls.getPending, 1);
+});
+
+test('full reconciliation fails when a stale task reminder remains after cancellation', async () => {
+  const harness = makeNotificationHarness({
+    failCancelVerification: true,
+    tasks: [],
+    pending: [{ id: 556, extra: { kind: 'task-reminder', taskId: '6' } }]
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+  assert.equal(await fns._syncAllTaskNotifications(), false);
+  assert.equal(harness.calls.getPending, 2);
+  assert.equal(harness.calls.schedule.length, 0);
 });
 
 test('disabling notifications removes task reminders without cancelling unrelated focus notifications', async () => {

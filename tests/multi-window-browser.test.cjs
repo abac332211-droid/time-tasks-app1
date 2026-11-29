@@ -3453,12 +3453,12 @@ test('a second real page refuses backup export while another page leaves a Stopw
       { timeout: 5_000 }
     );
 
-    const result = await pageB.evaluate(() => {
+    const result = await pageB.evaluate(async () => {
       let alertArgs = null;
       window.showAlertModal = (...args) => { alertArgs = args; };
       const before = localStorage.getItem('timeTasksApp_focusTimer');
       const persistedTimer = JSON.parse(before);
-      exportBackup();
+      await exportBackup();
       return {
         alertArgs,
         before,
@@ -3477,6 +3477,122 @@ test('a second real page refuses backup export while another page leaves a Stopw
     assert.equal(result.after, result.before,
       'a refused export must not mutate the pending transaction journal');
 
+    await context.close();
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test('backup waits for a cross-window import-style transaction and never exports a mixed snapshot', {
+  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step'
+}, async () => {
+  const server = createStaticServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  const appUrl = 'http://127.0.0.1:' + address.port + '/';
+
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    await context.addInitScript((initial) => {
+      if (localStorage.getItem('timeTasksApp_v1') === null)
+        localStorage.setItem('timeTasksApp_v1', JSON.stringify(initial.main));
+      if (localStorage.getItem('timeTasksApp_focusTimer') === null)
+        localStorage.setItem('timeTasksApp_focusTimer', JSON.stringify(initial.timer));
+      if (localStorage.getItem('timeTasksApp_focusSessions') === null)
+        localStorage.setItem('timeTasksApp_focusSessions', '[]');
+      if (localStorage.getItem('timeTasksApp_mentalInbox') === null)
+        localStorage.setItem('timeTasksApp_mentalInbox', '[]');
+      if (localStorage.getItem('timeTasksApp_thoughts_v1') === null)
+        localStorage.setItem('timeTasksApp_thoughts_v1', '[]');
+      if (localStorage.getItem('timeTasksApp_projects_v1') === null)
+        localStorage.setItem('timeTasksApp_projects_v1', '[]');
+      if (localStorage.getItem('timeTasksApp_focusSettings') === null)
+        localStorage.setItem('timeTasksApp_focusSettings', JSON.stringify({}));
+      if (localStorage.getItem('timeTasksApp_notifications') === null)
+        localStorage.setItem('timeTasksApp_notifications', JSON.stringify({ enabled: false }));
+    }, seed);
+
+    const pageA = await context.newPage();
+    const pageB = await context.newPage();
+    await Promise.all([
+      pageA.goto(appUrl, { waitUntil: 'domcontentloaded' }),
+      pageB.goto(appUrl, { waitUntil: 'domcontentloaded' })
+    ]);
+    await Promise.all([pageA, pageB].map(page => page.waitForFunction(
+      () => typeof window.exportBackup === 'function'
+        && typeof window._withStopwatchTransactionLock === 'function'
+        && window._mainStorageBaselineReady === true,
+      null,
+      { timeout: 20_000 }
+    )));
+
+    const transactionPromise = pageA.evaluate(async () => {
+      return _withStopwatchTransactionLock(async () => {
+        localStorage.setItem('timeTasksApp_importInProgress', '1');
+        localStorage.setItem('timeTasksApp_projects_v1',
+          JSON.stringify([{ id: 987, name: 'Atomic import project' }]));
+        window.__testImportPaused = true;
+        await new Promise(resolve => { window.__releaseTestImport = resolve; });
+
+        const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+        main.settings.themeMode = 'dark';
+        localStorage.setItem('timeTasksApp_v1', JSON.stringify(main));
+        localStorage.removeItem('timeTasksApp_importInProgress');
+        return true;
+      });
+    });
+    await pageA.waitForFunction(() => window.__testImportPaused === true, null, { timeout: 5_000 });
+
+    const waitingResult = await pageB.evaluate(async () => {
+      window.__capturedBackup = null;
+      window.__exportFailure = null;
+      window.shareAsTextOrModal = json => { window.__capturedBackup = JSON.parse(json); };
+      window.showAlertModal = (title, message) => { window.__exportFailure = { title, message }; };
+      const pendingExport = exportBackup();
+      window.__pendingExportForTest = pendingExport;
+      const state = await Promise.race([
+        Promise.resolve(pendingExport).then(() => 'settled', () => 'rejected'),
+        new Promise(resolve => setTimeout(() => resolve('still-waiting'), 200))
+      ]);
+      return { state, captured: window.__capturedBackup };
+    });
+    assert.equal(waitingResult.state, 'still-waiting',
+      'export must wait while the other page owns the exclusive transaction lock');
+    assert.equal(waitingResult.captured, null,
+      'no mixed snapshot may be exposed while the import marker is active');
+
+    await pageA.evaluate(() => window.__releaseTestImport());
+    assert.equal(await transactionPromise, true);
+    await pageB.evaluate(() => window.__pendingExportForTest);
+    const stalePageResult = await pageB.evaluate(() => ({
+      captured: window.__capturedBackup,
+      failure: window.__exportFailure
+    }));
+    assert.equal(stalePageResult.captured, null,
+      'the stale page must not export after the import has changed its storage generation');
+    assert.ok(stalePageResult.failure,
+      'the stale page must explicitly refuse rather than expose an inconsistent snapshot');
+
+    await pageB.reload({ waitUntil: 'domcontentloaded' });
+    await pageB.waitForFunction(() => window._mainStorageBaselineReady === true
+      && window._appInitCompleted === true, null, { timeout: 20_000 });
+    const committedBackup = await pageB.evaluate(async () => {
+      window.__capturedBackup = null;
+      window.showAlertModal = (title, message) => { throw new Error(title + ': ' + message); };
+      window.shareAsTextOrModal = json => { window.__capturedBackup = JSON.parse(json); };
+      await exportBackup();
+      return window.__capturedBackup;
+    });
+    assert.ok(committedBackup, 'the committed snapshot should export from a fresh page');
+    assert.equal(committedBackup.data.settings.themeMode, 'dark');
+    assert.deepEqual(committedBackup.data.projects.map(project => project.id), [987]);
     await context.close();
   } finally {
     if (browser) await browser.close();

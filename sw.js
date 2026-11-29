@@ -7,7 +7,14 @@
    - fetch: network-first للتنقل، cache-first للأصول.
    ============================================================ */
 
-const CACHE_NAME = 'timetasks-cache-v2.9.1';
+// Bump this version prefix for each published service-worker build, even
+// when APP_VERSION stays the same. Each worker instance gets an isolated cache
+// so a failed reinstall can never delete the previous active worker's shell.
+const CACHE_VERSION_PREFIX = 'timetasks-cache-v2.9.1-r1';
+const CACHE_INSTANCE_ID = (self.crypto && typeof self.crypto.randomUUID === 'function')
+  ? self.crypto.randomUUID()
+  : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+const CACHE_NAME = CACHE_VERSION_PREFIX + '-' + CACHE_INSTANCE_ID;
 
 const CORE_ASSETS_TO_CACHE = [
   './',
@@ -64,19 +71,25 @@ self.addEventListener('install', function(event) {
 });
 
 self.addEventListener('activate', function(event) {
-  event.waitUntil(
-    caches.keys().then(function(cacheNames) {
-      return Promise.all(
-        cacheNames.map(function(cache) {
-          // This app is hosted on a shared origin such as username.github.io.
-          // Only delete caches owned by this application.
-          if (cache.indexOf('timetasks-cache-') === 0 && cache !== CACHE_NAME) {
-            return caches.delete(cache);
-          }
-        })
-      );
-    }).then(function() { return self.clients.claim(); })
-  );
+  event.waitUntil((async function() {
+    // The per-worker cache populated during install is the new worker's shell.
+    // Validate it before deleting anything owned by the previous active worker.
+    const cache = await caches.open(CACHE_NAME);
+    for (const url of CORE_ASSETS_TO_CACHE) {
+      if (!await cache.match(url))
+        throw new Error('A required TimeTasks offline asset is missing from the installed worker cache: ' + url);
+    }
+
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames.map(function(name) {
+      // This app can share an origin (for example, username.github.io).
+      // Retain only this app's cache used by the successfully activated worker.
+      if (name.indexOf('timetasks-cache-') === 0 && name !== CACHE_NAME) {
+        return caches.delete(name);
+      }
+    }));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', function(event) {

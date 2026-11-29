@@ -13,6 +13,7 @@ function makeWorker({ failAdds = [] } = {}) {
   const stores = new Map();
   const failed = new Set(failAdds);
   const state = { skipWaiting: 0, claim: 0 };
+  const cachePrefix = 'timetasks-cache-v2.9.1-r1-';
 
   const caches = {
     async open(name) {
@@ -66,8 +67,21 @@ function makeWorker({ failAdds = [] } = {}) {
     return event;
   }
 
-  return { caches, stores, state, dispatch };
+  return { caches, stores, state, dispatch, cachePrefix };
 }
+
+test('failed reinstall with the same cache version preserves the previous active offline shell', async () => {
+  const worker = makeWorker({ failAdds: ['./index.html'] });
+  const previous = await worker.caches.open('timetasks-cache-v2.9.1-r1-previous-worker');
+  await previous.add('./');
+  await previous.add('./index.html');
+  const shellBefore = await previous.match('./index.html');
+
+  await assert.rejects(worker.dispatch('install'), /simulated cache\\.add failure/);
+  assert.equal((await previous.match('./index.html')).cached, shellBefore.cached);
+  assert.deepEqual(await worker.caches.keys(), ['timetasks-cache-v2.9.1-r1-previous-worker']);
+  assert.equal(worker.state.skipWaiting, 0);
+});
 
 test('PWA install preserves the previous offline shell when a required core asset fails', async () => {
   const worker = makeWorker({ failAdds: ['./index.html'] });
@@ -85,24 +99,30 @@ test('PWA install can proceed when only an optional icon is unavailable', async 
 
   await worker.dispatch('install');
   assert.equal(worker.state.skipWaiting, 1);
-  const current = worker.stores.get('timetasks-cache-v2.9.1');
+  const candidateNames = (await worker.caches.keys()).filter(name => name.startsWith(worker.cachePrefix));
+  assert.equal(candidateNames.length, 1);
+  const current = worker.stores.get(candidateNames[0]);
   assert.ok(current.has('./'));
   assert.ok(current.has('./index.html'));
   assert.ok(current.has('./manifest.json'));
   assert.equal(current.has('./icon-512.png'), false);
   assert.ok(current.has('./icon-192.png'));
+  await worker.dispatch('activate');
+  assert.equal((await worker.caches.keys()).includes(candidateNames[0]), true);
 });
 
-test('successful PWA activation removes only older TimeTasks caches after installing the new shell', async () => {
+test('successful activation validates the new worker shell before removing older TimeTasks caches', async () => {
   const worker = makeWorker();
   await worker.caches.open('timetasks-cache-v2.9.0');
   await worker.caches.open('unrelated-origin-app-cache');
   await worker.dispatch('install');
+  const candidateNames = (await worker.caches.keys()).filter(name => name.startsWith(worker.cachePrefix));
+  assert.equal(candidateNames.length, 1);
   await worker.dispatch('activate');
 
   assert.deepEqual(
     (await worker.caches.keys()).sort(),
-    ['timetasks-cache-v2.9.1', 'unrelated-origin-app-cache'].sort()
+    [candidateNames[0], 'unrelated-origin-app-cache'].sort()
   );
   assert.equal(worker.state.claim, 1);
 });
@@ -110,6 +130,7 @@ test('successful PWA activation removes only older TimeTasks caches after instal
 test('offline PWA navigation falls back to the cached application shell', async () => {
   const worker = makeWorker();
   await worker.dispatch('install');
+  await worker.dispatch('activate');
   const event = await worker.dispatch('fetch', {
     request: {
       method: 'GET',
