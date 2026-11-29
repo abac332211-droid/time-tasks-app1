@@ -135,6 +135,7 @@ test('task reminder IDs are stable and stay separate from the reserved focus not
   assert.ok(Number.isInteger(id));
   assert.ok(id >= 1 && id <= 1900000000);
   assert.notEqual(id, 2000000000);
+  assert.notEqual(id, 2000000001);
   assert.equal(_taskNotificationId(0), null);
   assert.equal(_taskNotificationId(-1), null);
   assert.equal(_taskNotificationId(Number.MAX_SAFE_INTEGER + 1), null);
@@ -704,6 +705,10 @@ test('task reminder action handler ignores focus notifications and dismissal act
   assert.equal(fns._handleTaskNotificationActionPerformed({
     actionId: 'tap',
     notification: { extra: { kind: 'focus-transition', taskId: '15' } }
+  }), false);
+  assert.equal(fns._handleTaskNotificationActionPerformed({
+    actionId: 'tap',
+    notification: { extra: { kind: 'focus-immediate', taskId: '15' } }
   }), false);
   assert.equal(fns._handleTaskNotificationActionPerformed({
     actionId: 'dismiss',
