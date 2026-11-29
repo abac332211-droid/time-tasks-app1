@@ -39,7 +39,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Run regression tests
         run: npm test
@@ -178,6 +178,18 @@ jobs:
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
           grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
           grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
+          grep -q "android.permission.FOREGROUND_SERVICE" <<< "$PERMISSIONS"
+          grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
+          grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
+          grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
+          if grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::This release does not request exact-alarm special access; use the documented inexact notification policy."
+            exit 1
+          fi
+          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::USE_EXACT_ALARM is not approved for this app."
+            exit 1
+          fi
           sha256sum "$APK" | tee "$APK.sha256"
 
       - name: Upload signed Release APK

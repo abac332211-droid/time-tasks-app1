@@ -122,6 +122,14 @@ jobs:
           grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
+          if grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::This release does not request exact-alarm special access; use the documented inexact notification policy."
+            exit 1
+          fi
+          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::USE_EXACT_ALARM is not approved for this app."
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2

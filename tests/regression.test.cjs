@@ -1363,6 +1363,8 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(apk, /actions\/checkout@v7/);
   assert.match(apk, /actions\/setup-node@v7/);
   assert.match(apk, /actions\/setup-java@v6/);
+  assert.match(apk, /java-version:\s*'21'/);
+  assert.match(release, /java-version:\s*'21'/);
   assert.match(apk, /name: Run regression tests/);
   assert.match(apk, /run: npm test/);
   assert.match(apk, /run: npm ci --no-audit --no-fund/);
@@ -1375,6 +1377,13 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(release, /name: Install dependencies from lockfile/);
   assert.match(release, /run: npm ci --no-audit --no-fund/);
   assert.doesNotMatch(release, /run: npm install/);
+  assert.match(apk, /android\.permission\.SCHEDULE_EXACT_ALARM/);
+  assert.match(apk, /android\.permission\.USE_EXACT_ALARM/);
+  assert.match(release, /android\.permission\.SCHEDULE_EXACT_ALARM/);
+  assert.match(release, /android\.permission\.USE_EXACT_ALARM/);
+  assert.match(release, /android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE/);
+  assert.match(release, /android:foregroundServiceType="specialUse"/);
+  assert.match(release, /android\.app\.PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
   assert.match(apk, /run: npm ci --no-audit --no-fund/);
   assert.match(release, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(release, /environment:\s*\n\s*name: android-release/);

@@ -1309,3 +1309,14 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - لا توجد مراجعة مستقلة `APPROVED` على الرأس الحالي، واختبار الهاتف الفعلي ما زال مفتوحًا.
 - **الخطوة التالية — دفعة D:** فصل مسودة Checklist عن كائن المهمة الأصلي. يجب أن تبقى `tasks` وbaseline دون تغيير أثناء الإضافة/الحذف/التبديل؛ يُكتب التعديل عبر نسخة مرشحة من المهام، ولا تُعتمد في الذاكرة إلا بعد قراءة لاحقة مطابقة من `saveData()`. يضاف اختبار تعارض نافذة وفشل Quota وإعادة محاولة وإلغاء مسودة قبل أي تغيير إنتاجي.
 
+---
+
+## تقوية Release بعد اعتماد مسار Capacitor 7 — 29 نوفمبر 2026
+
+- **قاعدة الاختيار:** PR #37 (`codex/security-hardening-2026-11`) متفرع مباشرة من رأس الاستقرار `101d88062506c839f26e9beb4d80c2455c94c332` ويحدّث Capacitor 6 إلى 7.6.11 مع Local Notifications 7.0.7، من دون تعديل منطق المهام أو التخزين أو المؤقت. لم يُنقل PR #35 ذي Capacitor 8 أو إذن Exact Alarm إلى هذا المسار.
+- **الدليل على الرأس السابق `d1469d73cc78f95f1668590fce693dab9025539c`:** PWA `559/559`؛ Android Debug `559/559` و`BUILD SUCCESSFUL` على JDK 21 / compileSdk 35؛ و`npm audit` ناجح بلا ثغرات (94 حزمة مثبتة). Artifact APK Debug ID `15299385101`، وSHA-256 لملف APK الخام `57a3e77e64601a358c474aada7b3170261e17a719701f6ee0796b79e1378ea8d`.
+- **مراجعة Manifest الفعلية على الرأس نفسه:** ظهر `POST_NOTIFICATIONS` و`RECEIVE_BOOT_COMPLETED` و`WAKE_LOCK` و`FOREGROUND_SERVICE` و`FOREGROUND_SERVICE_SPECIAL_USE`؛ لم يظهر `SCHEDULE_EXACT_ALARM` أو `USE_EXACT_ALARM`. لذلك تبقى سياسة هذا المسار جدولة غير دقيقة دون إذن خاص، كما هو موثق في `docs/ANDROID-NOTIFICATIONS.md`.
+- **الإصلاح الإضافي:** وُحد JDK في Signed Release مع Debug على Java 21. ووسّعت بوابة Release لتتحقق من `FOREGROUND_SERVICE_SPECIAL_USE` ووصف الخدمة وبيان subtype، وترفض إدخال `SCHEDULE_EXACT_ALARM` أو `USE_EXACT_ALARM` من أي تبعية. أضيفت اختبارات static تمنع تراجع هذه الشروط. لم تُقرأ أسرار التوقيع ولم يُشغّل Release.
+- **الوثائق:** تحديث `docs/ANDROID-NOTIFICATIONS.md` ليطابق Capacitor 7.6.11 / Local Notifications 7.0.7 بدلاً من وصف Capacitor 6 القديم.
+- **الملفات في هذه الدفعة:** `.github/workflows/build-apk.yml`، `.github/workflows/build-release-apk.yml`، `tests/regression.test.cjs`، `docs/ANDROID-NOTIFICATIONS.md`، `docs/DAILY-PROGRESS.md`.
+- **بوابات لم تُغلق:** CI على الرأس الجديد، مراجعة مستقلة، إعادة اختبار Release بعد اكتمال CI، اختبار Android الميداني المضبوط لـDoze/استئناف الزمن/إعادة التشغيل، والتحقق الإداري من بيئة `android-release` وبصمة الشهادة الأصلية. التطبيق بقي `2.9.0`؛ لا دمج ولا Release.
