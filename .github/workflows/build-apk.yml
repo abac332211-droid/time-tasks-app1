@@ -3,9 +3,9 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification]
+    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/2.9.1-stable-cap7-candidate, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/security-hardening-2026-11]
   pull_request:
-    branches: [codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1]
+    branches: [main, codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1]
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Prepare web files
         run: |
@@ -122,6 +122,22 @@ jobs:
           grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
+          if grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::The stable Capacitor 7 line uses inexact reminders; SCHEDULE_EXACT_ALARM requires separate product and policy review."
+            exit 1
+          fi
+          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::USE_EXACT_ALARM is not approved for this stable line."
+            exit 1
+          fi
+          if grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::This release does not request exact-alarm special access; use the documented inexact notification policy."
+            exit 1
+          fi
+          if grep -q "android.permission.USE_EXACT_ALARM" <<< "$PERMISSIONS"; then
+            echo "::error::USE_EXACT_ALARM is not approved for this app."
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
