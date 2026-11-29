@@ -302,7 +302,7 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   assert.deepEqual(harness.pending(), []);
 });
 
-test('failed Capacitor 6 pending-notification cancellation restores the prior enabled preference', async () => {
+test('failed local-notification pending cancellation restores the prior enabled preference', async () => {
   const harness = makeNotificationHarness({
     enabled: true,
     failCancelAll: true,
@@ -655,4 +655,105 @@ test('focus phase notification cancellation uses Capacitor 6 getPending and canc
   const fns = loadFunctions(['_cancelFocusPhaseNotification'], context);
   assert.equal(await fns._cancelFocusPhaseNotification(), true);
   assert.deepEqual(calls, [[2000000000]]);
+});
+
+
+function foregroundNotificationHarness({
+  enabled = true,
+  permission = 'granted',
+  pluginAvailable = true,
+  timerRunning = true,
+  timerMode = 'pomodoro',
+  taskSyncResult = true,
+  focusScheduleResult = true,
+  focusCancelResult = true,
+  permissionError = null
+} = {}) {
+  const calls = { permission: 0, taskSync: 0, focusSchedule: 0, focusCancel: 0 };
+  const preferences = { enabled };
+  const LN = {
+    checkPermissions() {
+      calls.permission++;
+      return permissionError
+        ? Promise.reject(permissionError)
+        : Promise.resolve({ display: permission });
+    }
+  };
+  const context = {
+    console,
+    storageRecoveryRequired: false,
+    _appInitCompleted: true,
+    window: { Capacitor: { Plugins: { LocalNotifications: LN } } },
+    _hasCapacitorLocalNotifications: () => pluginAvailable,
+    _getNotificationsPref: () => ({ enabled: preferences.enabled }),
+    _queueAllTaskReminderSync() {
+      calls.taskSync++;
+      return Promise.resolve(taskSyncResult);
+    },
+    _focusTimer: { running: timerRunning, mode: timerMode },
+    _scheduleFocusPhaseNotification() {
+      calls.focusSchedule++;
+      return Promise.resolve(focusScheduleResult);
+    },
+    _cancelFocusPhaseNotification() {
+      calls.focusCancel++;
+      return Promise.resolve(focusCancelResult);
+    }
+  };
+  const { _reconcileForegroundNotifications } = loadFunctions(
+    ['_reconcileForegroundNotifications'], context
+  );
+  return { reconcile: _reconcileForegroundNotifications, calls, preferences };
+}
+
+test('foreground return re-syncs task reminders and the active Pomodoro notification when permission remains granted', async () => {
+  const harness = foregroundNotificationHarness();
+  assert.equal(await harness.reconcile(), true);
+  assert.deepEqual(harness.calls, {
+    permission: 1, taskSync: 1, focusSchedule: 1, focusCancel: 0
+  });
+  assert.equal(harness.preferences.enabled, true);
+});
+
+test('foreground return cancels task and Pomodoro notifications after Android display permission is revoked without changing preference', async () => {
+  const harness = foregroundNotificationHarness({ permission: 'denied' });
+  assert.equal(await harness.reconcile(), false);
+  assert.deepEqual(harness.calls, {
+    permission: 1, taskSync: 1, focusSchedule: 0, focusCancel: 1
+  });
+  assert.equal(harness.preferences.enabled, true,
+    'system permission revocation must not rewrite the user preference');
+});
+
+test('foreground return does not schedule focus notifications when the saved preference is disabled', async () => {
+  const harness = foregroundNotificationHarness({ enabled: false, timerRunning: true });
+  assert.equal(await harness.reconcile(), true);
+  assert.deepEqual(harness.calls, {
+    permission: 1, taskSync: 1, focusSchedule: 0, focusCancel: 1
+  });
+  assert.equal(harness.preferences.enabled, false);
+});
+
+test('foreground return cancels stale Pomodoro notification when no Pomodoro timer is running', async () => {
+  const harness = foregroundNotificationHarness({ timerRunning: false });
+  assert.equal(await harness.reconcile(), true);
+  assert.equal(harness.calls.focusSchedule, 0);
+  assert.equal(harness.calls.focusCancel, 1);
+});
+
+test('foreground reconciliation fails closed when Android permission inspection throws', async () => {
+  const harness = foregroundNotificationHarness({ permissionError: new Error('permission bridge failed') });
+  assert.equal(await harness.reconcile(), false);
+  assert.deepEqual(harness.calls, {
+    permission: 1, taskSync: 0, focusSchedule: 0, focusCancel: 0
+  });
+  assert.equal(harness.preferences.enabled, true);
+});
+
+test('foreground reconciliation does not touch notifications outside the native Android plugin', async () => {
+  const harness = foregroundNotificationHarness({ pluginAvailable: false });
+  assert.equal(await harness.reconcile(), false);
+  assert.deepEqual(harness.calls, {
+    permission: 0, taskSync: 0, focusSchedule: 0, focusCancel: 0
+  });
 });
