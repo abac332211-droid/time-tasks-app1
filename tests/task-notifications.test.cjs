@@ -41,8 +41,8 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0 } = {}) {
-  const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0 };
+function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0, android = false, exactAlarm = 'granted', scheduleWarning = false } = {}) {
+  const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
   let scheduleAttempts = 0;
@@ -60,6 +60,14 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
       calls.checkPermissions++;
       return { display: permission };
     },
+    async checkExactNotificationSetting() {
+      calls.checkExactNotificationSetting++;
+      return { exact_alarm: exactAlarm };
+    },
+    async changeExactNotificationSetting() {
+      calls.changeExactNotificationSetting++;
+      return { exact_alarm: exactAlarm };
+    },
     async requestPermissions() {
       calls.requestPermissions++;
       return { display: permission === 'prompt' ? 'granted' : permission };
@@ -71,7 +79,9 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
       const ids = options.notifications.map((item) => item.id);
       currentPending = currentPending.filter((item) => !ids.includes(item.id));
       currentPending.push(...options.notifications);
-      return { notifications: options.notifications.map(({ id }) => ({ id })) };
+      const result = { notifications: options.notifications.map(({ id }) => ({ id })) };
+      if (scheduleWarning) result.warning = { code: 'OS-PLUG-LNOT-0001', message: 'Exact alarms unavailable; used an inexact alarm.' };
+      return result;
     },
     async cancelAll() {
       calls.cancelAll++;
@@ -86,7 +96,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     _isTaskStorageLockHeld: () => true,
     _withTaskStorageLock(callback) { return Promise.resolve(callback()); },
     _hasCapacitorLocalNotifications: () => true,
-    window: { Capacitor: { Plugins: { LocalNotifications: LN } } },
+    window: { Capacitor: { getPlatform: () => android ? 'android' : 'web', Plugins: { LocalNotifications: LN } } },
     isValidCalendarDate: validDate,
     isValidLocalTime: validTime,
     _setNotificationsPref: (value) => { enabledState = !!value; context.preference = enabledState; return true; },
@@ -99,6 +109,9 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
 }
 
 const reminderFunctions = [
+  '_isAndroidLocalNotificationPlatform',
+  '_checkAndroidExactAlarmAccess',
+  '_scheduleNativeLocalNotifications',
   '_taskNotificationId',
   '_taskReminderAt',
   '_cancelTaskNotification',
@@ -630,7 +643,12 @@ test('focus phase notification is scheduled ahead with system sound defaults and
       schedule: async value => { calls.scheduled = value.notifications[0]; }
     } } } }
   };
-  const fns = loadFunctions(['_scheduleFocusPhaseNotification'], context);
+  const fns = loadFunctions([
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
+    '_scheduleFocusPhaseNotification'
+  ], context);
   assert.equal(await fns._scheduleFocusPhaseNotification(), true);
   assert.equal(calls.scheduled.id, 2000000000);
   assert.equal(calls.scheduled.schedule.allowWhileIdle, true);
@@ -655,4 +673,119 @@ test('focus phase notification cancellation uses Capacitor 6 getPending and canc
   const fns = loadFunctions(['_cancelFocusPhaseNotification'], context);
   assert.equal(await fns._cancelFocusPhaseNotification(), true);
   assert.deepEqual(calls, [[2000000000]]);
+});
+
+
+test('Android task reminders explicitly use the inexact fallback when exact-alarm access is denied', async () => {
+  const task = { id: 61, name: 'تذكير تقريبي', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const harness = makeNotificationHarness({ android: true, exactAlarm: 'denied', tasks: [task] });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.changeExactNotificationSetting, 0,
+    'startup reconciliation must never open Android Settings');
+  assert.equal(harness.calls.schedule.length, 1);
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
+  assert.equal(harness.calls.schedule[0].extra.exactAlarmMode, 'inexact');
+});
+
+test('Android task reminders request exact scheduling only after the special access check grants it', async () => {
+  const task = { id: 62, name: 'تذكير دقيق', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const harness = makeNotificationHarness({ android: true, exactAlarm: 'granted', tasks: [task] });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.changeExactNotificationSetting, 0);
+  assert.equal(harness.calls.schedule[0].isExactNotification, true);
+  assert.equal(harness.calls.schedule[0].extra.exactAlarmMode, 'exact');
+});
+
+test('an Android ScheduleResult warning is recorded as inexact rather than exact success', async () => {
+  const task = { id: 63, name: 'تذكير مع تحذير', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const harness = makeNotificationHarness({
+    android: true, exactAlarm: 'granted', scheduleWarning: true, tasks: [task]
+  });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), true,
+    'the notification exists, but its precision must be degraded rather than reported as exact');
+  assert.equal(harness.calls.schedule[0].isExactNotification, true);
+  assert.equal(harness.context._nativeNotificationPrecisionState, 'inexact');
+  assert.ok(harness.context._nativeNotificationScheduleWarning);
+});
+
+test('Android Pomodoro scheduling uses inexact fallback without asking for exact-alarm access', async () => {
+  const calls = { scheduled: null, exactChecks: 0, exactChanges: 0 };
+  const context = {
+    console,
+    Date,
+    _focusTimer: { running: true, mode: 'pomodoro', phase: 'work', taskId: 7, sessionStartAt: 123 },
+    tasks: [{ id: 7, name: 'اختبار' }],
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _phaseTargetSec: () => 1500,
+    _getElapsedSec: () => 300,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkPermissions: async () => ({ display: 'granted' }),
+      checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'denied' }; },
+      changeExactNotificationSetting: async () => { calls.exactChanges++; return { exact_alarm: 'granted' }; },
+      schedule: async value => {
+        calls.scheduled = value.notifications[0];
+        return { notifications: [{ id: value.notifications[0].id }] };
+      }
+    } } } }
+  };
+  const fns = loadFunctions([
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_scheduleNativeLocalNotifications',
+    '_scheduleFocusPhaseNotification'
+  ], context);
+
+  assert.equal(await fns._scheduleFocusPhaseNotification(), true);
+  assert.equal(calls.exactChecks, 1);
+  assert.equal(calls.exactChanges, 0);
+  assert.equal(calls.scheduled.isExactNotification, false);
+  assert.equal(calls.scheduled.id, 2000000000);
+});
+
+test('explicit exact-alarm settings flow waits for Arabic confirmation before opening Android Settings', async () => {
+  const calls = { changed: 0, confirmedTitle: '', confirmedBody: '', confirm: null, alerts: [] };
+  const context = {
+    console,
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+      checkExactNotificationSetting: async () => ({ exact_alarm: 'granted' }),
+      changeExactNotificationSetting: async () => { calls.changed++; return { exact_alarm: 'granted' }; }
+    } } } },
+    document: { getElementById: () => null },
+    showConfirmModal(title, body, onConfirm) {
+      calls.confirmedTitle = title;
+      calls.confirmedBody = body;
+      calls.confirm = onConfirm;
+    },
+    showAlertModal(...args) { calls.alerts.push(args); },
+    showToast() {},
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => true,
+    _focusTimer: { running: false, mode: 'pomodoro' }
+  };
+  const fns = loadFunctions([
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_refreshExactAlarmAccessUI',
+    'configureExactAlarmAccess'
+  ], context);
+
+  assert.equal(fns.configureExactAlarmAccess(), true);
+  assert.equal(calls.changed, 0, 'the settings screen is not opened before user confirmation');
+  assert.match(calls.confirmedBody, /المنبهات والتذكيرات/);
+  assert.match(calls.confirmedBody, /وقت تقريبي/);
+  assert.equal(typeof calls.confirm, 'function');
+  await calls.confirm();
+  assert.equal(calls.changed, 1);
+  assert.equal(calls.alerts.length, 0);
 });
