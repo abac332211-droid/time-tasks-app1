@@ -16406,6 +16406,36 @@ function _pausePwaFocusTimerAtLastCheckpoint(source) {
   });
 }
 
+function _reconcileForegroundNotifications() {
+  if (storageRecoveryRequired || !_appInitCompleted || !_hasCapacitorLocalNotifications())
+    return Promise.resolve(false);
+
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  return Promise.resolve().then(function() {
+    return LN.checkPermissions();
+  }).then(function(permission) {
+    // Reconcile task reminders through the existing serialized queue. A revoked
+    // Android display permission cancels app-owned reminders but never rewrites
+    // the user's saved notification preference.
+    return Promise.resolve(_queueAllTaskReminderSync()).then(function(taskSyncOk) {
+      var focusSync;
+      var canScheduleFocus = !!permission && permission.display === "granted"
+        && _getNotificationsPref().enabled
+        && _focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro";
+
+      if (canScheduleFocus) focusSync = _scheduleFocusPhaseNotification();
+      else focusSync = _cancelFocusPhaseNotification();
+
+      return Promise.resolve(focusSync).then(function(focusSyncOk) {
+        return taskSyncOk === true && focusSyncOk === true;
+      });
+    });
+  }).catch(function(error) {
+    console.warn("Foreground notification reconciliation failed:", error);
+    return false;
+  });
+}
+
 function _setupVisibilityListener() {
   function _onFocusTimerForegroundReturn() {
     if (storageRecoveryRequired || _startupStopwatchRecoveryInFlight
@@ -16440,8 +16470,11 @@ function _setupVisibilityListener() {
         });
       });
     }
-    syncClockAfterQueue().catch(function(error) {
-      console.warn("Foreground stopwatch reconciliation failed:", error);
+    return syncClockAfterQueue().then(function() {
+      return _reconcileForegroundNotifications();
+    }).catch(function(error) {
+      console.warn("Foreground stopwatch/notification reconciliation failed:", error);
+      return false;
     });
   }
   document.addEventListener('visibilitychange', function() {
