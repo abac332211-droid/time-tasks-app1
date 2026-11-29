@@ -1225,3 +1225,126 @@ test('Capacitor App listener is not registered on web or when the App plugin is 
   assert.equal(fns._setupCapacitorAppStateListener(), false);
   assert.equal(calls.registrations, 0);
 });
+
+test('foreground return after POST_NOTIFICATIONS grant reconciles reminders even when exact-alarm access is unchanged', async () => {
+  const calls = { taskSyncs: 0, focusSyncs: 0, exactChecks: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return true; },
+    _scheduleFocusPhaseNotification: async () => { calls.focusSyncs++; return true; },
+    _updateNotifToggleUI() {},
+    _updateExactAlarmAccessUI() {},
+    window: {
+      _nativeExactAlarmAccessState: 'denied',
+      _nativeDisplayNotificationPermissionState: 'denied',
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => { calls.exactChecks++; return { exact_alarm: 'denied' }; },
+        checkPermissions: async () => ({ display: 'granted' })
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(true), true);
+  assert.equal(context.window._nativeDisplayNotificationPermissionState, 'granted');
+  assert.equal(context.window._nativeExactAlarmAccessState, 'denied');
+  assert.equal(calls.exactChecks, 1);
+  assert.equal(calls.taskSyncs, 1);
+  assert.equal(calls.focusSyncs, 1);
+});
+
+test('foreground return after POST_NOTIFICATIONS revocation cancels scheduled reminders when exact-alarm access is unchanged', async () => {
+  const calls = { taskSyncs: 0, focusCancels: 0, focusSchedules: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return false; },
+    _cancelFocusPhaseNotification: async () => { calls.focusCancels++; return true; },
+    _scheduleFocusPhaseNotification: async () => { calls.focusSchedules++; return true; },
+    _updateNotifToggleUI() {},
+    _updateExactAlarmAccessUI() {},
+    window: {
+      _nativeExactAlarmAccessState: 'granted',
+      _nativeDisplayNotificationPermissionState: 'granted',
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => ({ exact_alarm: 'granted' }),
+        checkPermissions: async () => ({ display: 'denied' })
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(true), false);
+  assert.equal(context.window._nativeDisplayNotificationPermissionState, 'denied');
+  assert.equal(calls.taskSyncs, 1);
+  assert.equal(calls.focusCancels, 1);
+  assert.equal(calls.focusSchedules, 0);
+});
+
+test('foreground return does not reconcile again when both Android notification permissions are unchanged', async () => {
+  const calls = { taskSyncs: 0, focusSyncs: 0 };
+  const context = {
+    console,
+    document: { visibilityState: 'visible', getElementById: () => null },
+    storageRecoveryRequired: false,
+    _startupStopwatchRecoveryInFlight: false,
+    _startupResetRecoveryInFlight: false,
+    _appInitCompleted: true,
+    _getNotificationsPref: () => ({ enabled: true }),
+    _hasCapacitorLocalNotifications: () => true,
+    _queueAllTaskReminderSync: async () => { calls.taskSyncs++; return true; },
+    _scheduleFocusPhaseNotification: async () => { calls.focusSyncs++; return true; },
+    _updateNotifToggleUI() {},
+    _updateExactAlarmAccessUI() {},
+    window: {
+      _nativeExactAlarmAccessState: 'denied',
+      _nativeDisplayNotificationPermissionState: 'granted',
+      Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
+        checkExactNotificationSetting: async () => ({ exact_alarm: 'denied' }),
+        checkPermissions: async () => ({ display: 'granted' })
+      } } }
+    },
+    _androidExactAlarmReturnSyncPromise: null
+  };
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_hasCapacitorLocalNotifications',
+    '_checkAndroidExactAlarmAccess',
+    '_syncAndroidNotificationAccessAfterForegroundReturn'
+  ], context);
+
+  assert.equal(await fns._syncAndroidNotificationAccessAfterForegroundReturn(true), true);
+  assert.equal(calls.taskSyncs, 0);
+  assert.equal(calls.focusSyncs, 0);
+});
+
