@@ -1398,6 +1398,13 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(release, /grep -q "android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE"/);
   assert.match(release, /android:foregroundServiceType="specialUse"/);
   assert.match(release, /android\.app\.PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
+  assert.match(apk, /dump resources.*APK/);
+  assert.match(apk, /timetasks_notification_v1/);
+  assert.match(release, /dump resources.*APK/);
+  assert.match(release, /timetasks_notification_v1/);
+  const androidConfigurator = fs.readFileSync(path.join(root, 'scripts/configure-android-stopwatch.py'), 'utf8');
+  assert.ok(androidConfigurator.includes('timetasks_notification_v1.wav'));
+  assert.ok(androidConfigurator.includes('def _notification_sound_wav'));
   for (const workflow of [verify, apk, release]) {
     assert.ok(workflow.includes('actions/upload-artifact@v7.0.2'));
     assert.ok(!workflow.includes('actions/upload-artifact@v4'));
