@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import io
+import math
 import re
+import struct
+import wave
 from pathlib import Path
 
 
@@ -19,6 +23,42 @@ def _write_generated(path: Path, source: str) -> None:
             return
         raise ValueError(f"Refusing to overwrite non-identical custom source: {path}")
     path.write_text(source, encoding="utf-8")
+
+
+def _notification_sound_wav() -> bytes:
+    """Create a short, soft two-tone notification sound without external tools."""
+    sample_rate = 16000
+    segments = ((880.0, 0.14), (0.0, 0.045), (1174.66, 0.20))
+    frames = bytearray()
+    for frequency, duration in segments:
+        frame_count = int(sample_rate * duration)
+        for index in range(frame_count):
+            if frequency == 0.0:
+                sample = 0
+            else:
+                attack = min(1.0, index / max(1.0, sample_rate * 0.008))
+                release = min(1.0, (frame_count - index) / max(1.0, sample_rate * 0.018))
+                envelope = min(attack, release)
+                amplitude = 0.22 * envelope
+                sample = int(32767 * amplitude * math.sin(2.0 * math.pi * frequency * index / sample_rate))
+            frames.extend(struct.pack("<h", sample))
+
+    output = io.BytesIO()
+    with wave.open(output, "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(sample_rate)
+        sound.writeframes(bytes(frames))
+    return output.getvalue()
+
+
+def _write_generated_binary(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        if path.read_bytes() == content:
+            return
+        raise ValueError(f"Refusing to overwrite non-identical generated resource: {path}")
+    path.write_bytes(content)
 
 
 def _plugin_source(package: str) -> str:
@@ -681,6 +721,10 @@ def configure(root: Path) -> None:
     _write_generated(source_dir / f"{PLUGIN}.java", _plugin_source(package))
     _write_generated(source_dir / f"{SERVICE}.java", _service_source(package))
     _write_generated(source_dir / f"{RECEIVER}.java", _receiver_source(package))
+    _write_generated_binary(
+        root / "android" / "app" / "src" / "main" / "res" / "raw" / "timetasks_notification_v1.wav",
+        _notification_sound_wav(),
+    )
 
     activity_path = source_dir / "MainActivity.java"
     if not activity_path.is_file():
@@ -779,7 +823,7 @@ def main() -> int:
         configure(args.root.resolve())
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print("Configured native elapsedRealtime clock and specialUse foreground notification service")
+    print("Configured native elapsedRealtime clock, specialUse service, and task/focus notification sound")
     return 0
 
 
