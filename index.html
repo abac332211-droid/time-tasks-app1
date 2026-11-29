@@ -13317,6 +13317,15 @@ async function _setCapacitorNotificationsEnabled(enabled) {
             return { id: item.id };
           }) });
         }
+        var verifiedPendingResult = await LN.getPending();
+        if (!verifiedPendingResult || !Array.isArray(verifiedPendingResult.notifications))
+          throw new Error("Android did not return a verifiable pending notification list.");
+        var remainingOwnedNotifications = verifiedPendingResult.notifications.filter(function(item) {
+          var kind = item && item.extra && item.extra.kind;
+          return kind === "task-reminder" || kind === "focus-transition" || kind === "focus-immediate";
+        });
+        if (remainingOwnedNotifications.length)
+          throw new Error("Some TimeTasks notifications remain scheduled after cancellation.");
         _taskReminderSyncStatus = true;
         _updateNotifToggleUI();
         return true;
