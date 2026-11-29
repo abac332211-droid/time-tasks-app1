@@ -12690,7 +12690,7 @@ function _ensureAndroidNotificationChannels(LN) {
   if (window._nativeNotificationChannelsPromise) return window._nativeNotificationChannelsPromise;
   if (!LN || typeof LN.createChannel !== "function") {
     window._nativeNotificationChannelsState = "fallback";
-    _updateNotificationChannelsUI();
+    if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
     return Promise.resolve(false);
   }
 
@@ -12714,19 +12714,19 @@ function _ensureAndroidNotificationChannels(LN) {
   ];
 
   window._nativeNotificationChannelsState = "creating";
-  _updateNotificationChannelsUI();
+  if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
   window._nativeNotificationChannelsPromise = Promise.all(channels.map(function(channel) {
     return LN.createChannel(channel);
   })).then(function() {
     window._nativeNotificationChannelsState = "ready";
-    _updateNotificationChannelsUI();
+    if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
     return true;
   }).catch(function(error) {
     // Android versions without notification channels, or a plugin/channel failure,
     // retain the plugin's default channel as a safe fallback.
     window._nativeNotificationChannelsState = "fallback";
     console.warn("Could not create dedicated task/focus notification channels; using the default channel:", error);
-    _updateNotificationChannelsUI();
+    if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
     return false;
   }).finally(function() {
     window._nativeNotificationChannelsPromise = null;
