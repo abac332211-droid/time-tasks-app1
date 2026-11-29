@@ -13150,26 +13150,30 @@ function _doVibrate(pattern) {
   } catch (e) {}
 }
 
-function _sendCapacitorNotification(title, body) {
+async function _sendCapacitorNotification(title, body) {
+  if (!_hasCapacitorLocalNotifications()) return false;
+  var LN = window.Capacitor.Plugins.LocalNotifications;
   try {
-    if (!_hasCapacitorLocalNotifications()) return false;
-    var LN = window.Capacitor.Plugins.LocalNotifications;
-    LN.checkPermissions().then(function(perm) {
-      if (!perm || perm.display !== "granted") return null;
-      return LN.schedule({
-        notifications: [{
-          id: 2000000000,
-          title: String(title || "").slice(0, 100),
-          body: String(body || "").slice(0, 200),
-          schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
-          ongoing: false,
-          autoCancel: true,
-          extra: { kind: "focus-transition" }
-        }]
-      });
-    }).catch(function(e) { console.warn("Focus notification failed:", e); });
-    return true;
-  } catch (e) { return false; }
+    var permission = await LN.checkPermissions();
+    if (!permission || permission.display !== "granted") return false;
+    // Immediate focus alerts use the same explicit exact/inexact decision as phase alarms.
+    // They must never invoke the plugin's implicit Android Settings prompt.
+    var exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
+    var scheduled = await _scheduleNativeLocalNotifications(LN, [{
+      id: 2000000000,
+      title: String(title || "").slice(0, 100),
+      body: String(body || "").slice(0, 200),
+      schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
+      ongoing: false,
+      autoCancel: true,
+      extra: { kind: "focus-transition" }
+    }], exactAlarmAccess);
+    if (!scheduled.ok) console.warn("Focus notification was not confirmed as scheduled.");
+    return scheduled.ok;
+  } catch (error) {
+    console.warn("Focus notification failed:", error);
+    return false;
+  }
 }
 
 function _sendWebNotification(title, body) {
