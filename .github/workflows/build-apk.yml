@@ -17,29 +17,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify checked-out source SHA
         run: |
-          EXPECTED_SHA="${{ github.sha }}"
+          EXPECTED_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
           ACTUAL_SHA="$(git rev-parse HEAD)"
-          echo "Verified source SHA: $ACTUAL_SHA"
-          echo "Expected source SHA: $EXPECTED_SHA"
+          echo "Verified build source SHA: $ACTUAL_SHA"
+          echo "Expected build source SHA: $EXPECTED_SHA"
           test "$ACTUAL_SHA" = "$EXPECTED_SHA"
-
-      - name: Verify pull request merge parents
-        if: github.event_name == 'pull_request'
-        env:
-          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          read -r ACTUAL_BASE_SHA ACTUAL_HEAD_SHA < <(git show -s --format=%P HEAD)
-          echo "PR base SHA: $ACTUAL_BASE_SHA"
-          echo "Expected base SHA: $EXPECTED_BASE_SHA"
-          echo "PR head SHA: $ACTUAL_HEAD_SHA"
-          echo "Expected head SHA: $EXPECTED_HEAD_SHA"
-          test "$ACTUAL_BASE_SHA" = "$EXPECTED_BASE_SHA"
-          test "$ACTUAL_HEAD_SHA" = "$EXPECTED_HEAD_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -146,7 +132,8 @@ jobs:
 
       - name: Record APK build provenance
         env:
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          INTEGRATION_SHA: ${{ github.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           RUN_ID: ${{ github.run_id }}
@@ -159,6 +146,7 @@ jobs:
             "workflow": "Build APK",
             "event": "$GITHUB_EVENT_NAME",
             "source_sha": "$ACTUAL_SHA",
+            "integration_sha": "$INTEGRATION_SHA",
             "pull_request_head_sha": "$PR_HEAD_SHA",
             "pull_request_base_sha": "$PR_BASE_SHA",
             "run_id": "$RUN_ID",
