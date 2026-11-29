@@ -403,6 +403,7 @@ test('failed pending-notification cancellation restores the prior enabled prefer
       { id: 2000000000, extra: { kind: 'focus-transition' } }
     ]
   });
+  harness.context._updateNotifToggleUI = () => {};
   const { _setCapacitorNotificationsEnabled } = loadFunctions(
     ['_setNotificationsPrefWithLock', '_setCapacitorNotificationsEnabled'],
     harness.context
@@ -459,7 +460,7 @@ test('partial cancellation restores task and active Pomodoro notifications and r
   assert.equal(result.enabled, true, 'the returned state must be the preference actually persisted after rollback');
   assert.equal(harness.context.preference, true);
   assert.deepEqual(harness.pending().map(item => item.id).sort((a, b) => a - b), [taskId, 2000000000]);
-  assert.deepEqual(harness.calls.cancel, [[taskId, 2000000000], [taskId]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.calls.cancel)), [[taskId, 2000000000], [taskId]]);
   assert.equal(harness.calls.schedule.filter(item => item.id === taskId).length, 1,
     'the partially removed task reminder is restored after rolling back the preference');
 });
@@ -554,7 +555,7 @@ test('native notification UI shows an enabled preference with failed reminder re
   harness.context._isCapacitor = () => true;
   harness.context._taskReminderSyncStatus = null;
   const fns = loadFunctions(
-    ['_recordTaskReminderSyncResult', '_updateNotifToggleUI'],
+    ['_recordTaskReminderSyncResult', '_isNotificationToggleLocked', '_updateNotifToggleUI'],
     harness.context
   );
 
