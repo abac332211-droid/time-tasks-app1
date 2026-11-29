@@ -4236,3 +4236,183 @@ test('a checklist persistence failure can be retried without losing the draft', 
   assert.equal(sandbox.tasks[0].checklist[0].text, 'معدل');
   assert.equal(sandbox._draftChecklistSession, null);
 });
+
+
+// Exercise the real user-facing import confirmation callback, including a write
+// failure after the primary record has been replaced. The rollback engine is
+// isolated so this test can deterministically model success and failure; the
+// production _restoreStorageSnapshot implementation has separate fault tests.
+function createImportPreviewFailureHarness({ rollbackFails = false } = {}) {
+  const keys = {
+    main: 'main',
+    focusSessions: 'focus-sessions',
+    focusTimer: 'focus-timer',
+    mentalInbox: 'mental-inbox',
+    thoughts: 'thoughts',
+    projects: 'projects',
+    focusSettings: 'focus-settings',
+    notifications: 'notifications',
+    preImport: 'pre-import',
+    importMarker: 'import-in-progress',
+    resetMarker: 'reset-in-progress',
+    migrationMarker: 'migration-in-progress',
+    rollingRestoreMarker: 'rolling-restore-in-progress'
+  };
+  const original = {
+    main: JSON.stringify({
+      schemaVersion: 2, settings: { firstUseDate: '2026-11-20' },
+      tasks: [{ id: 1, name: 'Original task' }], dailyLogs: [], creditOperations: []
+    }),
+    focusSessions: JSON.stringify([{ id: 'old-session' }]),
+    focusTimer: JSON.stringify({ mode: 'stopwatch', baseElapsed: 17, running: false }),
+    mentalInbox: JSON.stringify([{ id: 3, text: 'old inbox' }]),
+    thoughts: JSON.stringify([{ id: 4, text: 'old thought' }]),
+    projects: JSON.stringify([{ id: 5, name: 'old project' }]),
+    focusSettings: JSON.stringify({ workMin: 25, shortMin: 5, longMin: 15 }),
+    notifications: JSON.stringify({ enabled: true })
+  };
+  const propertyToKey = [
+    ['main', keys.main],
+    ['focusSessions', keys.focusSessions],
+    ['focusTimer', keys.focusTimer],
+    ['mentalInbox', keys.mentalInbox],
+    ['thoughts', keys.thoughts],
+    ['projects', keys.projects],
+    ['focusSettings', keys.focusSettings],
+    ['notifications', keys.notifications]
+  ];
+  const values = new Map(propertyToKey.map(([property, key]) => [key, original[property]]));
+  values.set(keys.preImport, 'previous-undo-snapshot');
+  let failSecondaryWrite = true;
+  let confirmCallback = null;
+  let promptCallback = null;
+  const alerts = [];
+  const sandbox = {
+    STORAGE_KEY: keys.main,
+    FOCUS_SESSIONS_KEY: keys.focusSessions,
+    FOCUS_TIMER_KEY: keys.focusTimer,
+    MENTAL_INBOX_KEY: keys.mentalInbox,
+    THOUGHTS_KEY: keys.thoughts,
+    PROJECTS_KEY: keys.projects,
+    FOCUS_SETTINGS_KEY: keys.focusSettings,
+    NOTIFICATIONS_KEY: keys.notifications,
+    PRE_IMPORT_KEY: keys.preImport,
+    IMPORT_IN_PROGRESS_KEY: keys.importMarker,
+    RESET_IN_PROGRESS_KEY: keys.resetMarker,
+    MIGRATION_IN_PROGRESS_KEY: keys.migrationMarker,
+    ROLLING_RESTORE_IN_PROGRESS_KEY: keys.rollingRestoreMarker,
+    CURRENT_SCHEMA_VERSION: 2,
+    APP_VERSION: '2.9.1',
+    storageRecoveryRequired: false,
+    escapeHTML: value => String(value),
+    todayStr: () => '2026-11-29',
+    isValidCalendarDate: value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value),
+    validateV2: data => !!data && data.schemaVersion === 2
+      && Array.isArray(data.tasks) && Array.isArray(data.dailyLogs),
+    _hasPersistedPendingStopwatchTransaction: () => false,
+    _hasPersistedPendingFocusCommit: () => false,
+    _creditOperationLedgerPreservesHistory: () => true,
+    _getHighestCreditOperationTaskId: () => 0,
+    _healTaskArray: () => {},
+    _restoreFocusTimerSnapshot: () => {},
+    _withStopwatchTransactionLock: callback => callback(),
+    _rollbackRestore(snapshot) {
+      if (rollbackFails) {
+        sandbox.storageRecoveryRequired = true;
+        return false;
+      }
+      for (const [property, key] of propertyToKey) {
+        if (snapshot[property] === null) values.delete(key);
+        else values.set(key, snapshot[property]);
+      }
+      return true;
+    },
+    _storeRollingRecoveryBackup: () => true,
+    _reloadAfterVerifiedOperation: () => { sandbox.reloaded = true; },
+    showConfirmModal: (_title, _body, callback) => { confirmCallback = callback; },
+    showPromptModal: (_title, _body, _value, _placeholder, callback) => { promptCallback = callback; },
+    showAlertModal: (...args) => alerts.push(args),
+    showToast: () => {},
+    localStorage: {
+      getItem(key) { return values.has(key) ? values.get(key) : null; },
+      setItem(key, value) {
+        if (key === keys.focusSessions && failSecondaryWrite) {
+          failSecondaryWrite = false;
+          throw new Error('simulated secondary collection write failure');
+        }
+        values.set(key, String(value));
+      },
+      removeItem(key) { values.delete(key); }
+    },
+    sessionStorage: { setItem() {} },
+    console
+  };
+  vm.runInNewContext(extractFunction('showImportPreview'), sandbox);
+  return { keys, original, values, alerts, sandbox, getCallbacks: () => ({ confirmCallback, promptCallback }) };
+}
+
+test('real import preview path rolls back after a secondary collection write fails', async () => {
+  const harness = createImportPreviewFailureHarness();
+  harness.sandbox.showImportPreview({
+    appVersion: '2.9.1',
+    exportedAt: '2026-11-29',
+    data: {
+      settings: { firstUseDate: '2026-11-29', operationalDayStart: 4 },
+      tasks: [{ id: 2, name: 'Imported task', status: 'pending', type: 'معرفية' }],
+      dailyLogs: [],
+      focusSessions: []
+    }
+  });
+  const callbacks = harness.getCallbacks();
+  assert.equal(typeof callbacks.confirmCallback, 'function');
+  callbacks.confirmCallback();
+  assert.equal(typeof callbacks.promptCallback, 'function');
+  await callbacks.promptCallback('استبدال');
+
+  for (const [property, key] of [
+    ['main', harness.keys.main],
+    ['focusSessions', harness.keys.focusSessions],
+    ['focusTimer', harness.keys.focusTimer],
+    ['mentalInbox', harness.keys.mentalInbox],
+    ['thoughts', harness.keys.thoughts],
+    ['projects', harness.keys.projects],
+    ['focusSettings', harness.keys.focusSettings],
+    ['notifications', harness.keys.notifications]
+  ]) {
+    assert.equal(harness.values.get(key), harness.original[property],
+      property + ' must match its exact pre-import value after rollback');
+  }
+  assert.equal(harness.values.has(harness.keys.importMarker), false);
+  assert.equal(harness.values.get(harness.keys.preImport), 'previous-undo-snapshot');
+  assert.equal(harness.sandbox.storageRecoveryRequired, false);
+  assert.equal(harness.sandbox.reloaded, undefined);
+  assert.ok(harness.alerts.some(args => /فشل الاستعادة/.test(args[0])));
+});
+
+test('real import preview path retains durable recovery controls when rollback fails', async () => {
+  const harness = createImportPreviewFailureHarness({ rollbackFails: true });
+  harness.sandbox.showImportPreview({
+    appVersion: '2.9.1',
+    exportedAt: '2026-11-29',
+    data: {
+      settings: { firstUseDate: '2026-11-29', operationalDayStart: 4 },
+      tasks: [{ id: 2, name: 'Imported task', status: 'pending', type: 'معرفية' }],
+      dailyLogs: [],
+      focusSessions: []
+    }
+  });
+  const callbacks = harness.getCallbacks();
+  callbacks.confirmCallback();
+  await callbacks.promptCallback('استبدال');
+
+  assert.equal(harness.sandbox.storageRecoveryRequired, true);
+  assert.equal(harness.values.get(harness.keys.importMarker), '1',
+    'the import-in-progress marker must survive failed compensation');
+  const retainedSnapshot = JSON.parse(harness.values.get(harness.keys.preImport));
+  assert.equal(retainedSnapshot.main, harness.original.main,
+    'the durable pre-import snapshot must preserve the old primary record');
+  assert.notEqual(harness.values.get(harness.keys.main), harness.original.main,
+    'the simulated failure leaves the imported primary write pending recovery');
+  assert.equal(harness.sandbox.reloaded, undefined);
+  assert.ok(harness.alerts.some(args => /فشل الاستعادة/.test(args[0])));
+});
