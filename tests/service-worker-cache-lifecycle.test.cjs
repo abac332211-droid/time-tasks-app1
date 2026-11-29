@@ -13,8 +13,8 @@ function makeWorker({ failAdds = [] } = {}) {
   const stores = new Map();
   const failed = new Set(failAdds);
   const state = { skipWaiting: 0, claim: 0 };
-  const cacheName = 'timetasks-cache-v2.9.1-r2';
-  const cachePrefix = cacheName;
+  const cachePrefix = 'timetasks-cache-' + encodeURIComponent('/app/') + '-';
+  const cacheName = cachePrefix + 'v2.9.1-r3';
   const stagingCacheName = cacheName + '-install';
 
   const caches = {
@@ -48,6 +48,7 @@ function makeWorker({ failAdds = [] } = {}) {
   };
 
   const self = {
+    registration: { scope: 'https://app.example.test/app/' },
     addEventListener(type, callback) { listeners.set(type, callback); },
     async skipWaiting() { state.skipWaiting++; },
     clients: { async claim() { state.claim++; } }
@@ -115,12 +116,19 @@ test('PWA install can proceed when only an optional icon is unavailable', async 
   assert.ok(current.has('./icon-192.png'));
   await worker.dispatch('activate');
   assert.equal((await worker.caches.keys()).includes(worker.cacheName), true);
+  assert.equal((await worker.caches.keys()).includes('timetasks-cache-v2.9.0'), true,
+    'a legacy cache without verifiable scope ownership must be preserved');
   assert.equal((await worker.caches.keys()).includes(worker.stagingCacheName), false);
 });
 
-test('successful activation validates the new worker shell before removing older TimeTasks caches', async () => {
+test('activation removes only older caches owned by this scope, preserving sibling and legacy caches', async () => {
   const worker = makeWorker();
-  await worker.caches.open('timetasks-cache-v2.9.0');
+  const ownOldCache = worker.cachePrefix + 'v2.9.0';
+  const siblingCache = 'timetasks-cache-' + encodeURIComponent('/sibling/') + '-v2.9.0';
+  const legacyCache = 'timetasks-cache-v2.9.0';
+  await worker.caches.open(ownOldCache);
+  await worker.caches.open(siblingCache);
+  await worker.caches.open(legacyCache);
   await worker.caches.open('unrelated-origin-app-cache');
   await worker.dispatch('install');
   assert.ok((await worker.caches.keys()).includes(worker.stagingCacheName));
@@ -128,8 +136,10 @@ test('successful activation validates the new worker shell before removing older
 
   assert.deepEqual(
     (await worker.caches.keys()).sort(),
-    [worker.cacheName, 'unrelated-origin-app-cache'].sort()
+    [worker.cacheName, siblingCache, legacyCache, 'unrelated-origin-app-cache'].sort()
   );
+  assert.equal((await worker.caches.keys()).includes(ownOldCache), false,
+    'the previous version owned by this exact registration must be removed after activation');
   assert.equal(worker.state.claim, 1);
 });
 
