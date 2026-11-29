@@ -3796,6 +3796,7 @@ function loadData(options) {
 /* ============ قائمة التحقق الفرعية ============ */
 
 var _activeChecklistTaskId = null;
+var _draftChecklist = null;
 
 function openChecklistModal(taskId) {
   if (typeof _isTaskWriteBlocked === "function" && _isTaskWriteBlocked()) {
@@ -3810,13 +3811,14 @@ function openChecklistModal(taskId) {
   var t = tasks.find(function(x) { return x.id === taskId; });
   if (!t) return;
   _activeChecklistTaskId = taskId;
+  _draftChecklist = JSON.parse(JSON.stringify(Array.isArray(t.checklist) ? t.checklist : []));
   _renderChecklistModal();
 }
 
 function _renderChecklistModal() {
   var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
-  if (!t) { closeModal(); return; }
-  if (!t.checklist || !Array.isArray(t.checklist)) t.checklist = [];
+  if (!t) { _draftChecklist = null; closeModal(); return; }
+  if (!Array.isArray(_draftChecklist)) _draftChecklist = JSON.parse(JSON.stringify(Array.isArray(t.checklist) ? t.checklist : []));
   var overlay = document.getElementById('customModalOverlay');
   var card = document.getElementById('modalCardElement');
   document.getElementById('modalTitle').textContent = '☑️ قائمة التحقق';
@@ -3829,14 +3831,14 @@ function _renderChecklistModal() {
   var listWrap = document.createElement('div');
   listWrap.id = 'checklistItemsWrap';
   bodyEl.appendChild(listWrap);
-  if (t.checklist.length === 0) {
+  if (_draftChecklist.length === 0) {
     var emp = document.createElement('div');
     emp.className = 'empty';
     emp.style.padding = '16px 5px';
     emp.textContent = 'لا توجد بنود بعد — أضف أول بند بالأسفل.';
     listWrap.appendChild(emp);
   } else {
-    t.checklist.forEach(function(c, idx) {
+    _draftChecklist.forEach(function(c, idx) {
       var row = document.createElement('div');
       row.className = 'checklist-item' + (c.done ? ' done' : '');
       var cb = document.createElement('input');
@@ -3879,30 +3881,53 @@ function _renderChecklistModal() {
   bodyEl.appendChild(addRow);
   var footerEl = document.getElementById('modalFooter');
   footerEl.innerHTML = '';
-  var closeBtn = document.createElement('button');
-  closeBtn.id = 'modalSaveBtn';
-  closeBtn.className = 'btn-primary';
-  closeBtn.textContent = 'حفظ وإغلاق';
-  closeBtn.onclick = function() {
+  var cancelBtn = document.createElement('button');
+  cancelBtn.className = 'btn-ghost';
+  cancelBtn.textContent = 'إلغاء';
+  cancelBtn.onclick = function() {
+    _draftChecklist = null;
+    closeModal();
+  };
+  var saveBtn = document.createElement('button');
+  saveBtn.id = 'modalSaveBtn';
+  saveBtn.className = 'btn-primary';
+  saveBtn.textContent = 'حفظ وإغلاق';
+  saveBtn.onclick = function() {
     return _withTaskStorageLock(function() {
-      if (saveData()) {
+      var originalTasks = tasks;
+      var candidateTasks = originalTasks.map(function(task) {
+        if (!task || task.id !== _activeChecklistTaskId) return task;
+        return Object.assign({}, task, {
+          checklist: JSON.parse(JSON.stringify(_draftChecklist || []))
+        });
+      });
+      tasks = candidateTasks;
+      var saved = false;
+      try {
+        saved = saveData() === true;
+      } finally {
+        if (!saved) tasks = originalTasks;
+      }
+      if (saved) {
+        _draftChecklist = null;
         closeModal();
         renderAll();
         showToast('☑️ حُفظت القائمة');
         return true;
       }
-      showToast('⚠️ تعذر الحفظ');
+      showToast('⚠️ تعذر الحفظ — بقيت النسخة الأصلية دون تغيير');
       return false;
     });
   };
-  footerEl.appendChild(closeBtn);
+  footerEl.appendChild(cancelBtn);
+  footerEl.appendChild(saveBtn);
   overlay.classList.remove('hidden');
   setTimeout(function() { var el = document.getElementById('checklistAddInput'); if (el) el.focus(); }, 100);
   
   const trapFocus = _setupModalFocusTrap(card);
   if (_modalKeyHandler) { document.removeEventListener('keydown', _modalKeyHandler); }
   _modalKeyHandler = function(e) {
-    if (e.key === 'Escape') { e.preventDefault(); closeBtn.click(); }
+    if (e.key === 'Escape') { e.preventDefault(); _draftChecklist = null; closeModal(); }
     else trapFocus(e);
   };
   document.addEventListener('keydown', _modalKeyHandler);
@@ -3916,9 +3941,8 @@ function _checklistToggle(idx) {
     showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
   }
 
-  var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
-  if (!t || !t.checklist || !t.checklist[idx]) return;
-  t.checklist[idx].done = !t.checklist[idx].done;
+  if (!Array.isArray(_draftChecklist) || !_draftChecklist[idx]) return;
+  _draftChecklist[idx].done = !_draftChecklist[idx].done;
   _renderChecklistModal();
 }
 
@@ -3930,9 +3954,8 @@ function _checklistDelete(idx) {
     showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
   }
 
-  var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
-  if (!t || !t.checklist || !t.checklist[idx]) return;
-  t.checklist.splice(idx, 1);
+  if (!Array.isArray(_draftChecklist) || !_draftChecklist[idx]) return;
+  _draftChecklist.splice(idx, 1);
   _renderChecklistModal();
 }
 
@@ -3948,10 +3971,8 @@ function _checklistAdd() {
   if (!inp) return;
   var val = inp.value.trim();
   if (!val) return;
-  var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
-  if (!t) return;
-  if (!t.checklist || !Array.isArray(t.checklist)) t.checklist = [];
-  t.checklist.push({ text: val.slice(0, 300), done: false });
+  if (!Array.isArray(_draftChecklist)) return;
+  _draftChecklist.push({ text: val.slice(0, 300), done: false });
   inp.value = '';
   _renderChecklistModal();
   setTimeout(function() { var el = document.getElementById('checklistAddInput'); if (el) el.focus(); }, 50);
