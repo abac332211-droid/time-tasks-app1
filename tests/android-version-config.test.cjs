@@ -56,6 +56,21 @@ test('Android version config accepts a stable build-specific cache prefix and in
   assert.ok(result.stdout.includes('versionName=2.9.1 versionCode=2009001'), result.stderr);
 });
 
+test('Android version config accepts a registration-scoped cache namespace', (t) => {
+  const f = fixture();
+  t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(f.root, 'sw.js'),
+    "const CACHE_SCOPE_KEY = encodeURIComponent(new URL(self.registration.scope).pathname);\\n"
+    + "const CACHE_NAMESPACE = 'timetasks-cache-' + CACHE_SCOPE_KEY + '-';\\n"
+    + "const CACHE_VERSION_PREFIX = CACHE_NAMESPACE + 'v2.9.1-r3';\\n"
+    + "const CACHE_NAME = CACHE_VERSION_PREFIX;\\n"
+    + "const STAGING_CACHE_NAME = CACHE_NAME + '-install';");
+
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes('versionName=2.9.1 versionCode=2009001'), result.stderr);
+});
+
 test('Android version config rejects mismatched source versions without changing Gradle', (t) => {
   const f = fixture({ packageVersion: '2.9.1', appVersion: '2.9.0', cacheVersion: '2.9.1' });
   t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
