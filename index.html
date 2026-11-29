@@ -3797,6 +3797,15 @@ function loadData(options) {
 
 var _activeChecklistTaskId = null;
 var _draftChecklist = null;
+var _draftChecklistSession = null;
+
+function _cancelChecklistDraft(session) {
+  if (session && _draftChecklistSession !== session) return false;
+  _draftChecklistSession = null;
+  _draftChecklist = null;
+  _activeChecklistTaskId = null;
+  return true;
+}
 
 function openChecklistModal(taskId) {
   if (typeof _isTaskWriteBlocked === "function" && _isTaskWriteBlocked()) {
@@ -3810,19 +3819,33 @@ function openChecklistModal(taskId) {
 
   var t = tasks.find(function(x) { return x.id === taskId; });
   if (!t) return;
+  var checklistCopy = JSON.parse(JSON.stringify(Array.isArray(t.checklist) ? t.checklist : []));
+  var session = { taskId: taskId, checklist: checklistCopy };
   _activeChecklistTaskId = taskId;
-  _draftChecklist = JSON.parse(JSON.stringify(Array.isArray(t.checklist) ? t.checklist : []));
+  _draftChecklist = checklistCopy;
+  _draftChecklistSession = session;
   _renderChecklistModal();
 }
 
-function _saveChecklistDraft() {
-  if (!_isTaskStorageLockHeld()) return false;
+function _saveChecklistDraft(session) {
+  if (!_isTaskStorageLockHeld()
+      || !session
+      || _draftChecklistSession !== session
+      || session.taskId !== _activeChecklistTaskId
+      || !Array.isArray(session.checklist)) return false;
+
   var originalTasks = tasks;
-  var candidateTasks = originalTasks.map(function(task) {
-    if (!task || task.id !== _activeChecklistTaskId) return task;
-    return Object.assign({}, task, {
-      checklist: JSON.parse(JSON.stringify(_draftChecklist || []))
-    });
+  var taskIndex = originalTasks.findIndex(function(task) {
+    return task && task.id === session.taskId;
+  });
+  if (taskIndex < 0) {
+    _cancelChecklistDraft(session);
+    return false;
+  }
+
+  var candidateTasks = originalTasks.slice();
+  candidateTasks[taskIndex] = Object.assign({}, originalTasks[taskIndex], {
+    checklist: JSON.parse(JSON.stringify(session.checklist))
   });
   tasks = candidateTasks;
   var saved = false;
@@ -3831,14 +3854,41 @@ function _saveChecklistDraft() {
   } finally {
     if (!saved) tasks = originalTasks;
   }
-  if (saved) _draftChecklist = null;
+  if (saved) _cancelChecklistDraft(session);
   return saved;
 }
 
+function _requestChecklistDraftSave(session) {
+  return _withTaskStorageLock(function() {
+    // The lock can be granted after the user cancels or replaces this draft.
+    if (!session || _draftChecklistSession !== session) return false;
+    var saved = _saveChecklistDraft(session);
+    if (saved) {
+      closeModal();
+      renderAll();
+      showToast('☑️ حُفظت القائمة');
+      return true;
+    }
+    if (_draftChecklistSession !== session) {
+      closeModal();
+      showToast('⚠️ لم تعد المهمة موجودة؛ لم تُحفظ قائمة التحقق');
+      return false;
+    }
+    showToast('⚠️ تعذر الحفظ — بقيت النسخة الأصلية دون تغيير');
+    return false;
+  });
+}
+
 function _renderChecklistModal() {
+  var session = _draftChecklistSession;
   var t = tasks.find(function(x) { return x.id === _activeChecklistTaskId; });
-  if (!t) { _draftChecklist = null; closeModal(); return; }
-  if (!Array.isArray(_draftChecklist)) _draftChecklist = JSON.parse(JSON.stringify(Array.isArray(t.checklist) ? t.checklist : []));
+  if (!t || !session || session.taskId !== _activeChecklistTaskId
+      || !Array.isArray(session.checklist)) {
+    _cancelChecklistDraft(session);
+    closeModal();
+    return;
+  }
+  _draftChecklist = session.checklist;
   var overlay = document.getElementById('customModalOverlay');
   var card = document.getElementById('modalCardElement');
   document.getElementById('modalTitle').textContent = '☑️ قائمة التحقق';
@@ -3905,7 +3955,7 @@ function _renderChecklistModal() {
   cancelBtn.className = 'btn-ghost';
   cancelBtn.textContent = 'إلغاء';
   cancelBtn.onclick = function() {
-    _draftChecklist = null;
+    _cancelChecklistDraft(session);
     closeModal();
   };
   var saveBtn = document.createElement('button');
@@ -3913,17 +3963,7 @@ function _renderChecklistModal() {
   saveBtn.className = 'btn-primary';
   saveBtn.textContent = 'حفظ وإغلاق';
   saveBtn.onclick = function() {
-    return _withTaskStorageLock(function() {
-      var saved = _saveChecklistDraft();
-      if (saved) {
-        closeModal();
-        renderAll();
-        showToast('☑️ حُفظت القائمة');
-        return true;
-      }
-      showToast('⚠️ تعذر الحفظ — بقيت النسخة الأصلية دون تغيير');
-      return false;
-    });
+    return _requestChecklistDraftSave(session);
   };
   footerEl.appendChild(cancelBtn);
   footerEl.appendChild(saveBtn);
@@ -3933,55 +3973,65 @@ function _renderChecklistModal() {
   const trapFocus = _setupModalFocusTrap(card);
   if (_modalKeyHandler) { document.removeEventListener('keydown', _modalKeyHandler); }
   _modalKeyHandler = function(e) {
-    if (e.key === 'Escape') { e.preventDefault(); _draftChecklist = null; closeModal(); }
+    if (e.key === 'Escape') { e.preventDefault(); _cancelChecklistDraft(session); closeModal(); }
     else trapFocus(e);
   };
   document.addEventListener('keydown', _modalKeyHandler);
 }
 
-function _checklistToggle(idx) {
-  if (!_isTaskStorageLockHeld()) {
-    return _withTaskStorageLock(function() { return _checklistToggle(idx); });
-  }
-  if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
-    showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
-  }
+function _withChecklistDraftLock(callback) {
+  var session = _draftChecklistSession;
+  if (!session || !Array.isArray(session.checklist) || typeof callback !== "function") return false;
+  var run = function() {
+    if (_draftChecklistSession !== session || !_isTaskStorageLockHeld()) return false;
+    return callback(session);
+  };
+  if (_isTaskStorageLockHeld()) return run();
+  return _withTaskStorageLock(run);
+}
 
-  if (!Array.isArray(_draftChecklist) || !_draftChecklist[idx]) return;
-  _draftChecklist[idx].done = !_draftChecklist[idx].done;
-  _renderChecklistModal();
+function _checklistToggle(idx) {
+  return _withChecklistDraftLock(function(session) {
+    if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
+      showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return false;
+    }
+    if (!session.checklist[idx]) return false;
+    session.checklist[idx].done = !session.checklist[idx].done;
+    _draftChecklist = session.checklist;
+    _renderChecklistModal();
+    return true;
+  });
 }
 
 function _checklistDelete(idx) {
-  if (!_isTaskStorageLockHeld()) {
-    return _withTaskStorageLock(function() { return _checklistDelete(idx); });
-  }
-  if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
-    showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
-  }
-
-  if (!Array.isArray(_draftChecklist) || !_draftChecklist[idx]) return;
-  _draftChecklist.splice(idx, 1);
-  _renderChecklistModal();
+  return _withChecklistDraftLock(function(session) {
+    if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
+      showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return false;
+    }
+    if (!session.checklist[idx]) return false;
+    session.checklist.splice(idx, 1);
+    _draftChecklist = session.checklist;
+    _renderChecklistModal();
+    return true;
+  });
 }
 
 function _checklistAdd() {
-  if (!_isTaskStorageLockHeld()) {
-    return _withTaskStorageLock(function() { return _checklistAdd(); });
-  }
-  if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
-    showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
-  }
-
-  var inp = document.getElementById('checklistAddInput');
-  if (!inp) return;
-  var val = inp.value.trim();
-  if (!val) return;
-  if (!Array.isArray(_draftChecklist)) return;
-  _draftChecklist.push({ text: val.slice(0, 300), done: false });
-  inp.value = '';
-  _renderChecklistModal();
-  setTimeout(function() { var el = document.getElementById('checklistAddInput'); if (el) el.focus(); }, 50);
+  return _withChecklistDraftLock(function(session) {
+    if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked()){
+      showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return false;
+    }
+    var inp = document.getElementById('checklistAddInput');
+    if (!inp) return false;
+    var val = inp.value.trim();
+    if (!val) return false;
+    session.checklist.push({ text: val.slice(0, 300), done: false });
+    _draftChecklist = session.checklist;
+    inp.value = '';
+    _renderChecklistModal();
+    setTimeout(function() { var el = document.getElementById('checklistAddInput'); if (el) el.focus(); }, 50);
+    return true;
+  });
 }
 
 function _pruneLastRecurringDates() {

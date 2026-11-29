@@ -3914,14 +3914,18 @@ test('untrusted GitHub workflows limit token access to the required build steps'
 
 test('checklist edits stay in draft and do not mutate the task before save', () => {
   const task = { id: 41, checklist: [{ text: 'قديم', done: false }] };
+  const draft = [{ text: 'قديم', done: false }];
+  const session = { taskId: 41, checklist: draft };
   const sandbox = {
     tasks: [task],
     _activeChecklistTaskId: 41,
-    _draftChecklist: [{ text: 'قديم', done: false }],
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
     _isTaskStorageLockHeld: () => true,
     _isFocusCommitBlocked: () => false,
     _renderChecklistModal: () => {},
     showToast: () => {},
+    setTimeout: () => 0,
     document: {
       getElementById(id) {
         if (id !== 'checklistAddInput') return null;
@@ -3930,6 +3934,7 @@ test('checklist edits stay in draft and do not mutate the task before save', () 
     }
   };
   vm.runInNewContext([
+    extractFunction('_withChecklistDraftLock'),
     extractFunction('_checklistToggle'),
     extractFunction('_checklistDelete'),
     extractFunction('_checklistAdd')
@@ -3941,44 +3946,176 @@ test('checklist edits stay in draft and do not mutate the task before save', () 
 
   assert.deepEqual(task.checklist, [{ text: 'قديم', done: false }],
     'the persisted task remains unchanged while the modal is open');
-  assert.deepEqual(sandbox._draftChecklist, [{ text: 'جديد', done: false }],
-    'all edits are applied only to the draft');
+  assert.equal(sandbox._draftChecklist.length, 1);
+  assert.equal(sandbox._draftChecklist[0].text, 'جديد');
+  assert.equal(sandbox._draftChecklist[0].done, false,
+    'all edits are applied only to the active draft session');
 });
 
-test('failed checklist save restores the original task array and checklist', () => {
+test('failed checklist save restores the original task array and keeps the draft retryable', () => {
   const task = { id: 42, checklist: [{ text: 'قديم', done: false }] };
   const originalTasks = [task];
+  const draft = [{ text: 'قديم', done: true }, { text: 'جديد', done: false }];
+  const session = { taskId: 42, checklist: draft };
   const sandbox = {
     tasks: originalTasks,
     _activeChecklistTaskId: 42,
-    _draftChecklist: [{ text: 'قديم', done: true }, { text: 'جديد', done: false }],
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
     _isTaskStorageLockHeld: () => true,
-    saveData: () => false,
-    showAlertModal: () => {}
+    saveData: () => false
   };
-  vm.runInNewContext(extractFunction('_saveChecklistDraft'), sandbox);
+  vm.runInNewContext([
+    extractFunction('_cancelChecklistDraft'),
+    extractFunction('_saveChecklistDraft')
+  ].join('\n'), sandbox);
 
-  assert.equal(sandbox._saveChecklistDraft(), false);
+  assert.equal(sandbox._saveChecklistDraft(session), false);
   assert.strictEqual(sandbox.tasks, originalTasks);
   assert.strictEqual(sandbox.tasks[0], task);
   assert.deepEqual(task.checklist, [{ text: 'قديم', done: false }]);
+  assert.strictEqual(sandbox._draftChecklistSession, session,
+    'a failed write retains the same draft so the user can retry');
 });
 
-test('successful checklist save commits the candidate after saveData verifies it', () => {
+test('successful checklist save commits the active session and clears its identity', () => {
   const task = { id: 43, checklist: [{ text: 'قديم', done: false }] };
+  const draft = [{ text: 'قديم', done: true }, { text: 'جديد', done: false }];
+  const session = { taskId: 43, checklist: draft };
   const sandbox = {
     tasks: [task],
     _activeChecklistTaskId: 43,
-    _draftChecklist: [{ text: 'قديم', done: true }, { text: 'جديد', done: false }],
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
     _isTaskStorageLockHeld: () => true,
     saveData: () => true
   };
-  vm.runInNewContext(extractFunction('_saveChecklistDraft'), sandbox);
+  vm.runInNewContext([
+    extractFunction('_cancelChecklistDraft'),
+    extractFunction('_saveChecklistDraft')
+  ].join('\n'), sandbox);
 
-  assert.equal(sandbox._saveChecklistDraft(), true);
+  assert.equal(sandbox._saveChecklistDraft(session), true);
   assert.notStrictEqual(sandbox.tasks[0], task);
-  assert.deepEqual(sandbox.tasks[0].checklist, sandbox._draftChecklist || [
-    { text: 'قديم', done: true }, { text: 'جديد', done: false }
-  ]);
+  assert.equal(sandbox.tasks[0].checklist.length, 2);
+  assert.equal(sandbox.tasks[0].checklist[0].text, 'قديم');
+  assert.equal(sandbox.tasks[0].checklist[0].done, true);
+  assert.equal(sandbox.tasks[0].checklist[1].text, 'جديد');
+  assert.equal(sandbox.tasks[0].checklist[1].done, false);
   assert.equal(sandbox._draftChecklist, null);
+  assert.equal(sandbox._draftChecklistSession, null);
+  assert.equal(sandbox._activeChecklistTaskId, null);
+});
+
+test('a save waiting for the storage lock cannot persist a checklist after cancellation or replacement', () => {
+  const task = { id: 44, checklist: [{ text: 'أصلية', done: false }] };
+  const replacementTask = { id: 45, checklist: [{ text: 'الجديدة', done: false }] };
+  const originalTasks = [task, replacementTask];
+  const draft = [{ text: 'أصلية معدلة', done: true }];
+  const session = { taskId: 44, checklist: draft };
+  const replacementDraft = [{ text: 'الجديدة', done: false }];
+  const replacementSession = { taskId: 45, checklist: replacementDraft };
+  let queuedLockCallback = null;
+  let writes = 0;
+  let closes = 0;
+  const sandbox = {
+    tasks: originalTasks,
+    _activeChecklistTaskId: 44,
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
+    _isTaskStorageLockHeld: () => true,
+    _withTaskStorageLock(callback) {
+      queuedLockCallback = callback;
+      return false;
+    },
+    saveData() { writes++; return true; },
+    closeModal() { closes++; },
+    renderAll() {},
+    showToast() {}
+  };
+  vm.runInNewContext([
+    extractFunction('_cancelChecklistDraft'),
+    extractFunction('_saveChecklistDraft'),
+    extractFunction('_requestChecklistDraftSave')
+  ].join('\n'), sandbox);
+
+  sandbox._requestChecklistDraftSave(session);
+  assert.equal(typeof queuedLockCallback, 'function');
+  sandbox._cancelChecklistDraft(session);
+  sandbox._activeChecklistTaskId = 45;
+  sandbox._draftChecklist = replacementDraft;
+  sandbox._draftChecklistSession = replacementSession;
+
+  queuedLockCallback();
+
+  assert.equal(writes, 0, 'the delayed callback must not call saveData for a cancelled session');
+  assert.strictEqual(sandbox.tasks, originalTasks);
+  assert.equal(task.checklist[0].text, 'أصلية');
+  assert.strictEqual(sandbox._draftChecklistSession, replacementSession,
+    'a stale callback must not cancel or overwrite a newer checklist session');
+  assert.equal(sandbox._draftChecklist[0].text, 'الجديدة');
+  assert.equal(closes, 0, 'a stale callback must not close the replacement modal');
+});
+
+test('checklist save refuses a task that disappeared before the lock callback ran', () => {
+  const draft = [{ text: 'لا تحفظ', done: true }];
+  const session = { taskId: 46, checklist: draft };
+  let writes = 0;
+  let closes = 0;
+  const sandbox = {
+    tasks: [],
+    _activeChecklistTaskId: 46,
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
+    _isTaskStorageLockHeld: () => true,
+    _withTaskStorageLock: (callback) => callback(),
+    saveData() { writes++; return true; },
+    closeModal() { closes++; },
+    renderAll() {},
+    showToast() {}
+  };
+  vm.runInNewContext([
+    extractFunction('_cancelChecklistDraft'),
+    extractFunction('_saveChecklistDraft'),
+    extractFunction('_requestChecklistDraftSave')
+  ].join('\n'), sandbox);
+
+  assert.equal(sandbox._requestChecklistDraftSave(session), false);
+  assert.equal(writes, 0);
+  assert.equal(closes, 1);
+  assert.equal(sandbox._draftChecklistSession, null);
+  assert.deepEqual(sandbox.tasks, []);
+});
+
+test('a checklist persistence failure can be retried without losing the draft', () => {
+  const task = { id: 47, checklist: [{ text: 'قديم', done: false }] };
+  const originalTasks = [task];
+  const draft = [{ text: 'معدل', done: true }];
+  const session = { taskId: 47, checklist: draft };
+  let writes = 0;
+  const sandbox = {
+    tasks: originalTasks,
+    _activeChecklistTaskId: 47,
+    _draftChecklist: draft,
+    _draftChecklistSession: session,
+    _isTaskStorageLockHeld: () => true,
+    _withTaskStorageLock: (callback) => callback(),
+    saveData() { writes++; return writes > 1; },
+    closeModal() {},
+    renderAll() {},
+    showToast() {}
+  };
+  vm.runInNewContext([
+    extractFunction('_cancelChecklistDraft'),
+    extractFunction('_saveChecklistDraft'),
+    extractFunction('_requestChecklistDraftSave')
+  ].join('\n'), sandbox);
+
+  assert.equal(sandbox._requestChecklistDraftSave(session), false);
+  assert.strictEqual(sandbox.tasks, originalTasks);
+  assert.strictEqual(sandbox._draftChecklistSession, session);
+  assert.equal(sandbox._requestChecklistDraftSave(session), true);
+  assert.equal(writes, 2);
+  assert.equal(sandbox.tasks[0].checklist[0].text, 'معدل');
+  assert.equal(sandbox._draftChecklistSession, null);
 });
