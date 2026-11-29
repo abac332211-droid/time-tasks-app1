@@ -13295,10 +13295,38 @@ function _sendNotification(title, body) {
 
 window._exactAlarmSettingsFlowInProgress = false;
 var _androidExactAlarmReturnSyncPromise = null;
+window._capacitorAppStateListenerRegistered = false;
+window._capacitorAppStateListenerRegistrationPending = false;
 
-function _syncAndroidNotificationAccessAfterForegroundReturn() {
+function _setupCapacitorAppStateListener() {
+  if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()) return false;
+  var appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (!appPlugin || typeof appPlugin.addListener !== "function") return false;
+  if (window._capacitorAppStateListenerRegistered
+      || window._capacitorAppStateListenerRegistrationPending) return true;
+
+  window._capacitorAppStateListenerRegistrationPending = true;
+  Promise.resolve().then(function() {
+    return appPlugin.addListener("appStateChange", function(state) {
+      if (!state || state.isActive !== true) return;
+      _syncAndroidNotificationAccessAfterForegroundReturn(true).catch(function(error) {
+        console.warn("Android notification reconciliation after native resume failed:", error);
+      });
+    });
+  }).then(function(handle) {
+    window._capacitorAppStateListenerRegistered = true;
+    window._capacitorAppStateListenerRegistrationPending = false;
+    window._capacitorAppStateListenerHandle = handle || null;
+  }).catch(function(error) {
+    window._capacitorAppStateListenerRegistrationPending = false;
+    console.warn("Could not register Capacitor App state listener:", error);
+  });
+  return true;
+}
+
+function _syncAndroidNotificationAccessAfterForegroundReturn(nativeResumeEvent) {
   if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()
-      || typeof document === "undefined" || document.visibilityState !== "visible"
+      || typeof document === "undefined" || (document.visibilityState !== "visible" && nativeResumeEvent !== true)
       || storageRecoveryRequired || _startupStopwatchRecoveryInFlight
       || _startupResetRecoveryInFlight || !_appInitCompleted
       || window._exactAlarmSettingsFlowInProgress === true) {
@@ -17361,6 +17389,7 @@ function _setupVisibilityListener() {
       });
     }
   });
+  _setupCapacitorAppStateListener();
 }
 
 var _recurringTaskRefreshInterval = null;
