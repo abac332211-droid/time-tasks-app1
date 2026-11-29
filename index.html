@@ -1269,6 +1269,7 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
         <span style="font-size:13px;font-weight:600;">🔔 الإشعارات (صوت + اهتزاز)</span>
         <button type="button" id="notifToggleBtn" class="btn-ghost" style="padding:6px 12px;font-size:12px;margin:0;" onclick="toggleNotifications()">تفعيل</button>
       </div>
+      <p id="notificationChannelStatus" class="small" style="margin:5px 2px 0;">تُهيأ قنوات الصوت والاهتزاز عند أول جدولة لتنبيه Android.</p>
       <div id="exactAlarmSettingsRow" style="display:none;margin-top:8px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;gap:8px;align-items:center;justify-content:space-between;">
         <div style="min-width:0;flex:1;">
           <div style="font-size:13px;font-weight:600;">⏰ دقة تنبيهات Android</div>
@@ -12661,6 +12662,77 @@ function _hasCapacitorLocalNotifications() {
 window._nativeExactAlarmAccessState = "unknown";
 window._nativeNotificationPrecisionState = "unknown";
 window._nativeNotificationScheduleWarning = null;
+window._nativeNotificationChannelsState = "unknown";
+window._nativeNotificationChannelsPromise = null;
+
+function _updateNotificationChannelsUI() {
+  if (typeof document === "undefined" || !document.getElementById) return;
+  var status = document.getElementById("notificationChannelStatus");
+  if (!status) return;
+  if (!_isAndroidLocalNotificationPlatform()) {
+    status.textContent = "يخضع صوت التنبيه واهتزازه لإعدادات النظام أو المتصفح.";
+    return;
+  }
+  if (window._nativeNotificationChannelsState === "ready") {
+    status.textContent = "قناتا المهام والتركيز مهيأتان بصوت تنبيه واهتزاز؛ ويمكنك تعديلهما من إعدادات إشعارات Android.";
+  } else if (window._nativeNotificationChannelsState === "fallback") {
+    status.textContent = "تعذر تهيئة قناة مخصصة؛ سيستخدم التطبيق قناة Android الافتراضية، وقد تختلف إعدادات الصوت والاهتزاز.";
+  } else if (window._nativeNotificationChannelsState === "creating") {
+    status.textContent = "جارٍ إعداد قنوات تنبيه المهام والتركيز…";
+  } else {
+    status.textContent = "تُهيأ قنوات الصوت والاهتزاز عند أول جدولة لتنبيه Android.";
+  }
+}
+
+function _ensureAndroidNotificationChannels(LN) {
+  if (!_isAndroidLocalNotificationPlatform()) return Promise.resolve(false);
+  if (window._nativeNotificationChannelsState === "ready") return Promise.resolve(true);
+  if (window._nativeNotificationChannelsPromise) return window._nativeNotificationChannelsPromise;
+  if (!LN || typeof LN.createChannel !== "function") {
+    window._nativeNotificationChannelsState = "fallback";
+    _updateNotificationChannelsUI();
+    return Promise.resolve(false);
+  }
+
+  var channels = [
+    {
+      id: "timetasks-task-reminders-v1",
+      name: "تذكيرات المهام",
+      description: "تنبيهات مواعيد المهام المجدولة في TimeTasks",
+      importance: 3,
+      sound: "timetasks_notification_v1.wav",
+      vibration: true
+    },
+    {
+      id: "timetasks-focus-alerts-v1",
+      name: "تنبيهات التركيز",
+      description: "تنبيهات انتهاء جلسات التركيز والاستراحات في TimeTasks",
+      importance: 3,
+      sound: "timetasks_notification_v1.wav",
+      vibration: true
+    }
+  ];
+
+  window._nativeNotificationChannelsState = "creating";
+  _updateNotificationChannelsUI();
+  window._nativeNotificationChannelsPromise = Promise.all(channels.map(function(channel) {
+    return LN.createChannel(channel);
+  })).then(function() {
+    window._nativeNotificationChannelsState = "ready";
+    _updateNotificationChannelsUI();
+    return true;
+  }).catch(function(error) {
+    // Android versions without notification channels, or a plugin/channel failure,
+    // retain the plugin's default channel as a safe fallback.
+    window._nativeNotificationChannelsState = "fallback";
+    console.warn("Could not create dedicated task/focus notification channels; using the default channel:", error);
+    _updateNotificationChannelsUI();
+    return false;
+  }).finally(function() {
+    window._nativeNotificationChannelsPromise = null;
+  });
+  return window._nativeNotificationChannelsPromise;
+}
 
 function _getLocalNotificationPlatformKind() {
   var capacitor = window && window.Capacitor;
@@ -12765,6 +12837,10 @@ async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAc
   var android = platformKind === "android";
   var unknownNative = platformKind === "unknown-native";
   var exactGranted = android && exactAlarmAccess === true;
+  var channelsReady = false;
+  if (android && typeof _ensureAndroidNotificationChannels === "function") {
+    channelsReady = await _ensureAndroidNotificationChannels(LN);
+  }
 
   // Re-check immediately before the native call to narrow the permission-change race.
   if (exactGranted) exactGranted = await _checkAndroidExactAlarmAccess(LN) === true;
@@ -12774,11 +12850,19 @@ async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAc
       var copy = Object.assign({}, notification);
       if (android || unknownNative) {
         copy.isExactNotification = android && exactGranted && !inexact;
-        if (copy.extra && typeof copy.extra === "object"
-            && Object.prototype.hasOwnProperty.call(copy.extra, "exactAlarmMode")) {
-          copy.extra = Object.assign({}, copy.extra, {
-            exactAlarmMode: copy.isExactNotification ? "exact" : "inexact"
-          });
+        if (copy.extra && typeof copy.extra === "object") {
+          if (Object.prototype.hasOwnProperty.call(copy.extra, "exactAlarmMode")) {
+            copy.extra = Object.assign({}, copy.extra, {
+              exactAlarmMode: copy.isExactNotification ? "exact" : "inexact"
+            });
+          }
+          if (android && channelsReady) {
+            if (copy.extra.kind === "task-reminder") {
+              copy.channelId = "timetasks-task-reminders-v1";
+            } else if (copy.extra.kind === "focus-transition" || copy.extra.kind === "focus-immediate") {
+              copy.channelId = "timetasks-focus-alerts-v1";
+            }
+          }
         }
       }
       return copy;
@@ -13308,6 +13392,7 @@ function _doVibrate(pattern) {
 }
 
 async function _sendCapacitorNotification(title, body) {
+  var FOCUS_IMMEDIATE_NOTIFICATION_ID = 2000000001;
   if (!_hasCapacitorLocalNotifications()) return false;
   var LN = window.Capacitor.Plugins.LocalNotifications;
   try {
@@ -13317,13 +13402,13 @@ async function _sendCapacitorNotification(title, body) {
     // They must never invoke the plugin's implicit Android Settings prompt.
     var exactAlarmAccess = await _checkAndroidExactAlarmAccess(LN);
     var scheduled = await _scheduleNativeLocalNotifications(LN, [{
-      id: 2000000000,
+      id: FOCUS_IMMEDIATE_NOTIFICATION_ID,
       title: String(title || "").slice(0, 100),
       body: String(body || "").slice(0, 200),
       schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
       ongoing: false,
       autoCancel: true,
-      extra: { kind: "focus-transition" }
+      extra: { kind: "focus-immediate" }
     }], exactAlarmAccess);
     if (!scheduled.ok) console.warn("Focus notification was not confirmed as scheduled.");
     return scheduled.ok;
@@ -13543,6 +13628,7 @@ function configureExactAlarmAccess() {
 
 function _updateNotifToggleUI() {
   if (typeof _refreshExactAlarmAccessUI === "function") _refreshExactAlarmAccessUI();
+  if (typeof _updateNotificationChannelsUI === "function") _updateNotificationChannelsUI();
   var btn = document.getElementById('notifToggleBtn');
   if (!btn) return;
   var pref = _getNotificationsPref();
