@@ -79,10 +79,10 @@ test('inline application and service worker JavaScript parse', () => {
 });
 
 test('application, package, and PWA cache versions agree', () => {
-  assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.0<\/title>/);
-  assert.match(appScript, /const APP_VERSION = "2\.9\.0";/);
-  assert.equal(pkg.version, '2.9.0');
-  assert.match(sw, /timetasks-cache-v2\.9\.0/);
+  assert.match(html, /<title>إدارة الوقت والمهام — 2\.9\.1<\/title>/);
+  assert.match(appScript, /const APP_VERSION = "2\.9\.1";/);
+  assert.equal(pkg.version, '2.9.1');
+  assert.match(sw, /timetasks-cache-v2\.9\.1/);
 });
 
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
@@ -1366,8 +1366,8 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(verify, /actions\/checkout@v7/);
   assert.match(verify, /actions\/setup-node@v7/);
   assert.match(verify, /node-version:\s*'22'/);
-  assert.match(verify, /zip -9 -r \.\.\/time-tasks-app-2\.9\.0-web\.zip/);
-  assert.match(verify, /name:\s*time-tasks-app-2\.9\.0-web/);
+  assert.match(verify, /zip -9 -r \.\.\/time-tasks-app-2\.9\.1-web\.zip/);
+  assert.match(verify, /name:\s*time-tasks-app-2\.9\.1-web/);
   assert.match(verify, /retention-days:\s*90/);
   assert.match(verify, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
   assert.match(apk, /actions\/checkout@v7/);
