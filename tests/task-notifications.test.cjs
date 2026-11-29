@@ -241,6 +241,33 @@ test('first native toggle requests permission instead of silently switching off 
   assert.equal(harness.context.preference, true);
 });
 
+test('notification preference cannot change while a focus session is running', async () => {
+  const harness = makeNotificationHarness({ enabled: true, permission: 'granted' });
+  const context = Object.assign({}, harness.context, {
+    _focusTimer: { running: true, mode: 'pomodoro' },
+    _unlockAudioContext() {},
+    _updateNotifToggleUI() {},
+    showToast() { calls.toasts++; },
+    calls: { toasts: 0 }
+  });
+  const fns = loadFunctions([
+    '_isNotificationToggleLocked',
+    '_setNotificationsPrefWithLock',
+    '_setCapacitorNotificationsEnabled',
+    'toggleNotifications'
+  ], context);
+
+  assert.equal(fns._isNotificationToggleLocked(), true);
+  assert.equal(await fns._setCapacitorNotificationsEnabled(false), false,
+    'the internal setter must also enforce the active-session lock');
+  assert.equal(fns.toggleNotifications(), false,
+    'the user-facing action must stop before requesting permission or cancelling alarms');
+  assert.equal(context.calls.toasts, 1);
+  assert.equal(harness.calls.cancel.length, 0);
+  assert.equal(harness.calls.requestPermissions, 0);
+  assert.equal(context.preference, true);
+});
+
 test('enabling notifications reports a failed reminder reconciliation instead of false success', async () => {
   const harness = makeNotificationHarness({ enabled: false, permission: 'granted' });
   harness.context._queueAllTaskReminderSync = async () => false;
@@ -667,7 +694,7 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     _hasCapacitorLocalNotifications: () => true,
     _phaseTargetSec: () => 1500,
     _getElapsedSec: () => 300,
-    window: { Capacitor: { Plugins: { LocalNotifications: {
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'granted' }),
       createChannel: async () => {},
       schedule: async value => {
