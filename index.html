@@ -12585,17 +12585,44 @@ window._nativeExactAlarmAccessState = "unknown";
 window._nativeNotificationPrecisionState = "unknown";
 window._nativeNotificationScheduleWarning = null;
 
-function _isAndroidLocalNotificationPlatform() {
-  try {
-    return !!(window.Capacitor && typeof window.Capacitor.getPlatform === "function"
-      && window.Capacitor.getPlatform() === "android");
-  } catch (error) {
-    return false;
+function _getLocalNotificationPlatformKind() {
+  var capacitor = window && window.Capacitor;
+  if (!capacitor) return "unknown";
+  if (typeof capacitor.getPlatform === "function") {
+    try {
+      var platform = capacitor.getPlatform();
+      if (typeof platform === "string" && platform) return platform;
+    } catch (error) {
+      // Fall through to native-platform detection below.
+    }
   }
+  var nativePlatform = false;
+  try {
+    nativePlatform = typeof capacitor.isNativePlatform === "function"
+      ? !!capacitor.isNativePlatform()
+      : !!(capacitor.Plugins && capacitor.Plugins.LocalNotifications);
+  } catch (error) {
+    // A broken platform probe must never leave native scheduling on the plugin's exact-by-default path.
+    nativePlatform = true;
+  }
+  return nativePlatform ? "unknown-native" : "unknown";
+}
+
+function _isAndroidLocalNotificationPlatform() {
+  return _getLocalNotificationPlatformKind() === "android";
 }
 
 async function _checkAndroidExactAlarmAccess(LN) {
-  if (!_isAndroidLocalNotificationPlatform()) return null;
+  var platformKind = _getLocalNotificationPlatformKind();
+  if (platformKind !== "android") {
+    if (platformKind === "unknown-native") {
+      window._nativeExactAlarmAccessState = "unavailable";
+      window._nativeNotificationPrecisionState = "inexact";
+      window._nativeNotificationScheduleWarning = null;
+      return false;
+    }
+    return null;
+  }
   if (!LN || typeof LN.checkExactNotificationSetting !== "function") {
     window._nativeExactAlarmAccessState = "unavailable";
     window._nativeNotificationPrecisionState = "inexact";
@@ -12657,27 +12684,73 @@ function _updateExactAlarmAccessUI() {
 }
 
 async function _scheduleNativeLocalNotifications(LN, notifications, exactAlarmAccess) {
-  var android = _isAndroidLocalNotificationPlatform();
-  var requested = notifications.map(function(notification) {
-    var copy = Object.assign({}, notification);
-    if (android) copy.isExactNotification = exactAlarmAccess === true;
-    return copy;
-  });
+  var platformKind = _getLocalNotificationPlatformKind();
+  var android = platformKind === "android";
+  var unknownNative = platformKind === "unknown-native";
+  var exactGranted = android && exactAlarmAccess === true;
+
+  // Re-check immediately before the native call to narrow the permission-change race.
+  if (exactGranted) exactGranted = await _checkAndroidExactAlarmAccess(LN) === true;
+
+  function makeRequested(inexact) {
+    return notifications.map(function(notification) {
+      var copy = Object.assign({}, notification);
+      if (android || unknownNative) {
+        copy.isExactNotification = android && exactGranted && !inexact;
+        if (copy.extra && typeof copy.extra === "object"
+            && Object.prototype.hasOwnProperty.call(copy.extra, "exactAlarmMode")) {
+          copy.extra = Object.assign({}, copy.extra, {
+            exactAlarmMode: copy.isExactNotification ? "exact" : "inexact"
+          });
+        }
+      }
+      return copy;
+    });
+  }
+
+  var requested = makeRequested(false);
   var result = await LN.schedule({ notifications: requested });
+  var scheduleWarning = result && result.warning ? result.warning : null;
+
+  // 8.3.1 can return a successful inexact fallback after an exact request.
+  // Re-submit the same IDs explicitly as inexact so persisted task metadata matches
+  // the actual alarm mode and the next reconciliation cannot mistake it for exact.
+  if (android && scheduleWarning) {
+    console.warn("Android scheduled at least one notification inexactly:", scheduleWarning);
+    exactGranted = false;
+    requested = makeRequested(true);
+    try {
+      result = await LN.schedule({ notifications: requested });
+    } catch (fallbackError) {
+      // The first call already scheduled an inexact alarm. Remove it if we cannot
+      // persist the matching inexact metadata, then report failure rather than lie.
+      try {
+        await LN.cancel({ notifications: requested.map(function(item) { return { id: item.id }; }) });
+      } catch (cancelError) {
+        console.error("Could not cancel an inexact alarm after fallback metadata failed:", cancelError);
+      }
+      throw fallbackError;
+    }
+  }
+
   var scheduled = result && Array.isArray(result.notifications) ? result.notifications : [];
   var scheduledIds = new Set(scheduled.map(function(item) { return item && item.id; }));
   var allScheduled = requested.every(function(item) { return scheduledIds.has(item.id); });
-  var warning = !!(result && result.warning);
-  if (android) {
-    var wasExact = exactAlarmAccess === true && !warning;
-    window._nativeNotificationPrecisionState = wasExact ? "exact" : "inexact";
-    window._nativeNotificationScheduleWarning = warning ? result.warning : null;
-    if (warning) {
-      console.warn("Android scheduled at least one notification inexactly:", result.warning);
-    }
-    _updateExactAlarmAccessUI();
+  var warning = !!scheduleWarning;
+
+  if (android || unknownNative) {
+    window._nativeNotificationPrecisionState = android && exactGranted && !warning ? "exact" : "inexact";
+    window._nativeNotificationScheduleWarning = scheduleWarning;
+    if (scheduleWarning) _updateExactAlarmAccessUI();
+    else if (android) _updateExactAlarmAccessUI();
   }
-  return { ok: allScheduled, exact: !android || (exactAlarmAccess === true && !warning), warning: warning, result: result };
+  return {
+    ok: allScheduled,
+    exact: android ? (exactGranted && !warning) : !unknownNative,
+    warning: warning,
+    warningDetails: scheduleWarning,
+    result: result
+  };
 }
 
 function _taskNotificationId(taskId) {
@@ -13213,6 +13286,64 @@ function _sendNotification(title, body) {
   _doVibrate([200, 100, 200, 100, 300]);
 }
 
+var _androidExactAlarmReturnSyncPromise = null;
+
+function _syncAndroidNotificationAccessAfterForegroundReturn() {
+  if (!_isAndroidLocalNotificationPlatform() || !_hasCapacitorLocalNotifications()
+      || typeof document === "undefined" || document.visibilityState !== "visible"
+      || storageRecoveryRequired || _startupStopwatchRecoveryInFlight
+      || _startupResetRecoveryInFlight || !_appInitCompleted) {
+    return Promise.resolve(false);
+  }
+  if (_androidExactAlarmReturnSyncPromise) return _androidExactAlarmReturnSyncPromise;
+
+  var previousState = window._nativeExactAlarmAccessState;
+  _androidExactAlarmReturnSyncPromise = Promise.resolve().then(async function() {
+    var LN = window.Capacitor.Plugins.LocalNotifications;
+    var exactAccess = await _checkAndroidExactAlarmAccess(LN);
+    _updateExactAlarmAccessUI();
+
+    var permissionChanged = previousState === "granted"
+      ? exactAccess !== true
+      : exactAccess === true;
+    if (!permissionChanged) return true;
+
+    var displayPermission = await LN.checkPermissions();
+    if (!displayPermission || displayPermission.display !== "granted") {
+      await _queueAllTaskReminderSync();
+      if (typeof _cancelFocusPhaseNotification === "function")
+        await _cancelFocusPhaseNotification();
+      _updateNotifToggleUI();
+      return false;
+    }
+
+    // Permission changes must not override the user's notification preference.
+    if (!_getNotificationsPref().enabled) {
+      _updateNotifToggleUI();
+      return true;
+    }
+
+    var remindersOk = await _queueAllTaskReminderSync();
+    var focusOk = true;
+    if (_focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro")
+      focusOk = await _scheduleFocusPhaseNotification();
+    _updateNotifToggleUI();
+
+    if (!remindersOk || !focusOk) {
+      console.warn("Android notification reconciliation after permission change was incomplete.");
+      return false;
+    }
+    return true;
+  }).catch(function(error) {
+    console.warn("Android exact-alarm permission reconciliation on foreground return failed:", error);
+    _updateExactAlarmAccessUI();
+    return false;
+  }).finally(function() {
+    _androidExactAlarmReturnSyncPromise = null;
+  });
+  return _androidExactAlarmReturnSyncPromise;
+}
+
 function _refreshExactAlarmAccessUI() {
   if (!_isAndroidLocalNotificationPlatform()) {
     _updateExactAlarmAccessUI();
@@ -13258,7 +13389,8 @@ function configureExactAlarmAccess() {
         _updateExactAlarmAccessUI();
         var remindersOk = await _queueAllTaskReminderSync();
         var focusOk = true;
-        if (_focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro")
+        if (_getNotificationsPref().enabled
+            && _focusTimer && _focusTimer.running && _focusTimer.mode === "pomodoro")
           focusOk = await _scheduleFocusPhaseNotification();
         if (!exact) {
           showAlertModal("لم يُمنح إذن الدقة", "لم يتم تفعيل إذن «المنبهات والتذكيرات». ستبقى التنبيهات متاحة بوقت تقريبي، وقد تتأخر عن موعدها.");
@@ -17164,6 +17296,9 @@ function _setupVisibilityListener() {
       if (_focusTimer.running) _pausePwaFocusTimerAtLastCheckpoint("foreground-handler-hidden");
       return;
     }
+    _syncAndroidNotificationAccessAfterForegroundReturn().catch(function(error) {
+      console.warn("Android notification permission refresh failed on foreground return:", error);
+    });
     function syncClockAfterQueue() {
       return _consumeNativeStopwatchNotificationAction().then(function(action) {
         if (action === "stale" || action === "duplicate") return syncClockAfterQueue();
@@ -17207,7 +17342,12 @@ function _setupVisibilityListener() {
     if (document.visibilityState === 'visible') _onFocusTimerForegroundReturn();
   });
   window.addEventListener('focus', function() {
-    if (document.visibilityState === 'visible') _consumeNativeStopwatchNotificationAction();
+    if (document.visibilityState === 'visible') {
+      _consumeNativeStopwatchNotificationAction();
+      _syncAndroidNotificationAccessAfterForegroundReturn().catch(function(error) {
+        console.warn("Android notification permission refresh failed on focus:", error);
+      });
+    }
   });
 }
 
