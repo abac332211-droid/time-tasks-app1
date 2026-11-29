@@ -44,10 +44,6 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', function(event) {
   event.waitUntil((async function() {
-    const cache = await caches.open(CACHE_NAME);
-
-    // Wait for all core writes to settle before rollback, prself.addEventListener('install', function(event) {
-  event.waitUntil((async function() {
     // A retry may discard only an abandoned candidate cache. Never touch the
     // versioned active cache while the browser is still installing the worker.
     await caches.delete(STAGING_CACHE_NAME);
@@ -121,7 +117,12 @@ self.addEventListener('activate', function(event) {
   })());
 });
 
-location.origin) return;
+self.addEventListener('fetch', function(event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== location.origin) return;
 
   /* التنقل → network-first للبقاء محدَّثًا */
   if (req.mode === 'navigate' || req.destination === 'document') {

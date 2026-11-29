@@ -46,7 +46,7 @@ def configure(root: Path) -> tuple[str, int]:
         raise ValueError("Could not find APP_VERSION in index.html")
 
     sw = sw_path.read_text(encoding="utf-8")
-    # Workers now use a versioned prefix plus a unique per-worker cache ID.
+    # Workers use a stable per-build cache prefix and a separate install-stage cache.
     # Keep compatibility with the fixed CACHE_NAME format on older branches.
     prefix_match = re.search(
         r'\bconst\s+CACHE_VERSION_PREFIX\s*=\s*["\']timetasks-cache-v([^"\']+)["\']\s*;',
@@ -62,7 +62,7 @@ def configure(root: Path) -> tuple[str, int]:
     if cache_value is None:
         raise ValueError("Could not find the versioned TimeTasks cache prefix in sw.js")
     version_match = re.match(
-        r'(0|[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-.+)?\Z',
+        r'((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-.+)?\Z',
         cache_value,
     )
     if not version_match:
