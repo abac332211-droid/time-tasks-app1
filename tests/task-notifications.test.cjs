@@ -807,6 +807,7 @@ test('explicit exact-alarm settings flow waits for Arabic confirmation before op
     },
     showAlertModal(...args) { calls.alerts.push(args); },
     showToast() {},
+    _getNotificationsPref: () => ({ enabled: true }),
     _hasCapacitorLocalNotifications: () => true,
     _queueAllTaskReminderSync: async () => true,
     _focusTimer: { running: false, mode: 'pomodoro' }
