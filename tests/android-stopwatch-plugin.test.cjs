@@ -140,3 +140,17 @@ test('supports Capacitor 8 namespace assignment syntax', (t) => {
   assert.equal(fs.existsSync(path.join(f.java, 'StopwatchClockPlugin.java')), true);
   assert.equal(fs.existsSync(path.join(f.java, 'StopwatchForegroundService.java')), true);
 });
+
+
+test('Android build exports merged binary manifest and APK metadata with the artifact', () => {
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '..', '.github', 'workflows', 'build-apk.yml'),
+    'utf8'
+  );
+  assert.match(workflow, /aapt" dump xmltree "\$APK" AndroidManifest\.xml > android-merged-manifest\.xmltree\.txt/);
+  assert.match(workflow, /aapt" dump badging "\$APK" > android-apk-badging\.txt/);
+  assert.match(workflow, /aapt" dump permissions "\$APK" > android-apk-permissions\.txt/);
+  assert.match(workflow, /grep -F "StopwatchForegroundService" android-merged-manifest\.xmltree\.txt/);
+  assert.match(workflow, /grep -F "StopwatchNotificationActionReceiver" android-merged-manifest\.xmltree\.txt/);
+  assert.match(workflow, /android-merged-manifest\.xmltree\.txt[\s\S]*build-provenance\.json/);
+});
