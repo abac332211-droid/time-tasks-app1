@@ -472,3 +472,69 @@
 ### الأثر على القرار
 
 لا يغيّر هذا الاستكمال قرار `REQUEST CHANGES`. ويضيف إلى بوابات Android المفتوحة قيد `allowWhileIdle` أثناء Doze، إلى جانب قرار `allowBackup` ومراجعة `specialUse` واختبارات الأجهزة. لم تُجرَ تغييرات على التطبيق أو قواعد الحماية أو `main`، ولم يُنشأ Release.
+
+
+## 14. اكتشاف ثغرات شجرة main والتحصين اللاحق — 2026-11-30
+
+### نتيجة Dependency Audit على PR #41
+
+بعد إضافة مسار التدقيق القابل للتشغيل على الفرع القديم الذي لا يحتوي `package-lock.json`، ولّد الـWorkflow قفلاً مؤقتاً ثم نفّذ `npm ci` و`npm audit`. على الرأس `4f403376b357d006851430e294e3e9ec76f7ac21` كانت النتيجة:
+
+| التصنيف | العدد |
+|---|---:|
+| Critical | 1 |
+| High | 1 |
+| Moderate | 3 |
+| Low / Info | 0 |
+| الإجمالي | 5 |
+
+الاعتماديات الأساسية في الشجرة القديمة تشمل `@capacitor/cli 6.2.4`، وظهرت ضمن الشجرة المتأثرة `tar 6.2.1` (حرج)، و`glob 9.3.5`، و`minimatch 8.0.7`، و`rimraf 4.4.1`. أوصى npm بترقية `@capacitor/cli` إلى `8.6.3` كإصلاح major. هذه النتائج تخص شجرة أدوات البناء/التطوير، ولا تثبت وحدها وجود اختراق أو ثغرة في كود التطبيق المنشور.
+
+Artifact التدقيق يحتوي `npm-audit.json` و`package-lock.json` مؤقتاً وprovenance:
+- Run: [46365833220](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46365833220).
+- Artifact: [15352910594](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46365833220/artifacts/15352910594).
+- SHA-256 لأرشيف artifact: `ecefc63a144bba8e8cc58328e8d2be040dead354d2a73dd94a6696e8b37c22f1`.
+- `package_lock_sha256=21a6186ee0d8cf27e9e537923993c8f4492a812be5d7a7f3cff094590b3bd023`.
+- مصدر الفحص: `4f403376...`؛ Node `v22.23.5` وnpm `10.9.9`.
+
+### معالجة العيب على فرع مستقل — PR #43
+
+أنشئ PR #43 من `main` لعزل الترقية عن التطبيق المرشح:
+- ترقية `@capacitor/core` و`@capacitor/android` و`@capacitor/cli` معاً إلى `8.6.3`.
+- إضافة overrides محددة إلى `tar 7.5.24` و`rimraf 6.1.4` و`glob 14.0.6` و`minimatch 11.0.9`.
+- اشتراط Node 22 وتحديث Build workflow إلى JDK 21، لأن Capacitor 8 ينتج متطلبات Java 21؛ محاولة JDK 17 فشلت برسالة `invalid source release: 21` قبل هذا التصحيح.
+- تثبيت مراجع Actions المستخدمة على SHAs كاملة.
+
+على رأس PR #43 `0dcd7634bf3c0a55466c97935cc50a190f15d1eb`:
+- `verify`: Success — [Run 46366909764](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366909764).
+- `audit`: Success، صفر ثغرات — [Run 46366909820](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366909820).
+- `build`: Success باستخدام JDK 21 — [Run 46366909849](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366909849).
+- Artifact audit: [15352617657](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366909820/artifacts/15352617657)، 98 اعتماداً (4 production و95 development)، وصفر Critical/High/Moderate/Low.
+- SHA-256 للقفل المؤقت: `144db7e069365c6edb5a72adfcbda1efd112ef5228411e0e8f28d70cb745f475`. الإصدارات المسجلة: Capacitor `8.6.3`، وtar `7.5.24`، وrimraf `6.1.4`، وglob `14.0.6`، وminimatch `11.0.9`.
+- provenance يربط التدقيق بالرأس `0dcd7634...`، Node `v22.23.5` وnpm `10.9.9`.
+
+**قيد قبل الدمج:** القفل الناتج موجود حالياً في Artifact التدقيق، وليس بعد كملف `package-lock.json` متتبع في PR #43. يجب إدراج lockfile ومراجعة تغيراته وتشغيل `npm ci` و`npm audit` على الرأس الذي يحتوي الملف قبل اعتبار سلسلة الاعتماديات قابلة لإعادة الإنتاج. يظل PR #43 Draft وغير مدمج حتى ذلك والمراجعة المستقلة.
+
+### تدقيق Manifest نهائي لمرشح PR #40
+
+على رأس PR #40 `f7df69c1a01ab5f2a2357b2c8c3e2eba3d43bc52`:
+- `verify`: Success، 642/642 — [Run 46366379511](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366379511).
+- `audit`: Success، صفر ثغرات — [Run 46366379581](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366379581).
+- `build`: Success — [Run 46366379815](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366379815).
+- Artifact Android: [15352976630](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46366379815/artifacts/15352976630)، حجمه 5,998,129 بايت.
+- APK الخام 6,611,735 بايت؛ SHA-256: `c161c9f9c5f105a46e3149eabe61cb0a4bf180eddd269ad7a1ebfb4ae0334bda`.
+- provenance يطابق source وPR head بالرأس `f7df69c1...` والقاعدة `101d8806...`.
+- تقرير التحقق من الـMerged Manifest أعاد PASS: package `com.abac332211.timetasks.debug`، versionName `2.9.1-debug`، versionCode `2009001)، خدمة Stopwatch بنوع `0x40000000` و`exported=false)، وReceiver مخصص `exported=false`، دون أذونات ناقصة أو `USE_EXACT_ALARM`.
+
+كشف XML النهائي أيضاً `android:allowBackup=true`. لم يُحسم بعد إن كانت بيانات المهام والملاحظات والجلسات المؤهلة تدخل النسخ الاحتياطي؛ يلزم فحص مخازن WebView/Capacitor واتخاذ قرار خصوصية صريح. كما أن `debuggable=true` متوقع في هذا الأثر ولا يثبت سلامة Release.
+
+### حالة البوابات بعد هذه النتائج
+
+- TT-01: إغلاق تحقق Debug provenance وManifest على الرأس `f7df69c1...` فقط. Release لا يزال خارج النطاق.
+- TT-02: مفتوحة؛ Ruleset `Protect-main` لا يزال يتطلب صفر موافقات، وstrict checks معطلة، و`audit` ليس مطلوباً. لا تطبق المرحلة الثانية قبل وصول علاج الاعتماديات إلى `main` ونجاح التدقيق هناك.
+- TT-04: مفتوحة ميدانياً؛ لا تزال إعادة التشغيل الفعلية وDoze على أجهزة Pixel/Samsung/Xiaomi وإعادة Redmi غير مثبتة.
+- الخصوصية/Android: قرار `allowBackup`، وقبول سياسة `specialUse` في Play Console، واختبارات الإشعارات ضمن Doze مفتوحة.
+- Release: لم تتم مطابقة شهادة التوقيع أو آخر versionCode منشور، ولم يُنتج APK Release موقع ولم يُختبر الترقّي.
+- PRs #40 و#43 يظلان Draft؛ PR #41 يبقى غير مدمج مع فشل audit على الشجرة القديمة إلى أن تُعالج dependency baseline.
+
+**القرار: REQUEST CHANGES.** نجحت بوابات CI للمرشح وتأكدت هوية Debug Manifest، لكن النشر غير موصى به قبل إغلاق ما سبق ومراجعة بشرية مستقلة.
