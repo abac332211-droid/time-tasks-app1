@@ -12172,14 +12172,15 @@ function _saveFocusTimer() {
     var useNativeAnchor = running && _focusTimer.nativeClockActive
       && Number.isFinite(_focusTimer.nativeAnchorBaseMs)
       && Number.isFinite(_focusTimer.nativeAnchorElapsedRealtimeMs);
+    // Persist the freshest trusted sample. The immutable native anchor remains
+    // separate so same-boot restoration can still verify elapsedRealtime, while a
+    // reboot falls back to this newer checkpoint instead of the session-start anchor.
     var checkpointElapsed = running
-      ? (useNativeAnchor ? Math.floor(_focusTimer.nativeAnchorBaseMs / 1000) : elapsedParts.seconds)
+      ? elapsedParts.seconds
       : _focusTimer.baseElapsed;
     var checkpointRemainderMs = running
-      ? (useNativeAnchor
-          ? Math.floor(_focusTimer.nativeAnchorBaseMs % 1000)
-          : (Number.isFinite(elapsedParts.remainderMs) && elapsedParts.remainderMs >= 0
-              && elapsedParts.remainderMs < 1000 ? Math.floor(elapsedParts.remainderMs) : NaN))
+      ? (Number.isFinite(elapsedParts.remainderMs) && elapsedParts.remainderMs >= 0
+          && elapsedParts.remainderMs < 1000 ? Math.floor(elapsedParts.remainderMs) : NaN)
       : (Number.isFinite(_focusElapsedRemainderMs) && _focusElapsedRemainderMs >= 0
           && _focusElapsedRemainderMs < 1000 ? Math.floor(_focusElapsedRemainderMs) : 0);
     if (!Number.isFinite(checkpointElapsed) || checkpointElapsed < 0
