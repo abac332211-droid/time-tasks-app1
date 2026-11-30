@@ -205,8 +205,8 @@ jobs:
             echo "::error::Release APK version metadata is invalid or inconsistent."
             exit 1
           fi
-          APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          printf '%s  %s\\n' "$APK_SHA256" "$APK" | tee "$APK.sha256"
+          sha256sum "$APK" | tee "$APK.sha256"
+          APK_SHA256="$(awk '{print $1}' "$APK.sha256")"
           cat > android-release-provenance.json <<EOF
           {
             "schema_version": 1,
