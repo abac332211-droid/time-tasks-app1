@@ -1347,7 +1347,9 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Release workflow: قُدّم تثبيت Lockfile قبل الاختبارات، ثم Playwright 1.65.1 وChromium، ثم تشغيل الاختبارات. يحفظ المسار سجل TAP ويفشل عند أي إخفاق أو تخطٍّ. أزيل تثبيت الاعتماديات المكرر من موضعه اللاحق.
 - اختبارات الانحدار الثابتة: أضيفت تأكيدات لترتيب خطوات Release وتجهيز Chromium ورفض الاختبارات المتخطاة.
 - خارطة عامة: أضيف `docs/2.9.1-EXECUTION-ROADMAP-AR.md` لتوضيح قرار المرشح، حالة طلبات السحب، الاعتماديات، حماية `main`، والبوابات الميدانية والإنتاجية. الوثيقة ضمن ملفات PR #40 العامة.
-- حالة التحقق: هذه الدفعة تنتظر GitHub Actions على commit الجديد. لا نسجل نجاحًا حتى تطابق نتائج `verify` و`audit` و`build` مع SHA نفسه.
+- التحقق المكتمل على الرأس `2c7c36ccb0b32e35319f2f35186a33f8062d5df6`: PWA/Regression [46420335649](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46420335649) = **645/645، صفر فشل، صفر تخطٍّ**؛ Android Debug [46420335750](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46420335750) = **BUILD SUCCESSFUL وManifest PASS**؛ Dependency Audit [46420335990](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46420335990) = **npm audit exit code 0**. سجل التدقيق يثبت Lockfile SHA-256 `02ea10a3051e3c70c8c6a16530a5500c78270c62e4b9d15068191bd2645caf32`.
+- أثر Android Debug: Artifact `15379146148`، بصمة ZIP `1de968cf0b8c78b4f97b5d784557c98e68d8a9e77600111de59fa80b38942d63`، وبصمة APK الخام `36a7295206ddb9965e740dd4336014bbdb91fa636c74090ef99a91b1a0c87d1b`. provenance يطابق الرأس `2c7c36c...` والقاعدة `101d880...`.
+- **ملاحظة:** APK Debug يحمل `application-debuggable`؛ لا يُعد Release. لم يُشغّل Workflow التوقيع ولم تُقرأ أسرار. تعديل Release Workflow تم التحقق من ترتيبه باختبارات الانحدار الثابتة، ولم تُنشأ نسخة إنتاجية.
 - حدود التنفيذ: لا دمج، لا تغيير `main` أو Ruleset، لا تغيير رقم الإصدار، لا Release، ولا تعامل مع أسرار التوقيع.
 - خارطة التنفيذ: [docs/2.9.1-EXECUTION-ROADMAP-AR.md](2.9.1-EXECUTION-ROADMAP-AR.md).
 
