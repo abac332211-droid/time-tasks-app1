@@ -147,6 +147,33 @@ jobs:
           grep -F "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android-merged-manifest.xmltree.txt
           grep -F "android.permission.RECEIVE_BOOT_COMPLETED" android-apk-permissions.txt
 
+      - name: Decode and validate complete merged Android manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          APK_ANALYZER="$(command -v apkanalyzer || true)"
+          if [[ -z "$APK_ANALYZER" || ! -x "$APK_ANALYZER" ]]; then
+            APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          fi
+          if [[ ! -x "$APK_ANALYZER" ]]; then
+            APK_ANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print -quit 2>/dev/null || true)"
+          fi
+          test -n "$APK_ANALYZER"
+          test -x "$APK_ANALYZER"
+          "$APK_ANALYZER" manifest print "$APK" > android-merged-manifest.xml
+
+          VERSION="$(node -p "require('./package.json').version")"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          EXPECTED_VERSION_CODE=$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))
+          python3 scripts/verify-android-merged-manifest.py \
+            --manifest android-merged-manifest.xml \
+            --expected-package "com.abac332211.timetasks.debug" \
+            --expected-version-name "$VERSION-debug" \
+            --expected-version-code "$EXPECTED_VERSION_CODE" \
+            --github-summary "$GITHUB_STEP_SUMMARY" \
+            --report android-merged-manifest-validation.txt
+          sha256sum "$APK" | tee android-apk-sha256.txt
       - name: Record APK build provenance
         env:
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -181,5 +208,8 @@ jobs:
             android-merged-manifest.xmltree.txt
             android-apk-badging.txt
             android-apk-permissions.txt
+            android-merged-manifest.xml
+            android-merged-manifest-validation.txt
+            android-apk-sha256.txt
             build-provenance.json
           retention-days: 30
