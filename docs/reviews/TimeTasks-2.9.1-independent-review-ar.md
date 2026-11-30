@@ -234,3 +234,50 @@
 **الحكم النهائي لا يتغير: `REQUEST CHANGES`.** الإصلاحات TT-03/05/06/07 ونجاح CI على الرأس المحدد تقدم مثبت، لكنه لا يعوّض مراجعة بشرية، أو اختبارات أجهزة فعلية، أو إغلاق TT-02، أو التحقق من إصدار Release وتوقيعه.
 
 لم يتم دمج PR #40 أو PR #41، ولم يتغير `main` أو فرع الاستقرار أو Ruleset، ولم يُنشأ Release إنتاجي أو APK موقّع.
+
+
+## 10. متابعة التنفيذ بعد إعادة التحقق — 2026-11-30
+
+هذه المتابعة تسجل تعديلات لاحقة على فرع المرشح وطلب نشر التقرير. لا تغيّر نتيجة المراجعة الأصلية، ولا تمثل اعتماداً للإصدار.
+
+### TT-04 — تحسين نقطة الحفظ الموثوقة، مع بقاء التحقق الميداني
+
+في رأس PR #40 الحالي وقت هذه المتابعة:
+`868747354ce7558c70276ec4782b703c3fd6f7f6`
+
+عُدّل `_saveFocusTimer()` بحيث يحفظ `baseElapsed` و`elapsedRemainderMs` من أحدث عينة زمنية موثوقة للمؤقت الجاري، بدلاً من إعادة كتابة مرساة بداية جلسة Android في حقلي الحفظ عند كل checkpoint. بقيت الحقول `nativeAnchorElapsedRealtimeMs` و`nativeAnchorBaseMs` و`nativeAnchorBootCount` ثابتة؛ فهي المرجع المطلوب للتحقق من استمرار هوية الإقلاع على نفس الجهاز.
+
+أُحدّث اختبار `tests/focus-timer-clock.test.cjs` ليتحقق من تخزين أحدث عينة مع ثبات مرساة Android، كما أُحدث اختبار `tests/native-stopwatch-clock.test.cjs` ليتحقق من أن اختلاف boot identity يوقف المؤقت عند آخر checkpoint محفوظ لا عند مرساة أقدم، دون إضافة زمن تخميني.
+
+هذا إغلاق جزئي في الكود والاختبارات الآلية فقط. لا يزال يلزم اختبار إعادة تشغيل حقيقي على أجهزة Android، وتجربة Doze/الشاشة المغلقة، وتحديد سلوك المنتج المقبول عندما يتعذر قياس الزمن أثناء فترة إعادة التشغيل. لا تُغلق TT-04 ميدانياً بعد.
+
+### بوابة CI الخاصة بـPR #41
+
+كان Ruleset `Protect-main` يطلب Check باسم `build`، بينما workflow البناء على `main` لا يستمع إلى حدث `pull_request`. عولج التعارض في فرع PR #41، دون تغيير Ruleset أو `main`:
+
+- أضيف `pull_request: branches: [main]` إلى `.github/workflows/build-apk.yml`.
+- يبني workflow من `github.event.pull_request.head.sha`، ويتحقق من تطابق SHA الذي تم checkout له، ويسجل source/head/base/integration SHA في `build-provenance.json`.
+- ثُبتت Actions في workflow البناء والتحقق على commit SHAs كاملة مع تعليقات الإصدارات.
+- حُدّث اختبار CI الذي كان يطلب tags قديمة مثل `actions/checkout@v5` ليشترط المراجع المثبتة ووجود trigger البناء على PR.
+
+على رأس PR #41:
+`98bedde3b5b85145a05f8e7ea4814c4cb18a79ab`
+
+نجح `verify` في التشغيل [46336317147](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336317147)، ونجح `build` في التشغيل [46336317081](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336317081). artifact البناء رقم `15340775014` يتضمن APK Debug وملف provenance؛ بصمة أرشيف artifact المسجلة من GitHub:
+`sha256:581d4d1edb15355e092f7df77cd58efbc74f94e7e5c4b6926e683d782792d265`.
+
+أكد فحص ملف provenance أن:
+- `source_sha` و`pull_request_head_sha` يساويان `98bedde3b5b85145a05f8e7ea4814c4cb18a79ab`.
+- `pull_request_base_sha` يساوي `0a4dcd13af4fd3bb1779550907234cfc64b05523`.
+- `integration_sha` يساوي مرجع التكامل الذي استخدمه GitHub لهذا التشغيل.
+- هذا artifact يثبت عمل بوابة البناء على PR #41؛ ولا يمثل APK مرشح 2.9.1 أو إصداراً إنتاجياً.
+
+### الحالة التي بقيت مفتوحة
+
+1. TT-02: Ruleset ما زال يطلب `build` و`verify` فقط، ولا يفرض موافقة بشرية مستقلة أو Dependency Audit أو strict status checks. لم تتغير إعداداته.
+2. TT-04: الكود والاختبارات تحسنا كما سبق؛ اختبار reboot وDoze الميداني وقرار المنتج لم يُنجزا.
+3. PR #40: بناء Android على الرأس `8687473...` وإثبات artifact الخاص به لا يزالان بانتظار اكتمال التشغيل عند كتابة هذه المتابعة. يجب عدم استعارة Artifact سابق وربطه بهذا الرأس.
+4. فحص تفصيلي للـ merged binary manifest، واختبارات Pixel/Samsung/Xiaomi وإعادة اختبار Redmi ما زالت مطلوبة.
+5. لم يُنشأ Release إنتاجي موقّع، ولم تتم مطابقة شهادة الإنتاج و`versionCode` مع النسخة المنشورة أو اختبار الترقية فوق نسخة إنتاجية.
+
+**الحكم النهائي يظل REQUEST CHANGES.** إصلاح بوابة PR #41 وتحسين TT-04 لا يلغيان الحاجة إلى مراجعة بشرية مستقلة، وإغلاق الحوكمة، والاختبارات الميدانية، والتحقق من Release الموقّع.
