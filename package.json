@@ -12,7 +12,8 @@
     "@capacitor/local-notifications": "8.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.3"
+    "@capacitor/cli": "8.6.3",
+    "playwright": "1.65.1"
   },
   "overrides": {
     "tar": "7.5.24",
