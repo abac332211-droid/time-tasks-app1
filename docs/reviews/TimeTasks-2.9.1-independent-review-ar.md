@@ -291,3 +291,66 @@
 ### تحقق لاحق على PR #41 بعد تحديث التقرير
 
 أُضيفت هذه المعلومات بعد رأس PR #41 السابق `98bedde3b5b85145a05f8e7ea4814c4cb18a79ab`. لذلك ستُعاد فحوصات PR #41 على رأس التوثيق الجديد؛ لا تُنسب نتائج الرأس السابق إلى الرأس الجديد إلا بعد اكتمال تشغيلاته.
+
+
+## 11. تحديث الحالة بعد متابعة التنفيذ — 2026-11-30
+
+هذا القسم أحدث من الفقرات التاريخية السابقة، ويُعد تصحيحاً لحالة PR #41 ونتائج المرشح الحالية. لا يحذف أو يغيّر نطاق المراجعة الأصلية على SHA `0a73a142...`، بل يضيف أدلة لاحقة محددة.
+
+### رأس مرشح PR #40 الحالي
+
+رأس الفرع `codex/2.9.1-preproduction-hardening` عند التحقق:
+`f4002faf656adae1ac618d0b0dad189c0c300b58`
+
+الطلب ما زال مفتوحاً وDraft وغير مدمج، وقاعدته `codex/v2.9.1-stability` عند `101d88062506c839f26e9beb4d80c2455c94c332`.
+
+### نتائج CI المرتبطة بالرأس نفسه
+
+| المسار | التشغيل | النتيجة |
+|---|---:|---|
+| PWA / regression | [46336914071](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336914071) | Success — **635/635**، صفر فشل، صفر تخطٍّ؛ وأُنتج PWA candidate ZIP |
+| Android Debug | [46336914082](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336914082) | Success — Gradle `BUILD SUCCESSFUL`، فحوص APK والـmerged manifest ورفع الأثر نجحت |
+| Dependency audit | [46336914074](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336914074) | Success — `npm audit` exit code 0؛ ملف JSON المرفوع artifact `15340581261` |
+
+تحقق سجل الاختبارات من أن المصدر الذي جرى checkout له هو بالضبط `f4002faf656adae1ac618d0b0dad189c0c300b58`. وأظهر سجل audit عبارة `found 0 vulnerabilities` لهذا الفحص المحدد.
+
+الأثران:
+- PWA candidate artifact: `15340451810`، مرتبط بالرأس `f4002faf...`.
+- Android APK Debug مع provenance وملفات مراجعة manifest: artifact `15341045720`، مرتبط بالرأس نفسه. يتضمن `android-merged-manifest.xmltree.txt` و`android-apk-badging.txt` و`android-apk-permissions.txt`.
+- Audit JSON: artifact `15340581261`.
+
+في APK Debug، ظهر `applicationId=com.abac332211.timetasks.debug` و`versionName=2.9.1-debug` و`versionCode=2009001`. نجح فحص وجود صلاحيات الإشعارات والمنبهات والخدمة ومستقبل الإقلاع، ونجح تصدير التفريغ الثنائي للـmerged manifest والتحقق من وجود مكونات خدمة المؤقت ومستقبل إجراءات الإشعار وخصائص special-use. هذا يتيح مراجعة الملف الكامل؛ نجاح التصدير والفحوص الآلية لا يساوي مراجعة يدوية لكل عنصر، ولا يثبت سلوك Android ميدانياً.
+
+### تحديث حالة الملاحظات TT-01 إلى TT-07
+
+- **TT-01 — مغلقة لبوابة Android Debug على الرأس الحالي فقط:** Workflow يتحقق من SHA checkout، ويُنشئ `build-provenance.json` ويربط `source_sha` و`pull_request_head_sha` و`pull_request_base_sha` ومرجع التكامل ورقم التشغيل. لا يعني ذلك إغلاق provenance لإصدار Release إنتاجي لاحق.
+- **TT-02 — مفتوحة:** Ruleset `Protect-main` ما زال `required_approving_review_count=0`، ويطلب سياقي `build` و`verify` فقط؛ لا يطلب Dependency Audit، و`strict_required_status_checks_policy=false`. لم تتغير قواعد الحماية. ولم تسجل مراجعات بشرية على PR #40 أو PR #41 عند هذا التحقق.
+- **TT-03 — معالجة في الكود واختبار آلياً:** `_cancelFocusPhaseNotification()` يعيد `getPending()` بعد `cancel()` ويتحقق من اختفاء إشعار الانتقال المحدد، ويعيد false عند بقاء الإشعار أو فشل العملية. هذه نتيجة اختبار/CI وليست إثباتاً ميدانياً على كل مزود Android.
+- **TT-04 — تحسن آلي جزئي، مفتوحة ميدانياً:** `_saveFocusTimer()` يحفظ أحدث عينة زمنية موثوقة في `baseElapsed` و`elapsedRemainderMs`، مع إبقاء مرساة Native الأصلية ثابتة للتحقق من هوية الإقلاع. اختبار boot-count يثبت الإيقاف عند آخر checkpoint موثوق دون إضافة زمن تخميني. لم يجر اختبار reboot/Doze على جهاز فعلي بعد؛ لذا لا تُغلق TT-04 ميدانياً.
+- **TT-05 — معالجة في الكود واختبار آلياً:** Cache namespace مرتبط بمسار `self.registration.scope`، والتنظيف يقتصر على مخازن هذا النطاق. اختبار lifecycle يغطي الحفاظ على كاش sibling وlegacy وكاش غير تابع.
+- **TT-06 — توسعت تغطيته الآلية:** الاختبارات تمر عبر `showImportPreview()` وتحقن فشل الكتابة الثانوية وفشل التعويض، وتتحقق من حفظ علامة الاستيراد ونسخة ما قبل الاستيراد عند تعذر rollback. هذه تغطية fault-injection آلية؛ لا تدّعي اختبار انقطاع طاقة حقيقي أو كل أعطال نظام الملفات.
+- **TT-07 — معالجة في ملفات CI المرشحة:** Actions الخارجية المستخدمة في workflows ذات الصلة مثبتة على commit SHAs كاملة مع تعليقات إصداراتها. يبقى مطلوباً فحص أي Workflow جديد أو تغيير لاحق قبل اعتباره مشمولاً.
+
+### PR #41 — عائق build السابق تم حله
+
+رأس PR #41 الحالي:
+`21376f659bc6255ff126d9950d9ee1a6e1d16ecd`
+
+الطلب ما زال مفتوحاً وغير مدمج، لكنه لم يعد blocked بسبب غياب فحص البناء. أُضيف تشغيل `pull_request: branches: [main]` إلى `.github/workflows/build-apk.yml` على فرع PR #41، وأصبح البناء يتحقق من رأس PR نفسه ويسجل provenance.
+
+- [verify — Run 46336637377](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336637377): Success.
+- [build — Run 46336637381](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336637381): Success؛ artifact `15340865247`، وprovenance يربط المصدر برأس PR #41 والقاعدة `main`.
+- حالة GitHub API وقت التحقق: `mergeable=true` و`mergeable_state=clean`.
+- لم تُسجل مراجعة بشرية على PR #41 حتى هذا التحقق.
+
+إذن الفقرة السابقة التي تصف PR #41 بأنه blocked بسبب غياب `build` أصبحت تاريخية وغير سارية. لا تزال قواعد الحماية كما هي، ولم يتم تجاوزها أو تعديلها.
+
+### ما بقي قبل اعتماد الإصدار
+
+1. **TT-02:** سياسة حماية `main` والموافقة البشرية المستقلة وإلزام Dependency Audit تحتاج قرار مالك المستودع وتغييراً مضبوطاً لقواعد الحماية.
+2. **TT-04 والاختبارات الميدانية:** إعادة تشغيل حقيقية، Doze، شاشة مغلقة، ومنح/رفض/سحب الأذونات على أجهزة Pixel وSamsung وXiaomi، مع إعادة اختبار Redmi السابق.
+3. **مراجعة Android:** قراءة يدوية مستقلة لتفريغ merged binary manifest ومراجعة مبررات الأذونات والخدمات والمستقبلات.
+4. **Release:** لم يُنشأ APK Release إنتاجي موقّع. يجب التحقق من شهادة الإنتاج وبصمتها، و`applicationId`، و`versionCode` مقابل آخر إصدار منشور، ثم اختبار ترقية موقعة على نسخة سابقة. لا حاجة إلى كشف أسرار التوقيع للمراجع.
+5. **المراجعة البشرية:** لا توجد مراجعة مستقلة مسجلة على PR #40 أو PR #41 في وقت هذا التحديث.
+
+**الحكم النهائي: REQUEST CHANGES.** نجاح 635 اختباراً، وبناء Debug، ونتيجة audit، وإصلاح عائق PR #41 تقدم موثق؛ لكنه لا يساوي اعتماد Release. PR #40 يبقى Draft، وPR #41 يبقى مفتوحاً بانتظار المراجعة والقرار بشأن دمجه. لم يتم دمج أي PR، ولم يتغير `main` أو Ruleset، ولم يُنشأ Release إنتاجي أو APK موقّع.
