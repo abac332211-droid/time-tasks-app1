@@ -3910,3 +3910,28 @@ test('untrusted GitHub workflows limit token access to the required build steps'
   assert.ok(release.includes('name: android-release'));
 });
 
+
+
+test('checklist edits stay in a draft until explicit save', () => {
+  const sandbox = {
+    tasks: [{ id: 1, checklist: [{ text: 'old', done: false }] }],
+    _activeChecklistTaskId: 1,
+    _checklistDraft: [{ text: 'old', done: false }],
+    _isTaskStorageLockHeld: () => true,
+    _isFocusCommitBlocked: () => false,
+    _renderChecklistModal: () => {},
+    showToast: () => {},
+    document: { getElementById: () => ({ value: 'new', focus() {} }) }
+  };
+  vm.runInNewContext(extractFunction('_checklistToggle') + '\n' + extractFunction('_checklistDelete') + '\n' + extractFunction('_checklistAdd'), sandbox);
+  sandbox._checklistToggle(0);
+  assert.equal(sandbox.tasks[0].checklist[0].done, false);
+  assert.equal(sandbox._checklistDraft[0].done, true);
+  sandbox._checklistAdd();
+  assert.equal(sandbox.tasks[0].checklist.length, 1);
+  assert.equal(sandbox._checklistDraft.length, 2);
+  sandbox._checklistDelete(0);
+  assert.equal(sandbox.tasks[0].checklist.length, 1);
+  assert.equal(sandbox._checklistDraft.length, 1);
+  assert.match(appScript, /var _checklistDraft = null;/);
+});
