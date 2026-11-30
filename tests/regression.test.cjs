@@ -4481,6 +4481,6 @@ test('real import preview path retains durable recovery controls when rollback f
 
 test('checklist draft exposes its cancel button to shared modal backdrop handling', () => {
   const renderer = extractFunction('_renderChecklistModal');
-  assert.match(renderer, /cancelBtn\\.id\\s*=\\s*['"]modalCancelBtn['"]/);
-  assert.match(appScript, /getElementById\\('modalCancelBtn'\\)/);
+  assert.ok(renderer.includes("cancelBtn.id = 'modalCancelBtn';"));
+  assert.ok(appScript.includes("getElementById('modalCancelBtn')"));
 });
