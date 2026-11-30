@@ -4498,8 +4498,10 @@ test('opening a task with a null checklist creates an empty isolated draft', () 
   vm.runInNewContext(extractFunction('openChecklistModal'), sandbox);
   sandbox.openChecklistModal(48);
 
-  assert.deepEqual(sandbox._draftChecklistSession.checklist, []);
-  assert.deepEqual(sandbox._draftChecklist, []);
+  assert.equal(Array.isArray(sandbox._draftChecklistSession.checklist), true);
+  assert.equal(sandbox._draftChecklistSession.checklist.length, 0);
+  assert.equal(Array.isArray(sandbox._draftChecklist), true);
+  assert.equal(sandbox._draftChecklist.length, 0);
   assert.equal(task.checklist, null,
     'opening the checklist must not mutate the persisted task');
 });
