@@ -430,3 +430,45 @@
 - **مراجعة بشرية:** لا توجد مراجعات مسجلة على PR #40 أو #41 عند آخر استعلام؛ فحصي للـartifact لا يعوّض موافقة مراجع مستقل مسجل.
 
 **القرار النهائي لا يتغير: REQUEST CHANGES.** نجاح CI ومعاينة ملف Manifest يقللان مساحة المجهول، لكن لا يحققان وحدهما TT-02 أو اختبارات الأجهزة أو موافقات سياسة Android/Play أو Release موقّع.
+
+
+## 13. استكمال تحقق الأثرين وقيد Doze — 2026-11-30
+
+### أدلة PWA وDependency Audit من تشغيل PR #40 الحالي
+
+تم تنزيل وفحص artifact الخاص بـPWA رقم `15340451810`:
+- SHA-256 للأرشيف الخارجي: `73f88507b06f17646235dfce5d86f6a3e7ccbb0c11f971cfcffad7d317774c43`.
+- يحتوي ZIP الخارجي ملف `time-tasks-app-2.9.1-candidate-web.zip`؛ SHA-256 للملف الداخلي: `1591a052bfacde05c7989d1bd1e8f032961ad7e38e02931c3c23208fed651095`.
+- `build-provenance.json` داخل الحزمة يطابق `source_sha` و`pull_request_head_sha` = `f4002faf656adae1ac618d0b0dad189c0c300b58`، و`pull_request_base_sha` = `101d88062506c839f26e9beb4d80c2455c94c332`، و`integration_sha` = `48a03ad8c911daaf42dde3076a4d034ee4167868`، وRun `46336914071`.
+- يحتوي الحزمة `index.html` و`sw.js` و`manifest.json` والأيقونات و`TESTING-2.9.1.md` وملف provenance. إثبات provenance هنا يخص ملف ZIP المرشح؛ لا يحل محل تجربة تثبيت PWA وتحديثها والعمل دون اتصال وإعادة الاتصال على متصفحات فعلية.
+
+تم تنزيل artifact التدقيق رقم `15340581261` وقراءة `npm-audit.json` داخل ZIP، وليس الاعتماد على ملخص الوظيفة فقط. الحقول المحسوبة:
+- vulnerabilities: info=0, low=0, moderate=0, high=0, critical=0, total=0.
+- dependency counts: prod=6, dev=95, optional=0, peer=0, peerOptional=0, total=100.
+هذه نتيجة تدقيق شجرة الحزم المرتبطة بـSHA `f4002faf...` في ذلك التشغيل، وليست ضماناً مستقبلياً ضد ثغرات جديدة أو تغيير شجرة الحزم.
+
+### قيد زمني إضافي على إشعارات Doze
+
+مراجعة الاستدعاءات في `index.html` وجدت أن مسارات إشعار مرحلة التركيز، وتذكير المهمة، والتنبيه الفوري للتركيز تمرر `allowWhileIdle: true`. توثيق إضافة Capacitor Local Notifications يوضح أن إشعارات `allowWhileIdle` لا يمكن أن تعمل إلا مرة واحدة كل 9 دقائق لكل تطبيق أثناء Doze. لذلك يمكن أن تتأخر تنبيهات متقاربة أو تتزاحم حتى لو أكد plugin قبول جدولتها، وحتى مع توفر إذن المنبهات الدقيقة.
+
+هذا ليس إثباتاً أن إشعاراً محدداً قد فُقد؛ لكنه قيد منصة يجب ألا يخفيه اختبار الجدولة الوهمي. أضيف إلى قبول Android:
+1. جدولة عدة تذكيرات متقاربة، مع حدث Pomodoro، ثم دخول Doze موثق.
+2. تسجيل أوقات الاستحقاق الفعلية وأوقات التسليم لكل إشعار، لا مجرد نتيجة `schedule()` أو `getPending()`.
+3. تحديد سياسة المنتج عند تزامن أكثر من إشعار في نافذة التسع دقائق: تجميع/ترتيب/تنبيه للمستخدم، أو تقليل استخدام `allowWhileIdle` حيث لا يلزم.
+4. إعادة الاختبار على Pixel وSamsung وXiaomi؛ لا توجد نتيجة ميدانية حالية.
+
+المصدر التقني: [توثيق Capacitor Local Notifications — Doze وallowWhileIdle](https://github.com/ionic-team/capacitor-local-notifications).
+
+### فحوص PR #41 بعد القسم 12
+
+على الرأس `cda42e61f18b1efa8886484f2dd22626492d269a`:
+- `verify`: Success — Run `46358508368`, Check `141648095075`.
+- `build`: Success — Run `46358508300`, Check `141648094684`.
+- Artifact `15350110661`، حجمه 5,385,107 بايت، SHA-256: `a027f995c0d184487801cc4bde154fe2723afcf8d202ec105d175d99fbeb25b7`.
+- سجل البناء يثبت `BUILD SUCCESSFUL`، وprovenance يربط `source_sha` و`pull_request_head_sha` بالرأس `cda42e61...`، وقاعدة PR بـ`0a4dcd13af4fd3bb1779550907234cfc64b05523`، و`integration_sha` بـ`a10eef0ddd75c0530818a3944bfed3cb2cddd81f`.
+
+إضافة هذا القسم تغيّر رأس PR #41 مرة أخرى؛ لذلك نتائج `cda42e61...` هي دليل للرأس السابق فقط، ويجب أن تنجح الفحوص مجدداً على الرأس الذي سينتج عن هذا التحديث قبل وصف PR #41 بأنه أخضر على أحدث SHA.
+
+### الأثر على القرار
+
+لا يغيّر هذا الاستكمال قرار `REQUEST CHANGES`. ويضيف إلى بوابات Android المفتوحة قيد `allowWhileIdle` أثناء Doze، إلى جانب قرار `allowBackup` ومراجعة `specialUse` واختبارات الأجهزة. لم تُجرَ تغييرات على التطبيق أو قواعد الحماية أو `main`، ولم يُنشأ Release.
