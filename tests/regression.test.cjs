@@ -423,7 +423,7 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(verify, /name:\s*time-tasks-app-2\.8\.8-web/);
   assert.match(verify, /retention-days:\s*90/);
   assert.match(verify, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
-  assert.match(apk, /actions\/checkout@v5/);
-  assert.match(apk, /actions\/setup-node@v5/);
+  assert.match(apk, /actions\/checkout@[0-9a-f]{40}\\s+# v7/);
+  assert.match(apk, /actions\/setup-node@[0-9a-f]{40}\\s+# v7/);
   assert.doesNotMatch(verify + apk, /actions\/(?:checkout|setup-node)@v4/);
 });
