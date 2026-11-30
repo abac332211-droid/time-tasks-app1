@@ -335,9 +335,10 @@ test('native-anchor checkpoint preserves live elapsed time after a native clock 
   assert.equal(h.sandbox._saveFocusTimer(), true);
 
   const persisted = JSON.parse(h.clock.writes.at(-1).raw);
-  assert.equal(persisted.baseElapsed, 0,
-    'cold-start storage must retain the original base paired with the fixed native anchor');
-  assert.equal(persisted.nativeAnchorBaseMs, 0);
+  assert.equal(persisted.baseElapsed, 60,
+    'cold-start storage must retain the latest trusted elapsed checkpoint');
+  assert.equal(persisted.nativeAnchorBaseMs, 0,
+    'the immutable native anchor remains paired with its original elapsedRealtime sample');
   assert.equal(h.timer.baseElapsed, 60,
     'the in-memory timer must keep the fresh elapsed total instead of rewinding to the native base');
   assert.equal(h.timer.startedAt, h.clock.wall,
