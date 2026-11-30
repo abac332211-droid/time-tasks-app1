@@ -276,8 +276,18 @@
 
 1. TT-02: Ruleset ما زال يطلب `build` و`verify` فقط، ولا يفرض موافقة بشرية مستقلة أو Dependency Audit أو strict status checks. لم تتغير إعداداته.
 2. TT-04: الكود والاختبارات تحسنا كما سبق؛ اختبار reboot وDoze الميداني وقرار المنتج لم يُنجزا.
-3. PR #40: بناء Android على الرأس `8687473...` وإثبات artifact الخاص به لا يزالان بانتظار اكتمال التشغيل عند كتابة هذه المتابعة. يجب عدم استعارة Artifact سابق وربطه بهذا الرأس.
+3. PR #40: اكتمل Build APK على الرأس `868747354ce7558c70276ec4782b703c3fd6f7f6` في التشغيل [46336185568](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336185568): نجحت الاختبارات 634/634، ونجح Gradle وبوابة فحص صلاحيات/موارد APK، ونجح تسجيل provenance ورفع artifact رقم `15340505371`. حجم ZIP هو 5,992,362 بايت وبصمته المسجلة `sha256:5e6dbcde1c778cfb60fdf0123a575ff9e24fa04e644df57b4fb2213b20534bf3`. فُك الأثر وتحقق من أن `source_sha` و`pull_request_head_sha` يساويان الرأس نفسه، وأن `pull_request_base_sha` يساوي `101d88062506c839f26e9beb4d80c2455c94c332`، ومرجع التكامل `fd9c8522a549ea3c86103c808aea71846c9e60ae`. بصمة APK الخام: `sha256:87425a764d2f092cebdb275396f5c0a93d19c152e16e67fb3001d4a09666749d`. هذا APK Debug وليس Release إنتاجياً موقّعاً.
 4. فحص تفصيلي للـ merged binary manifest، واختبارات Pixel/Samsung/Xiaomi وإعادة اختبار Redmi ما زالت مطلوبة.
 5. لم يُنشأ Release إنتاجي موقّع، ولم تتم مطابقة شهادة الإنتاج و`versionCode` مع النسخة المنشورة أو اختبار الترقية فوق نسخة إنتاجية.
 
 **الحكم النهائي يظل REQUEST CHANGES.** إصلاح بوابة PR #41 وتحسين TT-04 لا يلغيان الحاجة إلى مراجعة بشرية مستقلة، وإغلاق الحوكمة، والاختبارات الميدانية، والتحقق من Release الموقّع.
+
+### تحقق audit وPWA على رأس PR #40 نفسه
+
+- انتهى `verify` في التشغيل [46336185584](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336185584) بنتيجة **634/634 ناجحة**، صفر إخفاق، وإنتاج PWA candidate ZIP. artifact رقم `15339329412`، حجمه 697,046 بايت، والبصمة `sha256:5b33e544b718c069320026e308f7493e753b14e80111addc19da7fda6598be8b`.
+- انتهى Dependency Audit في التشغيل [46336185557](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46336185557) بنتيجة Success. تمت قراءة `npm-audit.json` من artifact رقم `15339469796`؛ عدد الثغرات `info/low/moderate/high/critical/total` يساوي صفراً في هذا الفحص.
+- هذه النتائج مرتبطة حصراً بالرأس `868747354ce7558c70276ec4782b703c3fd6f7f6`. ولا تحوّل dependency audit إلى Required Check على `main`.
+
+### تحقق لاحق على PR #41 بعد تحديث التقرير
+
+أُضيفت هذه المعلومات بعد رأس PR #41 السابق `98bedde3b5b85145a05f8e7ea4814c4cb18a79ab`. لذلك ستُعاد فحوصات PR #41 على رأس التوثيق الجديد؛ لا تُنسب نتائج الرأس السابق إلى الرأس الجديد إلا بعد اكتمال تشغيلاته.
