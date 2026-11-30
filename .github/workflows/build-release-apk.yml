@@ -35,23 +35,33 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
+      - name: Install dependencies from lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Playwright Chromium for real multi-window tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.65.1
+          npx playwright install --with-deps chromium
+
+      - name: Run regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee npm-test.log
+          grep -Fx '# fail 0' npm-test.log
+          grep -Fx '# skipped 0' npm-test.log
+
       - name: Setup Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Run regression tests
-        run: npm test
-
       - name: Prepare web files
         run: |
           mkdir -p web
           cp index.html manifest.json sw.js web/
           cp *.png web/ 2>/dev/null || true
-
-      - name: Install dependencies from lockfile
-        run: npm ci --no-audit --no-fund
 
       - name: Configure Capacitor
         run: |

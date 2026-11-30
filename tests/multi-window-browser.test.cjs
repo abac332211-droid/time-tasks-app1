@@ -3653,3 +3653,231 @@ test('backup waits for a cross-window import-style transaction and never exports
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test('a failed first durable V2 journal write can be retried exactly once after cold reload', {
+  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step',
+  timeout: 30000
+}, async () => {
+  const server = createStaticServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  let browser, context;
+  try {
+    const opened = await openPendingFocusBrowserContext(server, pendingFocusBrowserInitialState());
+    browser = opened.browser;
+    context = opened.context;
+    const page = await context.newPage();
+    await page.goto(opened.appUrl, { waitUntil: 'domcontentloaded' });
+    await waitForSafeStartup(page, 'V2 journal first-write failure page');
+
+    // finishTimer() first persists the frozen timer. Fail only the next write
+    // to the timer key: this is the first durable write of the prepared V2
+    // journal, not the preceding pause/checkpoint write.
+    await page.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      window.__focusTimerWriteAttempts = 0;
+      window.__focusTimerInjectedFailure = false;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'timeTasksApp_focusTimer') {
+          window.__focusTimerWriteAttempts += 1;
+          if (window.__focusTimerWriteAttempts === 2) {
+            window.__focusTimerInjectedFailure = true;
+            throw new DOMException(
+              'simulated quota failure while persisting the prepared V2 journal',
+              'QuotaExceededError'
+            );
+          }
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+
+    await page.evaluate(() => finishTimer());
+    await page.waitForFunction(() => {
+      const overlay = document.getElementById('customModalOverlay');
+      const footer = document.getElementById('modalFooter');
+      return !!overlay && !overlay.classList.contains('hidden') && !!footer
+        && Array.from(footer.querySelectorAll('button')).some(button =>
+          button.textContent.indexOf('حفظ الوقت المقاس') >= 0);
+    }, null, { timeout: 10000 });
+
+    await page.evaluate(() => {
+      const button = Array.from(document.querySelectorAll('#modalFooter button'))
+        .find(item => item.textContent.indexOf('حفظ الوقت المقاس') >= 0);
+      if (!button) throw new Error('The real Pomodoro confirmation button was not found.');
+      button.click();
+    });
+
+    await page.waitForFunction(() =>
+      window.__focusTimerInjectedFailure === true
+      && window.__focusTimerWriteAttempts === 2
+      && _focusCommitInFlight === false
+      && !_focusCommitPendingPromise,
+    null, { timeout: 20000 });
+
+    const failedAttempt = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const sessions = JSON.parse(localStorage.getItem('timeTasksApp_focusSessions') || '[]');
+      const timer = JSON.parse(localStorage.getItem('timeTasksApp_focusTimer'));
+      return {
+        writeAttempts: window.__focusTimerWriteAttempts,
+        injectedFailure: window.__focusTimerInjectedFailure,
+        storageRecoveryRequired,
+        actual: main.tasks[0].actual,
+        actualSeconds: main.tasks[0].actualSeconds,
+        creditRevision: main.tasks[0].creditRevision,
+        lastCreditOperationId: main.tasks[0].lastCreditOperationId,
+        operations: Array.isArray(main.creditOperations) ? main.creditOperations.length : null,
+        sessions: sessions.filter(row => row && row.recordVersion === 2).length,
+        running: timer.running,
+        baseElapsed: timer.baseElapsed,
+        pendingFocusCommit: timer.pendingFocusCommit
+      };
+    });
+
+    assert.equal(failedAttempt.writeAttempts, 2,
+      'one successful freeze write must precede the injected first journal-write failure');
+    assert.equal(failedAttempt.injectedFailure, true);
+    assert.equal(failedAttempt.storageRecoveryRequired, true,
+      'the failed in-memory journal must lock further writes until a fresh startup');
+    assert.equal(failedAttempt.actual, 12);
+    assert.equal(failedAttempt.actualSeconds, 720,
+      'legacy minute metadata may migrate, but the failed session must not receive credit');
+    assert.equal(failedAttempt.creditRevision, 0);
+    assert.equal(failedAttempt.lastCreditOperationId, null);
+    assert.equal(failedAttempt.operations, 0);
+    assert.equal(failedAttempt.sessions, 0);
+    assert.equal(failedAttempt.running, false);
+    assert.equal(failedAttempt.baseElapsed, 300);
+    assert.equal(failedAttempt.pendingFocusCommit, null,
+      'the failed prepared journal must not appear in durable storage');
+
+    // A cold reload clears the failed in-memory journal and starts only from
+    // the last verified stopped timer snapshot.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForSafeStartup(page, 'V2 journal after cold reload');
+    const afterReload = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const timer = JSON.parse(localStorage.getItem('timeTasksApp_focusTimer'));
+      const sessions = JSON.parse(localStorage.getItem('timeTasksApp_focusSessions') || '[]');
+      return {
+        storageRecoveryRequired,
+        actualSeconds: main.tasks[0].actualSeconds,
+        creditRevision: main.tasks[0].creditRevision,
+        operations: main.creditOperations.length,
+        sessions: sessions.filter(row => row && row.recordVersion === 2).length,
+        running: timer.running,
+        baseElapsed: timer.baseElapsed,
+        pendingFocusCommit: timer.pendingFocusCommit
+      };
+    });
+    assert.deepEqual(afterReload, {
+      storageRecoveryRequired: false,
+      actualSeconds: 720,
+      creditRevision: 0,
+      operations: 0,
+      sessions: 0,
+      running: false,
+      baseElapsed: 300,
+      pendingFocusCommit: null
+    }, 'cold reload must discard only the non-durable journal and preserve the paused session');
+
+    // Retry through the real finish/confirmation/V2 writer path.
+    await page.evaluate(() => finishTimer());
+    await page.waitForFunction(() => {
+      const overlay = document.getElementById('customModalOverlay');
+      const footer = document.getElementById('modalFooter');
+      return !!overlay && !overlay.classList.contains('hidden') && !!footer
+        && Array.from(footer.querySelectorAll('button')).some(button =>
+          button.textContent.indexOf('حفظ الوقت المقاس') >= 0);
+    }, null, { timeout: 10000 });
+    await page.evaluate(() => {
+      const button = Array.from(document.querySelectorAll('#modalFooter button'))
+        .find(item => item.textContent.indexOf('حفظ الوقت المقاس') >= 0);
+      if (!button) throw new Error('The retry confirmation button was not found.');
+      button.click();
+    });
+
+    await page.waitForFunction(() => {
+      try {
+        const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+        const sessions = JSON.parse(localStorage.getItem('timeTasksApp_focusSessions') || '[]');
+        const timer = JSON.parse(localStorage.getItem('timeTasksApp_focusTimer'));
+        return Array.isArray(main.creditOperations) && main.creditOperations.length === 1
+          && main.tasks[0].actualSeconds === 1020
+          && main.tasks[0].actual === 17
+          && main.tasks[0].creditRevision === 1
+          && sessions.filter(row => row && row.recordVersion === 2).length === 1
+          && timer.pendingFocusCommit === null
+          && timer.baseElapsed === 0 && timer.running === false
+          && _focusCommitInFlight === false && !_focusCommitPendingPromise;
+      } catch (_error) { return false; }
+    }, null, { timeout: 20000 });
+
+    const committed = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const sessions = JSON.parse(localStorage.getItem('timeTasksApp_focusSessions') || '[]');
+      const timer = JSON.parse(localStorage.getItem('timeTasksApp_focusTimer'));
+      return {
+        task: main.tasks[0],
+        operation: main.creditOperations[0],
+        operationCount: main.creditOperations.length,
+        session: sessions.find(row => row && row.recordVersion === 2),
+        sessionCount: sessions.filter(row => row && row.recordVersion === 2).length,
+        timer
+      };
+    });
+    assert.equal(committed.task.actualSeconds, 1020);
+    assert.equal(committed.task.actual, 17);
+    assert.equal(committed.task.creditRevision, 1);
+    assert.equal(committed.operation.kind, 'session');
+    assert.equal(committed.operation.previousSeconds, 720);
+    assert.equal(committed.operation.targetSeconds, 1020);
+    assert.equal(committed.operation.operationId, committed.session.sessionId);
+    assert.equal(committed.session.creditedSeconds, 300);
+    assert.equal(committed.session.creditSource, 'measured');
+    assert.equal(committed.session.taskId, 1);
+    assert.equal(committed.operationCount, 1);
+    assert.equal(committed.sessionCount, 1);
+    assert.equal(committed.timer.pendingFocusCommit, null);
+    assert.equal(committed.timer.baseElapsed, 0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForSafeStartup(page, 'V2 journal retry after second reload');
+    const finalState = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const sessions = JSON.parse(localStorage.getItem('timeTasksApp_focusSessions') || '[]');
+      const timer = JSON.parse(localStorage.getItem('timeTasksApp_focusTimer'));
+      return {
+        actualSeconds: main.tasks[0].actualSeconds,
+        creditRevision: main.tasks[0].creditRevision,
+        operationCount: main.creditOperations.length,
+        operationId: main.creditOperations[0] && main.creditOperations[0].operationId,
+        sessionCount: sessions.filter(row => row && row.recordVersion === 2).length,
+        sessionId: sessions.find(row => row && row.recordVersion === 2)?.sessionId || null,
+        running: timer.running,
+        baseElapsed: timer.baseElapsed,
+        pendingFocusCommit: timer.pendingFocusCommit
+      };
+    });
+    assert.deepEqual(finalState, {
+      actualSeconds: 1020,
+      creditRevision: 1,
+      operationCount: 1,
+      operationId: committed.operation.operationId,
+      sessionCount: 1,
+      sessionId: committed.session.sessionId,
+      running: false,
+      baseElapsed: 0,
+      pendingFocusCommit: null
+    }, 'a second cold reload must not duplicate the committed credit operation or session');
+  } finally {
+    if (context) await context.close();
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

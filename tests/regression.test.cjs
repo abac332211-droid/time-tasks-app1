@@ -1439,9 +1439,17 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.match(release, /actions\/setup-java@[a-f0-9]{40} # v6/);
   assert.doesNotMatch(apk + release, /actions\/setup-java@v5/);
   assert.match(release, /name: Run regression tests/);
-  assert.match(release, /run: npm test/);
+  assert.ok(release.includes('npm test 2>&1 | tee npm-test.log'));
+  assert.ok(release.includes("grep -Fx '# fail 0' npm-test.log"));
+  assert.ok(release.includes("grep -Fx '# skipped 0' npm-test.log"));
   assert.match(release, /name: Install dependencies from lockfile/);
   assert.match(release, /run: npm ci --no-audit --no-fund/);
+  assert.match(release, /name: Install Playwright Chromium for real multi-window tests/);
+  assert.match(release, /npm install --no-save --no-package-lock playwright@1\.65\.1/);
+  assert.match(release, /npx playwright install --with-deps chromium/);
+  assert.ok(release.indexOf('name: Install dependencies from lockfile') < release.indexOf('name: Install Playwright Chromium for real multi-window tests'));
+  assert.ok(release.indexOf('name: Install Playwright Chromium for real multi-window tests') < release.indexOf('name: Run regression tests'));
+  assert.ok(release.indexOf('name: Run regression tests') < release.indexOf('name: Setup Java'));
   assert.doesNotMatch(release, /run: npm install/);
   assert.match(apk, /run: npm ci --no-audit --no-fund/);
   assert.match(release, /if: github\.ref == 'refs\/heads\/main'/);
