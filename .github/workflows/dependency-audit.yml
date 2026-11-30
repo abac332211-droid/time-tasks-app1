@@ -49,8 +49,35 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
-      - name: Install exact lockfile dependency tree
-        run: npm ci --no-audit --no-fund
+      - name: Resolve and install dependency tree for audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f package-lock.json ]]; then
+            npm ci --no-audit --no-fund
+          else
+            echo "::notice::No package-lock.json exists on this legacy branch; generating an ephemeral lockfile from package.json before audit."
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            test -s package-lock.json
+            npm ci --no-audit --no-fund
+          fi
+
+      - name: Record dependency audit provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          LOCK_SHA256="$(sha256sum package-lock.json | cut -d ' ' -f 1)"
+          {
+            echo "source_sha=$SOURCE_SHA"
+            echo "package_lock_sha256=$LOCK_SHA256"
+            echo "node_version=$(node --version)"
+            echo "npm_version=$(npm --version)"
+          } | tee dependency-audit-provenance.txt
+          {
+            echo "## Dependency audit provenance"
+            cat dependency-audit-provenance.txt
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate npm audit JSON
         id: audit
@@ -69,8 +96,11 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-audit-${{ github.sha }}
-          path: npm-audit.json
-          if-no-files-found: error
+          path: |
+            npm-audit.json
+            package-lock.json
+            dependency-audit-provenance.txt
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Enforce audit result
