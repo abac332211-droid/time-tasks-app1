@@ -3977,6 +3977,7 @@ function _renderChecklistModal() {
   var footerEl = document.getElementById('modalFooter');
   footerEl.innerHTML = '';
   var cancelBtn = document.createElement('button');
+  cancelBtn.id = 'modalCancelBtn';
   cancelBtn.className = 'btn-ghost';
   cancelBtn.textContent = 'إلغاء';
   cancelBtn.onclick = function() {
