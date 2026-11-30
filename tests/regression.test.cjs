@@ -4484,3 +4484,22 @@ test('checklist draft exposes its cancel button to shared modal backdrop handlin
   assert.ok(renderer.includes("cancelBtn.id = 'modalCancelBtn';"));
   assert.ok(appScript.includes("getElementById('modalCancelBtn')"));
 });
+
+
+test('opening a task with a null checklist creates an empty isolated draft', () => {
+  const task = { id: 48, name: 'مهمة بلا بنود', checklist: null };
+  const sandbox = {
+    tasks: [task],
+    _isTaskWriteBlocked: () => false,
+    _isFocusCommitBlocked: () => false,
+    showToast() {},
+    _renderChecklistModal() {}
+  };
+  vm.runInNewContext(extractFunction('openChecklistModal'), sandbox);
+  sandbox.openChecklistModal(48);
+
+  assert.deepEqual(sandbox._draftChecklistSession.checklist, []);
+  assert.deepEqual(sandbox._draftChecklist, []);
+  assert.equal(task.checklist, null,
+    'opening the checklist must not mutate the persisted task');
+});
