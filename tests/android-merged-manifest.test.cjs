@@ -115,7 +115,8 @@ test('merged-manifest validator rejects package and version drift', (t) => {
 
 test('Build APK workflow decodes and validates the merged manifest from the built APK', () => {
   const source = fs.readFileSync(workflow, 'utf8');
-  assert.match(source, /apkanalyzer manifest print/);
+  assert.match(source, /manifest print/);
+  assert.match(source, /APK_ANALYZER/);
   assert.match(source, /verify-android-merged-manifest\.py/);
   assert.match(source, /android-merged-manifest\.xml/);
   assert.match(source, /android-merged-manifest-validation\.txt/);

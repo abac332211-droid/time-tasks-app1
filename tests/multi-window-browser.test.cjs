@@ -1583,6 +1583,48 @@ test('two real Chromium pages serialize concurrent Reset transactions and both r
     await pageA.waitForFunction(() => window.__resetLockAcquired === true,
       null, { timeout: 5000 });
 
+    // Capture each page's generation reads and durable marker/generation writes.
+    // This diagnostic remains in the failure message so a regression explains
+    // which serialized Reset actually advanced the shared generation.
+    await Promise.all([pageA, pageB].map(page => page.evaluate(() => {
+      window.__resetTrace = [];
+      const originalRead = _readPersistedRollingBackupGeneration;
+      window._readPersistedRollingBackupGeneration = function() {
+        const value = originalRead();
+        window.__resetTrace.push({
+          op: 'read-generation',
+          value,
+          lockDepth: _stopwatchTransactionLockDepth
+        });
+        return value;
+      };
+      const storagePrototype = Object.getPrototypeOf(localStorage);
+      const originalSet = storagePrototype.setItem;
+      storagePrototype.setItem = function(key, value) {
+        if (key === 'timeTasksApp_recoveryBackupGeneration'
+            || key === 'timeTasksApp_resetInProgress') {
+          window.__resetTrace.push({
+            op: 'set',
+            key,
+            value: String(value),
+            lockDepth: _stopwatchTransactionLockDepth
+          });
+        }
+        return originalSet.call(this, key, value);
+      };
+      const originalRemove = storagePrototype.removeItem;
+      storagePrototype.removeItem = function(key) {
+        if (key === 'timeTasksApp_recoveryBackupGeneration'
+            || key === 'timeTasksApp_resetInProgress') {
+          window.__resetTrace.push({
+            op: 'remove',
+            key,
+            lockDepth: _stopwatchTransactionLockDepth
+          });
+        }
+        return originalRemove.call(this, key);
+      };
+    })));
     await pageA.evaluate(() => { window.__resetPromiseA = _executeResetAllTransaction(); });
     await pageB.evaluate(() => { window.__resetPromiseB = _executeResetAllTransaction(); });
     await Promise.all([pageA, pageB].map(page => page.waitForFunction(
@@ -1662,8 +1704,12 @@ test('two real Chromium pages serialize concurrent Reset transactions and both r
       timerConflict: !!_secondaryStorageConflicts[FOCUS_TIMER_KEY],
       timerWriteAllowed: _secondaryStorageWriteAllowed(FOCUS_TIMER_KEY)
     }));
+    const resetTraces = await Promise.all([pageA, pageB].map(page =>
+      page.evaluate(() => window.__resetTrace || [])
+    ));
     assert.equal(finalState.generation, generationBefore + 2,
-      'each completed reset must advance the shared generation exactly once');
+      'each completed reset must advance the shared generation exactly once; diagnostics='
+        + JSON.stringify({ generationBefore, generationAfter: finalState.generation, resetTraces }));
     assert.equal(finalState.marker, null, 'the durable reset marker must be removed');
     assert.deepEqual(finalState.main.tasks, []);
     assert.deepEqual(finalState.main.dailyLogs, []);
