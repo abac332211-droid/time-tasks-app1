@@ -1451,6 +1451,13 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.ok(release.includes('ANDROID_EXPECTED_CERT_SHA256'));
   assert.ok(release.includes('Signer #[0-9]+ certificate SHA-256 digest'));
   assert.ok(release.includes('verify --verbose --print-certs'));
+  assert.ok(release.includes('EXPECTED_VERSION="${{ steps.version.outputs.version }}"'));
+  assert.ok(release.includes('grep -Fq "versionName='));
+  assert.ok(release.includes('application-debuggable'));
+  assert.ok(release.includes('android-release-provenance.json'));
+  assert.ok(release.includes('"source_sha": "$GITHUB_SHA"'));
+  assert.ok(release.includes('"certificate_sha256": "$ACTUAL_CERT"'));
+  assert.ok(release.includes('"apk_sha256": "$APK_SHA256"'));
   assert.match(release, /grep -q "android\.permission\.SCHEDULE_EXACT_ALARM"/);
   assert.match(release, /if grep -q "android\.permission\.USE_EXACT_ALARM"/);
   assert.match(release, /grep -q "android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE"/);
