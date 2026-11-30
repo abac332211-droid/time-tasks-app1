@@ -1022,7 +1022,7 @@ test('native timer pauses at its last trusted duration after reboot instead of c
   const timer = {
     running: true,
     startedAt: 1_700_000_000_000,
-    baseElapsed: 45,
+    baseElapsed: 60,
     nativeClockActive: true,
     nativeRestorePending: true,
     nativeBootMismatch: false,
@@ -1085,10 +1085,10 @@ test('native timer pauses at its last trusted duration after reboot instead of c
   assert.equal(timer.nativeRestorePending, false);
   assert.equal(timer.nativeBootMismatch, true);
   assert.equal(timer.clockAdjusted, true);
-  assert.equal(timer.baseElapsed, 45,
-    'reboot handling must retain the last trusted base and not add speculative time');
+  assert.equal(timer.baseElapsed, 60,
+    'reboot handling must retain the freshest persisted trusted checkpoint and add no speculative time');
   assert.equal(savedState.running, false);
-  assert.equal(savedState.baseElapsed, 45);
+  assert.equal(savedState.baseElapsed, 60);
   assert.equal(savedState.nativeBootMismatch, true);
   assert.deepEqual(stoppedTokens, [token]);
   assert.equal(stopDisplayCalls, 1);
