@@ -1320,7 +1320,10 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - **نطاق الاختبار:** يتحقق من أن محاولة journal الفاشلة لا تنشئ عملية رصيد أو جلسة، ولا تصفر المؤقت؛ وأن إعادة التحميل تزيل الحالة غير الدائمة وتبقي الجلسة متوقفة؛ ثم تتحقق إعادة المحاولة من إنشاء عملية V2 وجلسة واحدة فقط حتى بعد إعادة تحميل ثانية.
 - **الملفات المتغيرة:** `tests/multi-window-browser.test.cjs` و`docs/DAILY-PROGRESS.md`.
 - **التحقق المحلي:** لم يُشغّل `npm test` محلياً؛ تعذر الاتصال بـGitHub لتنزيل مصدر المستودع في بيئة التنفيذ. لا أدّعي نجاح اختبار محلي.
-- **CI:** ينتظر تشغيل GitHub Actions على هذا التغيير؛ تُسجّل أرقام التشغيل والنتائج بعد ظهورها على SHA النهائي.
+- **CI على SHA الاختبار `b53aba93bf701d1c3793cd14528d07161020b481`:**
+  - [Verify PWA / regression — Run 46398188780](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46398188780): **560/560 ناجحة، 0 فشل، 0 تخطٍ**؛ الاختبار الجديد مرّ في Chromium.
+  - [Dependency audit — Run 46398188825](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46398188825): **Failure** في `Enforce audit result`. نجح `npm ci` وتوليد JSON ورفع التقرير، لكن `npm audit` أعاد exit code 1. [Artifact التقرير 15367772675](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46398188825/artifacts/15367772675).
+  - [Android Debug — Run 46398188807](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46398188807): كان ما يزال قيد التنفيذ في خطوة `Build APK` عند تسجيل هذا التحديث؛ لا يُحتسب نجاح بناء بعد.
 - **Commit / PR:** [تنفيذ الاختبار `8225df4`](https://github.com/abac332211-droid/time-tasks-app1/commit/8225df4b96bd5f88a56a795ab0063712b7ff2e04)؛ [PR #44](https://github.com/abac332211-droid/time-tasks-app1/pull/44) (Draft إلى فرع الاستقرار).
 - **العوائق:** يلزم CI على SHA الجديد، ثم مراجعة بشرية مستقلة. PR #6 ما زال Draft وغير مدمج، ومراجعاته المسجلة من مالك المستودع فقط؛ لا توجد موافقة خبير مستقل. اختبار Android الميداني وDoze/إعادة التشغيل وقرارات توقيع Release ما زالت خارج هذا الاختبار.
 - **الخطوة التالية:** فحص CI على SHA النهائي؛ معالجة فشل واحد مثبت في هذا الاختبار فقط إن ظهر. لا دمج ولا إصدار ولا تغيير رقم الإصدار.
