@@ -33,6 +33,8 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
+      - name: Install dependencies from lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Install Playwright Chromium from lockfile
         run: npx playwright install --with-deps chromium
@@ -53,8 +55,6 @@ jobs:
           cp *.png web/ 2>/dev/null || true
           ls -la web/
 
-      - name: Install dependencies from lockfile
-        run: npm ci --no-audit --no-fund
 
       - name: Force-create Capacitor config
         run: |
