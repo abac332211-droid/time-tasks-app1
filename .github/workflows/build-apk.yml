@@ -130,6 +130,23 @@ jobs:
           RESOURCES="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCES" | grep -q "timetasks_notification_v1"
 
+      - name: Export merged binary Android manifest for review
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > android-merged-manifest.xmltree.txt
+          "$AAPT" dump badging "$APK" > android-apk-badging.txt
+          "$AAPT" dump permissions "$APK" > android-apk-permissions.txt
+          test -s android-merged-manifest.xmltree.txt
+          test -s android-apk-badging.txt
+          test -s android-apk-permissions.txt
+          grep -F "StopwatchForegroundService" android-merged-manifest.xmltree.txt
+          grep -F "StopwatchNotificationActionReceiver" android-merged-manifest.xmltree.txt
+          grep -F "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android-merged-manifest.xmltree.txt
+          grep -F "android.permission.RECEIVE_BOOT_COMPLETED" android-apk-permissions.txt
+
       - name: Record APK build provenance
         env:
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -161,5 +178,8 @@ jobs:
           name: time-tasks-app-apk
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
+            android-merged-manifest.xmltree.txt
+            android-apk-badging.txt
+            android-apk-permissions.txt
             build-provenance.json
           retention-days: 30
