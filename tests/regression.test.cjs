@@ -101,6 +101,10 @@ test('npm lockfile pins the root package manifest and uses lockfile version 3', 
     'https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz');
   assert.equal(lock.packages['node_modules/playwright-core'].resolved,
     'https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz');
+  assert.equal(lock.packages['node_modules/playwright'].integrity,
+    'sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==');
+  assert.equal(lock.packages['node_modules/playwright-core'].integrity,
+    'sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==');
 });
 
 test('service worker precache only references files that exist', () => {
