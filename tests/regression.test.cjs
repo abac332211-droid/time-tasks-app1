@@ -413,17 +413,23 @@ test('stored schema rejects duplicate task IDs before normal app use', () => {
 });
 
 
-test('release workflow creates a downloadable web ZIP and uses Node 24 compatible actions', () => {
+test('main CI enables required PR builds and pins Node 24-compatible actions', () => {
   const verify = fs.readFileSync(path.join(root, '.github/workflows/verify-pwa.yml'), 'utf8');
   const apk = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
-  assert.match(verify, /actions\/checkout@v5/);
-  assert.match(verify, /actions\/setup-node@v5/);
+  assert.match(apk, /pull_request:\s*\n\s+branches:\s+\[main\]/);
+  assert.match(apk, /github\.event\.pull_request\.head\.sha \|\| github\.sha/);
+  assert.match(apk, /test "\$ACTUAL_SHA" = "\$EXPECTED_SHA"/);
+  assert.match(verify, /uses:\s*actions\/checkout@[0-9a-f]{40}\s+# v7/);
+  assert.match(verify, /uses:\s*actions\/setup-node@[0-9a-f]{40}\s+# v7/);
+  assert.match(verify, /uses:\s*actions\/upload-artifact@[0-9a-f]{40}\s+# v7\.0\.2/);
+  assert.match(apk, /uses:\s*actions\/checkout@[0-9a-f]{40}\s+# v7/);
+  assert.match(apk, /uses:\s*actions\/setup-node@[0-9a-f]{40}\s+# v7/);
+  assert.match(apk, /uses:\s*actions\/setup-java@[0-9a-f]{40}\s+# v6/);
+  assert.match(apk, /uses:\s*actions\/upload-artifact@[0-9a-f]{40}\s+# v7\.0\.2/);
   assert.match(verify, /node-version:\s*'22'/);
   assert.match(verify, /zip -9 -r \.\.\/time-tasks-app-2\.8\.8-web\.zip/);
   assert.match(verify, /name:\s*time-tasks-app-2\.8\.8-web/);
   assert.match(verify, /retention-days:\s*90/);
   assert.match(verify, /if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
-  assert.match(apk, /actions\/checkout@v5/);
-  assert.match(apk, /actions\/setup-node@v5/);
-  assert.doesNotMatch(verify + apk, /actions\/(?:checkout|setup-node)@v4/);
-});
+  assert.doesNotMatch(verify + apk, /uses:\s*actions\/(?:checkout|setup-node|setup-java|upload-artifact)@v\d+/);
+});;
