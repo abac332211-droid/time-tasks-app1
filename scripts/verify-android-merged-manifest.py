@@ -38,7 +38,7 @@ def is_special_use(value: str | None) -> bool:
         if token == "specialUse":
             return True
         try:
-            if int(token, 0) & 0x400:
+            if int(token, 0) & 0x40000000:
                 return True
         except ValueError:
             pass

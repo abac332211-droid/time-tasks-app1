@@ -98,6 +98,9 @@ test('merged-manifest validator requires specialUse type and a specific subtype 
   const wrongType = runValidator(t, manifest({ serviceType: 'dataSync' }));
   assert.equal(wrongType.result.status, 1);
   assert.match(wrongType.result.stderr, /foregroundServiceType=specialUse/);
+  const numericSpecialUse = runValidator(t, manifest({ serviceType: '0x40000000' }));
+  assert.equal(numericSpecialUse.result.status, 0,
+    numericSpecialUse.result.stderr + numericSpecialUse.result.stdout);
   const emptySubtype = runValidator(t, manifest({ propertyValue: '' }));
   assert.equal(emptySubtype.result.status, 1);
   assert.match(emptySubtype.result.stderr, /justification/);
