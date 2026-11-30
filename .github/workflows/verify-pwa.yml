@@ -22,6 +22,7 @@ on:
       - codex/2.9.1-integrated-task-focus-cap8
       - codex/android-exact-alarm-issue-33
       - codex/2.9.1-unified-cap8-candidate
+      - codex/2.9.1-playwright-lockfile-2026-11-30
   pull_request:
     branches:
       - main
@@ -38,6 +39,7 @@ on:
       - codex/pending-focus-commit-integrated-fix-v1
       - codex/security-npm-audit-2026-11-28
       - codex/2.9.1-integrated-task-focus-cap8
+      - codex/2.9.1-preproduction-hardening
 
 permissions:
   contents: read
@@ -69,10 +71,11 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Install Playwright Chromium for real multi-window tests
-        run: |
-          npm install --no-save --no-package-lock playwright@1.65.1
-          npx playwright install --with-deps chromium
+      - name: Install dependencies from lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Playwright Chromium from lockfile
+        run: npx playwright install --with-deps chromium
       - name: Run regression tests
         run: npm test
 
