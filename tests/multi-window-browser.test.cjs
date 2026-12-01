@@ -3881,3 +3881,91 @@ test('a failed first durable V2 journal write can be retried exactly once after 
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('Quiet Focus visual system stays inside compact RTL viewports in light and dark themes', {
+  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step'
+}, async () => {
+  const server = createStaticServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  let browserInstance;
+  try {
+    const address = server.address();
+    const appUrl = 'http://127.0.0.1:' + address.port + '/';
+    browserInstance = await chromium.launch({ headless: true });
+    const context = await browserInstance.newContext({
+      viewport: { width: 320, height: 800 },
+      serviceWorkers: 'block'
+    });
+    const page = await context.newPage();
+    await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
+    await page.locator('nav[aria-label="التنقل الرئيسي"]').waitFor({
+      state: 'visible',
+      timeout: 15000
+    });
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((dark) => {
+        document.body.classList.toggle('dark-mode', dark);
+      }, theme === 'dark');
+
+      for (const width of [320, 360, 390, 412, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        const layout = await page.evaluate(() => {
+          const nav = document.querySelector('nav[aria-label="التنقل الرئيسي"]');
+          const navRect = nav.getBoundingClientRect();
+          const buttons = Array.from(nav.querySelectorAll('button'));
+          const labels = buttons.map((button) => {
+            const label = button.querySelector('span');
+            if (!label) return false;
+            const style = getComputedStyle(label);
+            const rect = label.getBoundingClientRect();
+            return style.display !== 'none'
+              && style.visibility === 'visible'
+              && rect.width > 0
+              && rect.height > 0;
+          });
+          return {
+            direction: getComputedStyle(document.documentElement).direction,
+            documentWidth: document.documentElement.scrollWidth,
+            navVisible: getComputedStyle(nav).display !== 'none' && navRect.width > 0,
+            navLeft: navRect.left,
+            navRight: navRect.right,
+            navTop: navRect.top,
+            navBottom: navRect.bottom,
+            navClientWidth: nav.clientWidth,
+            navScrollWidth: nav.scrollWidth,
+            buttonCount: buttons.length,
+            labelsVisible: labels.every(Boolean),
+            background: getComputedStyle(document.body).getPropertyValue('--bg').trim(),
+            card: getComputedStyle(document.body).getPropertyValue('--card-bg').trim()
+          };
+        });
+
+        const label = theme + ' theme at ' + width + 'px: ' + JSON.stringify(layout);
+        assert.equal(layout.direction, 'rtl', label);
+        assert.ok(layout.documentWidth <= width + 1, 'Horizontal page overflow: ' + label);
+        assert.equal(layout.navVisible, true, 'Bottom navigation is not visible: ' + label);
+        assert.ok(layout.navLeft >= -1 && layout.navRight <= width + 1,
+          'Bottom navigation escapes the viewport: ' + label);
+        assert.ok(layout.navTop >= 0 && layout.navBottom <= 801,
+          'Bottom navigation is vertically outside the viewport: ' + label);
+        assert.ok(layout.navScrollWidth <= layout.navClientWidth + 1,
+          'Bottom navigation content overflows its surface: ' + label);
+        assert.equal(layout.buttonCount, 5, 'Unexpected navigation item count: ' + label);
+        assert.equal(layout.labelsVisible, true, 'A navigation label is hidden: ' + label);
+        assert.ok(layout.background && layout.card && layout.background !== layout.card,
+          'Theme surface tokens are missing or indistinguishable: ' + label);
+      }
+    }
+
+    await context.close();
+  } finally {
+    if (browserInstance) await browserInstance.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+

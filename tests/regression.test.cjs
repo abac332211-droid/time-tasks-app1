@@ -92,6 +92,19 @@ test('npm lockfile pins the root package manifest and uses lockfile version 3', 
   assert.equal(lock.packages[''].version, pkg.version);
   assert.deepEqual(lock.packages[''].dependencies, pkg.dependencies);
   assert.deepEqual(lock.packages[''].devDependencies, pkg.devDependencies);
+  assert.equal(pkg.devDependencies.playwright, '1.65.1');
+  assert.equal(lock.packages[''].devDependencies.playwright, '1.65.1');
+  assert.equal(lock.packages['node_modules/playwright'].version, '1.65.1');
+  assert.equal(lock.packages['node_modules/playwright-core'].version, '1.65.1');
+  assert.equal(lock.packages['node_modules/playwright'].dependencies['playwright-core'], '1.65.1');
+  assert.equal(lock.packages['node_modules/playwright'].resolved,
+    'https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz');
+  assert.equal(lock.packages['node_modules/playwright-core'].resolved,
+    'https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz');
+  assert.equal(lock.packages['node_modules/playwright'].integrity,
+    'sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==');
+  assert.equal(lock.packages['node_modules/playwright-core'].integrity,
+    'sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==');
 });
 
 test('service worker precache only references files that exist', () => {
@@ -1442,16 +1455,23 @@ test('release workflow creates a downloadable web ZIP and uses Node 24 compatibl
   assert.ok(release.includes('npm test 2>&1 | tee npm-test.log'));
   assert.ok(release.includes("grep -Fx '# fail 0' npm-test.log"));
   assert.ok(release.includes("grep -Fx '# skipped 0' npm-test.log"));
-  assert.match(release, /name: Install dependencies from lockfile/);
-  assert.match(release, /run: npm ci --no-audit --no-fund/);
-  assert.match(release, /name: Install Playwright Chromium for real multi-window tests/);
-  assert.match(release, /npm install --no-save --no-package-lock playwright@1\.65\.1/);
-  assert.match(release, /npx playwright install --with-deps chromium/);
-  assert.ok(release.indexOf('name: Install dependencies from lockfile') < release.indexOf('name: Install Playwright Chromium for real multi-window tests'));
-  assert.ok(release.indexOf('name: Install Playwright Chromium for real multi-window tests') < release.indexOf('name: Run regression tests'));
+  for (const workflow of [verify, apk, release]) {
+    assert.match(workflow, /name: Install dependencies from lockfile/);
+    assert.match(workflow, /run: npm ci --no-audit --no-fund/);
+    assert.match(workflow, /name: Install Playwright Chromium from lockfile/);
+    assert.match(workflow, /run: npx playwright install --with-deps chromium/);
+    assert.doesNotMatch(workflow, /npm install --no-save|--no-package-lock/);
+  }
+  assert.ok(verify.indexOf('name: Install dependencies from lockfile') < verify.indexOf('name: Install Playwright Chromium from lockfile'));
+  assert.ok(verify.indexOf('name: Install Playwright Chromium from lockfile') < verify.indexOf('name: Run regression tests'));
+  assert.ok(apk.indexOf('name: Install dependencies from lockfile') < apk.indexOf('name: Install Playwright Chromium from lockfile'));
+  assert.ok(apk.indexOf('name: Install Playwright Chromium from lockfile') < apk.indexOf('name: Run regression tests'));
+  assert.ok(apk.indexOf('name: Run regression tests') < apk.indexOf('name: Setup Java'));
+  assert.ok(release.indexOf('name: Install dependencies from lockfile') < release.indexOf('name: Install Playwright Chromium from lockfile'));
+  assert.ok(release.indexOf('name: Install Playwright Chromium from lockfile') < release.indexOf('name: Run regression tests'));
   assert.ok(release.indexOf('name: Run regression tests') < release.indexOf('name: Setup Java'));
+  assert.doesNotMatch(verify + apk + release, /npm install --no-save|--no-package-lock/);
   assert.doesNotMatch(release, /run: npm install/);
-  assert.match(apk, /run: npm ci --no-audit --no-fund/);
   assert.match(release, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(release, /environment:\s*\n\s*name: android-release/);
   assert.match(release, /ref: \$\{\{\s*github\.sha\s*\}\}/);
