@@ -202,7 +202,6 @@ test('main navigation exposes an accessible name and visible keyboard focus in b
             name: (element.getAttribute('aria-label') || element.innerText || element.title || '').trim(),
             outlineStyle: style.outlineStyle,
             outlineWidth: parseFloat(style.outlineWidth) || 0,
-            outlineColor: style.outlineColor,
             rect: (() => {
               const box = element.getBoundingClientRect();
               return { width: box.width, height: box.height };
@@ -216,16 +215,39 @@ test('main navigation exposes an accessible name and visible keyboard focus in b
       }
 
       assert.ok(firstNavButton, theme + ': keyboard Tab could not reach the main navigation');
-      assert.equal(firstNavButton.tag, 'BUTTON',
-        theme + ': main navigation item is not a native button');
-      assert.ok(firstNavButton.name.length > 0,
-        theme + ': focused navigation button has no accessible name');
-      assert.ok(firstNavButton.rect.width > 0 && firstNavButton.rect.height > 0,
-        theme + ': focused navigation button has no visible target');
-      assert.equal(firstNavButton.outlineStyle, 'solid',
-        theme + ': keyboard focus indicator is not a solid visible outline');
-      assert.ok(firstNavButton.outlineWidth >= 2,
-        theme + ': keyboard focus outline is thinner than 2 CSS pixels');
+      const focusedButtons = [firstNavButton];
+      for (let index = 1; index < 5; index += 1) {
+        await page.keyboard.press('Tab');
+        const focused = await page.evaluate(() => {
+          const element = document.activeElement;
+          if (!element.closest('nav[aria-label="التنقل الرئيسي"]')) return null;
+          const style = getComputedStyle(element);
+          const box = element.getBoundingClientRect();
+          return {
+            tag: element.tagName,
+            name: (element.getAttribute('aria-label') || element.innerText || element.title || '').trim(),
+            outlineStyle: style.outlineStyle,
+            outlineWidth: parseFloat(style.outlineWidth) || 0,
+            rect: { width: box.width, height: box.height }
+          };
+        });
+        assert.ok(focused, theme + ': Tab left the main navigation before all five items were reachable');
+        focusedButtons.push(focused);
+      }
+
+      assert.equal(focusedButtons.length, 5);
+      for (const [index, focused] of focusedButtons.entries()) {
+        assert.equal(focused.tag, 'BUTTON',
+          theme + ': navigation item ' + index + ' is not a native button');
+        assert.ok(focused.name.length > 0,
+          theme + ': navigation button ' + index + ' has no accessible name');
+        assert.ok(focused.rect.width > 0 && focused.rect.height > 0,
+          theme + ': navigation button ' + index + ' has no visible target');
+        assert.equal(focused.outlineStyle, 'solid',
+          theme + ': navigation button ' + index + ' has no visible focus outline');
+        assert.ok(focused.outlineWidth >= 2,
+          theme + ': navigation button ' + index + ' focus outline is thinner than 2 CSS pixels');
+      }
     }
   } finally {
     if (browser) await browser.close();
