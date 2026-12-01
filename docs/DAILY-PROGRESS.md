@@ -1686,3 +1686,13 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - سبب الفشل: نمط الاختبار كان يبحث حرفيًا عن `apksigner" verify`، بينما صياغة Workflow الصحيحة تستدعي `"$APKSIGNER" verify`. هذا خلل في assertion الاختبار، وليس فشل Gradle أو APK أو فحص توقيع منفذ.
 - صُحح الاختبار ليطابق استدعاء الأداة الفعلي ويتحقق من وجود `APKSIGNER=` و`verify --verbose --print-certs`.
 - لا تُحذف نتيجة الفشل من السجل، ولا تُعتبر البوابة ناجحة حتى إعادة التشغيل على SHA جديد.
+
+
+### معالجة إخفاق D-01 في تشغيل CI — 1 ديسمبر 2026
+
+- Verify [46697413330](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46697413330) نجح على الرأس `329ab6b2...`.
+- npm Audit [46697413252](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46697413252) نجح.
+- Build [46697413440](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46697413440) فشل داخل اختبار Playwright `D-01 Reset allows same-page thought, project and timer writes without stale baselines` عند محاولة زرع بيانات المشروع القديمة؛ لم يصل الفشل إلى Gradle.
+- مراجعة الاختبار كشفت أنه كان يغلق الصفحة الثانية قبل انتظار اكتمال تهيئتها، بينما اختبارات Reset المجاورة تنتظر اكتمال التهيئة في الصفحتين. هذا يسمح بتداخل startup/Storage Lock مع خطوة seed.
+- عُدّل ترتيب الاختبار لانتظار `waitForSafeStartup` في الصفحتين أولاً ثم إغلاق الثانية، قبل تنفيذ seed وإعادة الضبط. هذا تعديل اختبار لتثبيت ترتيب التهيئة، ولا يغير منطق التطبيق.
+- يلزم إعادة CI على الرأس الجديد لإثبات الإصلاح؛ لا نعتبر الفشل السابق متجاوزًا بمجرد تعديل الاختبار.

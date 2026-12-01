@@ -1770,8 +1770,11 @@ test('D-01 Reset allows same-page thought, project and timer writes without stal
   skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step'
 }, async () => {
   await withBrowserPages(async ({ pageA, pageB }) => {
+    await Promise.all([
+      waitForSafeStartup(pageA, 'D-01 Reset acceptance page A'),
+      waitForSafeStartup(pageB, 'D-01 Reset acceptance page B')
+    ]);
     await pageB.close();
-    await waitForSafeStartup(pageA, 'D-01 Reset acceptance page');
 
     const result = await pageA.evaluate(async () => {
       const oldProjects = [{
