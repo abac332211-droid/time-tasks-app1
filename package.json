@@ -1,15 +1,30 @@
 {
   "name": "time-tasks-app",
-  "version": "2.8.8",
+  "version": "2.9.1",
   "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "dependencies": {
-    "@capacitor/android": "^6.2.0",
-    "@capacitor/core": "^6.2.0"
+    "@capacitor/app": "8.1.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "8.6.3",
+    "playwright": "1.65.1"
+  },
+  "overrides": {
+    "tar": "7.5.24",
+    "rimraf": "6.1.4",
+    "glob": "14.0.6",
+    "minimatch": "11.0.9",
+    "cross-spawn": "7.1.0"
   },
   "scripts": {
-    "test": "node --test tests/regression.test.cjs"
+    "test": "node --test --test-timeout=180000 tests/regression.test.cjs tests/credit-migration-readiness.test.cjs tests/credit-operation-ledger.test.cjs tests/credit-operation-recovery-guards.test.cjs tests/pending-focus-commit.test.cjs tests/focus-session-v2-schema.test.cjs tests/focus-task-credit-schema.test.cjs tests/storage-writer-guards.test.cjs tests/storage-writer-inventory.test.cjs tests/task-storage-lock.test.cjs tests/task-focus-link-transaction.test.cjs tests/auxiliary-storage-lock.test.cjs tests/pwa-conservative-lifecycle.test.cjs tests/focus-timer-writer-lock.test.cjs tests/multi-window-storage.test.cjs tests/multi-window-browser.test.cjs tests/visual-accessibility.test.cjs tests/stopwatch-lifecycle.test.cjs tests/stopwatch-transaction-recovery.test.cjs tests/focus-session-integrity.test.cjs tests/focus-timer-backup.test.cjs tests/focus-timer-clock.test.cjs tests/android-version-config.test.cjs tests/android-debug-variant.test.cjs tests/android-merged-manifest.test.cjs tests/task-notifications.test.cjs tests/startup-stopwatch-recovery.test.cjs tests/android-stopwatch-plugin.test.cjs tests/native-stopwatch-clock.test.cjs tests/e2e-startup-lock.spec.js tests/app-version-sync.test.cjs tests/service-worker-cache-lifecycle.test.cjs",
+    "audit": "npm audit --audit-level=low",
+    "test:accessibility": "node --test tests/visual-accessibility.test.cjs"
   }
 }

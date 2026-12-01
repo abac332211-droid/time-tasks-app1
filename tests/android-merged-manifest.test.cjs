@@ -1,0 +1,126 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const script = path.join(__dirname, '..', 'scripts', 'verify-android-merged-manifest.py');
+const workflow = path.join(__dirname, '..', '.github', 'workflows', 'build-apk.yml');
+
+const PACKAGE = 'com.abac332211.timetasks.debug';
+const VERSION = '2.9.1-debug';
+const PERMISSIONS = [
+  'POST_NOTIFICATIONS',
+  'SCHEDULE_EXACT_ALARM',
+  'RECEIVE_BOOT_COMPLETED',
+  'WAKE_LOCK',
+  'FOREGROUND_SERVICE',
+  'FOREGROUND_SERVICE_SPECIAL_USE'
+];
+
+function manifest({
+  packageName = PACKAGE,
+  versionName = VERSION,
+  versionCode = '2009001',
+  extraPermissions = [],
+  serviceExported = 'false',
+  receiverExported = 'false',
+  serviceType = 'specialUse',
+  propertyValue = 'User-started focus and stopwatch timing with ongoing notification controls.'
+} = {}) {
+  const permissionXml = [...PERMISSIONS, ...extraPermissions]
+    .map(name => '<uses-permission android:name="android.permission.' + name + '" />').join('\n');
+  return '<?xml version="1.0" encoding="utf-8"?>\n'
+    + '<manifest xmlns:android="http://schemas.android.com/apk/res/android"'
+    + ' package="' + packageName + '" android:versionCode="' + versionCode
+    + '" android:versionName="' + versionName + '">\n'
+    + permissionXml + '\n'
+    + '  <application>\n'
+    + '    <service android:name=".StopwatchForegroundService" android:enabled="true"'
+    + ' android:exported="' + serviceExported + '" android:foregroundServiceType="' + serviceType + '">\n'
+    + '      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
+    + ' android:value="' + propertyValue + '" />\n'
+    + '    </service>\n'
+    + '    <receiver android:name=".StopwatchNotificationActionReceiver" android:enabled="true"'
+    + ' android:exported="' + receiverExported + '" />\n'
+    + '  </application>\n'
+    + '</manifest>\n';
+}
+
+function runValidator(t, xml) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-merged-manifest-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const xmlPath = path.join(dir, 'AndroidManifest.xml');
+  const reportPath = path.join(dir, 'report.md');
+  fs.writeFileSync(xmlPath, xml, 'utf8');
+  const result = spawnSync('python3', [
+    script, '--manifest', xmlPath, '--expected-package', PACKAGE,
+    '--expected-version-name', VERSION, '--expected-version-code', '2009001',
+    '--report', reportPath
+  ], { encoding: 'utf8' });
+  return { result, report: fs.existsSync(reportPath) ? fs.readFileSync(reportPath, 'utf8') : '' };
+}
+
+test('merged-manifest validator accepts the expected Debug identity and restricted component exposure', (t) => {
+  const { result, report } = runValidator(t, manifest());
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(report, /Result: \*\*PASS\*\*/);
+  assert.match(report, /com\.abac332211\.timetasks\.debug/);
+  assert.match(report, /specialUse/);
+});
+
+test('merged-manifest validator rejects missing required permissions', (t) => {
+  const xml = manifest().replace('<uses-permission android:name="android.permission.WAKE_LOCK" />', '');
+  const { result } = runValidator(t, xml);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /WAKE_LOCK/);
+});
+
+test('merged-manifest validator rejects restricted USE_EXACT_ALARM permission', (t) => {
+  const { result } = runValidator(t, manifest({ extraPermissions: ['USE_EXACT_ALARM'] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /USE_EXACT_ALARM/);
+});
+
+test('merged-manifest validator requires non-exported service and receiver', (t) => {
+  const service = runValidator(t, manifest({ serviceExported: 'true' }));
+  assert.equal(service.result.status, 1);
+  assert.match(service.result.stderr, /StopwatchForegroundService.*exported/);
+  const receiver = runValidator(t, manifest({ receiverExported: 'true' }));
+  assert.equal(receiver.result.status, 1);
+  assert.match(receiver.result.stderr, /StopwatchNotificationActionReceiver.*exported/);
+});
+
+test('merged-manifest validator requires specialUse type and a specific subtype property', (t) => {
+  const wrongType = runValidator(t, manifest({ serviceType: 'dataSync' }));
+  assert.equal(wrongType.result.status, 1);
+  assert.match(wrongType.result.stderr, /foregroundServiceType=specialUse/);
+  const numericSpecialUse = runValidator(t, manifest({ serviceType: '0x40000000' }));
+  assert.equal(numericSpecialUse.result.status, 0,
+    numericSpecialUse.result.stderr + numericSpecialUse.result.stdout);
+  const emptySubtype = runValidator(t, manifest({ propertyValue: '' }));
+  assert.equal(emptySubtype.result.status, 1);
+  assert.match(emptySubtype.result.stderr, /justification/);
+});
+
+test('merged-manifest validator rejects package and version drift', (t) => {
+  const { result } = runValidator(t, manifest({
+    packageName: 'com.abac332211.timetasks', versionName: '2.9.1', versionCode: '2009000'
+  }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /package must/);
+  assert.match(result.stderr, /versionName must/);
+  assert.match(result.stderr, /versionCode must/);
+});
+
+test('Build APK workflow decodes and validates the merged manifest from the built APK', () => {
+  const source = fs.readFileSync(workflow, 'utf8');
+  assert.match(source, /manifest print/);
+  assert.match(source, /APK_ANALYZER/);
+  assert.match(source, /verify-android-merged-manifest\.py/);
+  assert.match(source, /android-merged-manifest\.xml/);
+  assert.match(source, /android-merged-manifest-validation\.txt/);
+});
