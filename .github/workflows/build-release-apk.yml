@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies from lockfile
         run: npm ci --no-audit --no-fund
 
+      - name: Enforce npm dependency audit before signing
+        run: npm audit --audit-level=low
+
       - name: Install Playwright Chromium from lockfile
         run: npx playwright install --with-deps chromium
 
@@ -209,8 +212,20 @@ jobs:
           VERSION_LINE="$(printf '%s\n' "$BADGING" | grep -m1 "^package: ")"
           VERSION_CODE="$(sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" <<< "$VERSION_LINE")"
           VERSION_NAME="$(sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$VERSION_LINE")"
+          if ! [[ "$EXPECTED_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::package.json version must be a stable MAJOR.MINOR.PATCH version."
+            exit 1
+          fi
+          VERSION_MAJOR="${BASH_REMATCH[1]}"
+          VERSION_MINOR="${BASH_REMATCH[2]}"
+          VERSION_PATCH="${BASH_REMATCH[3]}"
+          EXPECTED_VERSION_CODE=$((10#$VERSION_MAJOR * 1000000 + 10#$VERSION_MINOR * 1000 + 10#$VERSION_PATCH))
           if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || [ "$VERSION_NAME" != "$EXPECTED_VERSION" ]; then
             echo "::error::Release APK version metadata is invalid or inconsistent."
+            exit 1
+          fi
+          if [ "$VERSION_CODE" != "$EXPECTED_VERSION_CODE" ]; then
+            echo "::error::Release APK versionCode does not match the repository versionCode policy (expected $EXPECTED_VERSION_CODE, got $VERSION_CODE)."
             exit 1
           fi
           sha256sum "$APK" | tee "$APK.sha256"

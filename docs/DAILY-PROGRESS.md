@@ -1654,3 +1654,26 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 ### القرار
 
 **HOLD للإنتاج مستمر.** لا تغيير على main، ولا دمج، ولا تشغيل Release موقّع، ولا تعديل أسرار التوقيع أو Ruleset. يستمر العمل على #57 بوصفه مرشحًا تقنيًا، مع ربط كل نتيجة CI بالرأس الدقيق الذي أنتجها.
+
+
+---
+
+## نتيجة جرد Android Gradle وإحكام بوابة Release — 1 ديسمبر 2026
+
+### نتائج الدفعة السابقة على الرأس c6de5e3
+- Verify [46695206798](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46695206798): **نجاح**.
+- npm Dependency Audit [46695206782](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46695206782): **نجاح**؛ النطاق npm فقط.
+- Android Debug Build [46695207260](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46695207260): **نجاح**.
+- Build log يثبت نجاح `assembleDebug`، ونجاح تقريرَي `debugRuntimeClasspath` و`releaseRuntimeClasspath`، ونجاح Merged Manifest validation.
+- القيم المثبتة في APK Debug: `com.abac332211.timetasks.debug`، `2.9.1-debug`، `versionCode=2009001`، `minSdk=24`، `targetSdk=36`، و`compileSdk=36`.
+- Artifact رقم [15514515934](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46695207260/artifacts/15514515934)، وبصمة أرشيف Artifact: `20f342d3ff76e8d84fa9c9be1cc44e079baec21a3b2cd1d5af519043d04964bf`.
+- يحتوي Artifact على APK وprovenance وملفات Manifest وتقريرَي Gradle. تقارير Gradle جرد إصدارات محلولة فقط، وليست تدقيق ثغرات أو SBOM.
+
+### إصلاح إضافي في بوابة Release
+- أضيف فحص `npm audit --audit-level=low` إلى Workflow التوقيع قبل خطوة إدخال أسرار keystore.
+- أضيف تحقق صريح من أن `versionCode` في APK يساوي سياسة المستودع `major*1,000,000 + minor*1,000 + patch`؛ وبالتالي يجب أن تكون 2.9.1 مساوية 2009001، وليس مجرد رقم صحيح.
+- أضيفت اختبارات ساكنة تتحقق من قصر Workflow على `main` والبيئة المحمية، وترتيب audit قبل أسرار التوقيع، والتحقق من versionCode وشهادة الإنتاج ورفض APK القابل للتصحيح.
+- هذه الإضافة لا تشغّل Workflow التوقيع ولا تقرأ الأسرار. تشغيل Release يظل محصورًا في main وبعد تجهيز بيئة التوقيع المحمية.
+
+### الحالة
+التغييرات أعلاه أُعدت في الالتزام التالي، وتحتاج فحوص CI جديدة على رأسه. لا تُنسب إليها نتائج الرأس السابق. لا تغيير على main، ولا توقيع أو نشر، والإنتاج ما زال HOLD.
