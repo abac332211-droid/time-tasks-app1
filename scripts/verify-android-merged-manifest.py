@@ -45,13 +45,43 @@ def is_special_use(value: str | None) -> bool:
     return False
 
 
+def parse_sdk_value(raw: str | None) -> int:
+    if raw is None or not raw.strip():
+        return -1
+    value = raw.strip()
+    try:
+        return int(value, 0)
+    except ValueError:
+        try:
+            return int(value)
+        except ValueError:
+            return -1
+
+
 def validate_manifest(manifest_path: Path, expected_package: str,
-                      expected_version_name: str, expected_version_code: int):
+                      expected_version_name: str, expected_version_code: int,
+                      expected_min_sdk: int, expected_target_sdk: int):
     errors: list[str] = []
     root = ET.parse(manifest_path).getroot()
     package = root.get("package", "")
     version_name = android_attr(root, "versionName") or ""
     version_code_raw = android_attr(root, "versionCode") or ""
+
+    sdk_elements = [element for element in root
+                    if element.tag.rsplit("}", 1)[-1] == "uses-sdk"]
+    if len(sdk_elements) != 1:
+        errors.append(f"expected exactly one uses-sdk element, found {len(sdk_elements)}")
+        sdk_element = sdk_elements[0] if sdk_elements else None
+    else:
+        sdk_element = sdk_elements[0]
+    min_sdk_raw = android_attr(sdk_element, "minSdkVersion") if sdk_element is not None else None
+    target_sdk_raw = android_attr(sdk_element, "targetSdkVersion") if sdk_element is not None else None
+    min_sdk = parse_sdk_value(min_sdk_raw)
+    target_sdk = parse_sdk_value(target_sdk_raw)
+    if min_sdk != expected_min_sdk:
+        errors.append(f"minSdkVersion must be {expected_min_sdk}, got {min_sdk_raw!r}")
+    if target_sdk != expected_target_sdk:
+        errors.append(f"targetSdkVersion must be {expected_target_sdk}, got {target_sdk_raw!r}")
 
     if package != expected_package:
         errors.append(f"package must be {expected_package!r}, got {package!r}")
@@ -131,6 +161,8 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         "package": package,
         "versionName": version_name,
         "versionCode": version_code_raw,
+        "minSdkVersion": min_sdk_raw,
+        "targetSdkVersion": target_sdk_raw,
         "permissions": sorted(p for p in permissions if p),
         "foregroundService": SERVICE_NAME,
         "foregroundServiceType": android_attr(service, "foregroundServiceType") if service is not None else None,
@@ -152,6 +184,7 @@ def render_report(report: dict[str, object]) -> str:
         f"- Result: **{report['result']}**",
         f"- Package: {report['package']}",
         f"- Version: {report['versionName']} (versionCode {report['versionCode']})",
+        f"- Android SDK: minSdk={report['minSdkVersion']}, targetSdk={report['targetSdkVersion']}",
         f"- Foreground service: {report['foregroundService']} / {report['foregroundServiceType']} / exported={report['foregroundServiceExported']}",
         f"- Notification action receiver: {report['notificationActionReceiver']} / exported={report['notificationActionReceiverExported']}",
         f"- Missing required permissions: {report['missingPermissions']}",
@@ -169,12 +202,15 @@ def main() -> int:
     parser.add_argument("--expected-package", required=True)
     parser.add_argument("--expected-version-name", required=True)
     parser.add_argument("--expected-version-code", required=True, type=int)
+    parser.add_argument("--expected-min-sdk", required=True, type=int)
+    parser.add_argument("--expected-target-sdk", required=True, type=int)
     parser.add_argument("--github-summary", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
         errors, report = validate_manifest(args.manifest, args.expected_package,
-                                           args.expected_version_name, args.expected_version_code)
+                                           args.expected_version_name, args.expected_version_code,
+                                           args.expected_min_sdk, args.expected_target_sdk)
     except (OSError, ET.ParseError) as exc:
         print(f"Manifest validation could not read a valid XML manifest: {exc}", file=sys.stderr)
         return 2
