@@ -1677,3 +1677,12 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 
 ### الحالة
 التغييرات أعلاه أُعدت في الالتزام التالي، وتحتاج فحوص CI جديدة على رأسه. لا تُنسب إليها نتائج الرأس السابق. لا تغيير على main، ولا توقيع أو نشر، والإنتاج ما زال HOLD.
+
+
+### تصحيح فشل اختبار Release الثابت — 1 ديسمبر 2026
+
+- على الرأس `2d4427858e803d783264d35fed676eb64755f58c`، نجح npm Audit [46696421006](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46696421006).
+- Verify [46696420858] وBuild [46696420875] لم يكتملَا بنجاح؛ سجل Build يحدد فشل الاختبار الثابت رقم 15 `signed Release verifies production signer and rejects debuggable APKs`.
+- سبب الفشل: نمط الاختبار كان يبحث حرفيًا عن `apksigner" verify`، بينما صياغة Workflow الصحيحة تستدعي `"$APKSIGNER" verify`. هذا خلل في assertion الاختبار، وليس فشل Gradle أو APK أو فحص توقيع منفذ.
+- صُحح الاختبار ليطابق استدعاء الأداة الفعلي ويتحقق من وجود `APKSIGNER=` و`verify --verbose --print-certs`.
+- لا تُحذف نتيجة الفشل من السجل، ولا تُعتبر البوابة ناجحة حتى إعادة التشغيل على SHA جديد.

@@ -29,7 +29,8 @@ test('signed Release enforces the repository versionCode formula', () => {
 });
 
 test('signed Release verifies production signer and rejects debuggable APKs', () => {
-  assert.match(workflow, /apksigner" verify --verbose --print-certs/);
+  assert.match(workflow, /verify --verbose --print-certs/);
+  assert.match(workflow, /APKSIGNER=/);
   assert.match(workflow, /ANDROID_EXPECTED_CERT_SHA256/);
   assert.match(workflow, /application-debuggable/);
   assert.match(workflow, /com\.abac332211\.timetasks\.debug/);
