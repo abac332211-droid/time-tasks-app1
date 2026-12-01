@@ -111,6 +111,7 @@ jobs:
           test -n "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.abac332211.timetasks.debug'"
+          printf '%s\n' "$BADGING" | grep -F "compileSdkVersion='36'"
           PERMISSIONS="$("$AAPT" dump permissions "$APK")"
           printf '%s\n' "$PERMISSIONS"
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
@@ -169,6 +170,8 @@ jobs:
             --expected-package "com.abac332211.timetasks.debug" \
             --expected-version-name "$VERSION-debug" \
             --expected-version-code "$EXPECTED_VERSION_CODE" \
+            --expected-min-sdk "24" \
+            --expected-target-sdk "36" \
             --github-summary "$GITHUB_STEP_SUMMARY" \
             --report android-merged-manifest-validation.txt
           sha256sum "$APK" | tee android-apk-sha256.txt
