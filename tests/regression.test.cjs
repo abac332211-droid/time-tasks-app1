@@ -3910,3 +3910,15 @@ test('untrusted GitHub workflows limit token access to the required build steps'
   assert.ok(release.includes('name: android-release'));
 });
 
+
+
+test('checklist editing stays in a draft until explicit save', () => {
+  assert.match(appScript, /var _activeChecklistDraft = null;/);
+  assert.match(appScript, /function _cloneChecklist\(items\)/);
+  assert.match(appScript, /function _commitChecklistDraft\(\)/);
+  assert.match(appScript, /_activeChecklistDraft = _cloneChecklist\(t\.checklist\)/);
+  assert.match(appScript, /t\.checklist = _cloneChecklist\(_activeChecklistDraft\)/);
+  assert.match(appScript, /t\.checklist = previous/);
+  assert.match(appScript, /if \(!Array\.isArray\(_activeChecklistDraft\) \|\| !_activeChecklistDraft\[idx\]\) return;/);
+  assert.match(appScript, /تعذر الحفظ؛ بقيت القائمة السابقة دون تغيير/);
+});
