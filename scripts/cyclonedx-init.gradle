@@ -1,0 +1,33 @@
+import org.cyclonedx.gradle.CyclonedxPlugin
+
+initscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
+    }
+}
+
+gradle.projectsLoaded {
+    def appProject = rootProject.findProject(':app')
+    if (appProject == null) {
+        throw new GradleException('Android app project :app was not generated')
+    }
+    appProject.group = 'com.abac332211'
+    appProject.version = '2.9.1'
+    appProject.apply plugin: CyclonedxPlugin
+
+    appProject.tasks.matching { task -> task.name == 'cyclonedxDirectBom' }.configureEach {
+        // Kotlin MPP metadata requests a common variant; capacitor-android only exposes Android variants.
+        // Exclude this metadata-only configuration, while keeping strict resolution for the remaining app configurations.
+        skipConfigs = ['implementationDependenciesMetadata']
+        failOnUnresolvedDependencies = true
+    }
+
+    appProject.tasks.named('cyclonedxBom').configure {
+        componentName = appProject.name
+        componentVersion = appProject.version.toString()
+        projectType = 'application'
+    }
+}

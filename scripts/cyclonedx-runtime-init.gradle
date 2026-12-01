@@ -1,0 +1,35 @@
+import org.cyclonedx.gradle.CyclonedxPlugin
+
+initscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
+    }
+}
+
+gradle.projectsLoaded {
+    def appProject = rootProject.findProject(':app')
+    if (appProject == null) {
+        throw new GradleException('Android app project :app was not generated')
+    }
+    appProject.group = 'com.abac332211'
+    appProject.version = '2.9.1'
+    appProject.apply plugin: CyclonedxPlugin
+
+    appProject.tasks.matching { task -> task.name == 'cyclonedxDirectBom' }.configureEach {
+        // Scan only the shipped release runtime graph, not test or build configurations.
+        includeConfigs = ['releaseRuntimeClasspath']
+        skipConfigs = ['implementationDependenciesMetadata']
+        failOnUnresolvedDependencies = true
+    }
+
+    appProject.tasks.named('cyclonedxBom').configure {
+        componentName = appProject.name
+        componentVersion = appProject.version.toString()
+        projectType = 'application'
+        jsonOutput.set(appProject.layout.buildDirectory.file('reports/cyclonedx/runtime.cdx.json'))
+        xmlOutput.set(appProject.layout.buildDirectory.file('reports/cyclonedx/runtime-bom.xml'))
+    }
+}
