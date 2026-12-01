@@ -25,6 +25,8 @@ function manifest({
   packageName = PACKAGE,
   versionName = VERSION,
   versionCode = '2009001',
+  minSdk = '24',
+  targetSdk = '36',
   extraPermissions = [],
   serviceExported = 'false',
   receiverExported = 'false',
@@ -37,6 +39,7 @@ function manifest({
     + '<manifest xmlns:android="http://schemas.android.com/apk/res/android"'
     + ' package="' + packageName + '" android:versionCode="' + versionCode
     + '" android:versionName="' + versionName + '">\n'
+    + '  <uses-sdk android:minSdkVersion="' + minSdk + '" android:targetSdkVersion="' + targetSdk + '" />\n'
     + permissionXml + '\n'
     + '  <application>\n'
     + '    <service android:name=".StopwatchForegroundService" android:enabled="true"'
@@ -59,6 +62,7 @@ function runValidator(t, xml) {
   const result = spawnSync('python3', [
     script, '--manifest', xmlPath, '--expected-package', PACKAGE,
     '--expected-version-name', VERSION, '--expected-version-code', '2009001',
+    '--expected-min-sdk', '24', '--expected-target-sdk', '36',
     '--report', reportPath
   ], { encoding: 'utf8' });
   return { result, report: fs.existsSync(reportPath) ? fs.readFileSync(reportPath, 'utf8') : '' };
@@ -114,6 +118,16 @@ test('merged-manifest validator rejects package and version drift', (t) => {
   assert.match(result.stderr, /package must/);
   assert.match(result.stderr, /versionName must/);
   assert.match(result.stderr, /versionCode must/);
+});
+
+test('merged-manifest validator rejects Android versions outside the approved support matrix', (t) => {
+  const oldMin = runValidator(t, manifest({ minSdk: '23' }));
+  assert.equal(oldMin.result.status, 1);
+  assert.match(oldMin.result.stderr, /minSdkVersion must be 24/);
+
+  const wrongTarget = runValidator(t, manifest({ targetSdk: '35' }));
+  assert.equal(wrongTarget.result.status, 1);
+  assert.match(wrongTarget.result.stderr, /targetSdkVersion must be 36/);
 });
 
 test('Build APK workflow decodes and validates the merged manifest from the built APK', () => {
