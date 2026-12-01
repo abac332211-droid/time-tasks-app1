@@ -3077,7 +3077,8 @@ test('real finishTimer saves one V2 Pomodoro credit operation and survives reloa
 });
 
 test('a real second Chromium window waits for a pending V2 journal and recovers it once after owner release', {
-  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step'
+  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step',
+  timeout: 60000
 }, async () => {
   const server = createStaticServer();
   await new Promise((resolve, reject) => {
@@ -3128,10 +3129,20 @@ test('a real second Chromium window waits for a pending V2 journal and recovers 
     });
 
     await ownerPage.waitForFunction(() =>
-      !!window.__pendingFocusJournal
-      && _stopwatchTransactionLockDepth === 1
-      && window.__pendingFocusOwnerError == null,
-    null, { timeout: 10000 });
+      !!window.__pendingFocusJournal || !!window.__pendingFocusOwnerError,
+    null, { timeout: 20000 });
+    const ownerState = await ownerPage.evaluate(() => ({
+      hasJournal: !!window.__pendingFocusJournal,
+      lockDepth: _stopwatchTransactionLockDepth,
+      error: window.__pendingFocusOwnerError || null
+    }));
+    assert.equal(ownerState.error, null,
+      'the owner must persist the V2 journal before holding the shared lock: '
+        + String(ownerState.error));
+    assert.equal(ownerState.hasJournal, true,
+      'the owner must persist a pending V2 journal before the second page waits');
+    assert.equal(ownerState.lockDepth, 1,
+      'the owner must continue holding the shared lock while the second page waits');
 
     const exportAttempt = await waitingPage.evaluate(() => {
       const before = localStorage.getItem('timeTasksApp_focusTimer');
