@@ -770,3 +770,42 @@ PR #46 يعالج مشكلة إعادة إنتاج واضحة في Workflows: ي
 ### القرار
 
 **HOLD — لا دمج ولا Release.** العمل انتقل من فروع متراكبة إلى PR مرشح واحد مبني مباشرة على main، واختبارات الوصول وChecklist أُدمجت في مسار التكامل. يبقى Build على الرأس الأخير والاختبار الميداني وسياسة الخصوصية والتوقيع وسلسلة Android gates شروطاً قبل إعلان الجاهزية الإنتاجية.
+
+
+---
+
+## 10.9 نتيجة إغلاق بوابات CI الآلية على مرشح 2.9.1 — 1 ديسمبر 2026
+
+**الرأس النهائي المختبر في هذا التشغيل:** `9ed1559b6bd9b77225aeb5ed494d6e291365eac1`  
+**PR:** [#57 — TimeTasks 2.9.1 unified candidate](https://github.com/abac332211-droid/time-tasks-app1/pull/57)
+
+| البوابة | Run | النتيجة على SHA أعلاه |
+|---|---:|---|
+| Verify PWA / Regression | [46687808859](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687808859) | **651/651، صفر فشل، صفر تخطٍ** |
+| Android Debug Build | [46687809721](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687809721) | **نجاح**؛ BUILD SUCCESSFUL |
+| npm Dependency Audit | [46687809507](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687809507) | **npm audit exit code: 0** |
+
+### تفاصيل Android الموثقة من سجل البناء نفسه
+- package: `com.abac332211.timetasks.debug`.
+- versionName: `2.9.1-debug`.
+- versionCode: `2009001`.
+- compileSdkVersion: **36**.
+- Merged Manifest validator: **PASS**.
+- minSdkVersion: **24** (Android 7+)، targetSdkVersion: **36**.
+- الصلاحيات المطلوبة موجودة، و`USE_EXACT_ALARM` غير موجود في الـAPK.
+- APK Debug SHA-256: `7af15123af34d24518c6f2247d77ed85874fc15a25aeee818a44b08f58a21790`.
+- Artifact: [time-tasks-app-apk — ID 15508623521](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687809721/artifacts/15508623521).
+- SHA-256 لأرشيف Artifact: `2dad33c24c72754dc28189cb7d9040074c861576c8f9efec10e84991136f10f3`.
+
+### دلالة هذه النتيجة وحدودها
+اجتازت بوابات CI الثلاث على رأس مرشح واحد، بما في ذلك الاختبار السلوكي لإلغاء Checklist عبر Escape واختبارات الوصول والتباين المختارة. كما ثبتت قيم SDK في الـMerged Manifest داخل APK الناتج، وليس من ملفات المصدر فقط.
+
+هذا **Debug APK**، وليس Release إنتاجياً موقعاً. نجاح npm audit لا يشمل وحده Gradle/Maven/AndroidX، ولا يثبت SBOM شاملاً. نتائج CI لا تثبت اختبار هاتف ميداني أو Doze أو Direct Boot أو سياسة Backup/Restore أو أهلية specialUse على Google Play.
+
+### حالة PRs بعد النقل
+- #56 مدمج إلى فرع تكامل #52 فقط؛ #55 مغلق دون دمج بعد نقل اختباره.
+- #53 مغلق دون دمج بعد نقل سلوك Checklist واختباره السلوكي إلى مرشح #57.
+- #57 مفتوح Draft إلى main، وفرق GitHub عن main هو 72 مساراً (7 معدلة و65 مضافة). main ما زال `960d5286...` ولم يتغير.
+- #6 و#40 و#4 ما زالت مفتوحة كمصادر تاريخية/مرجعية؛ لا تُدمج منفردة.
+
+**قرار الحالة:** بوابات CI على المرشح **GO**، لكن **الإصدار للإنتاج HOLD** حتى إغلاق اختبار Android الفعلي، Backup/Restore والخصوصية، مراجعة specialUse/Google Play، تدقيق Android supply-chain/SBOM، وRelease موقع مع بصمة شهادة الإنتاج، وAAB/16 KB حيث ينطبق.
