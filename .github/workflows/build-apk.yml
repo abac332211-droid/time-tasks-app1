@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2.9.1-integrated-task-focus-cap8, codex/android-exact-alarm-issue-33, codex/2.9.1-unified-cap8-candidate]
   pull_request:
-    branches: [main, codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1, codex/security-npm-audit-2026-11-28, codex/2.9.1-integrated-task-focus-cap8, codex/2.9.1-preproduction-hardening]
+    branches: [main, codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1, codex/security-npm-audit-2026-11-28, codex/2.9.1-integrated-task-focus-cap8, codex/2.9.1-preproduction-hardening, codex/2.9.1-visual-lockfile-integration]
 
 permissions:
   contents: read
