@@ -16,6 +16,14 @@ const inlineScripts = Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/scri
   .filter((source) => source.trim());
 const appScript = inlineScripts.find((source) => source.includes('APP_VERSION'));
 assert.ok(appScript, 'the application inline script exists');
+ 
+test('PWA theme metadata matches the active visual foundation', () => {
+  assert.equal(manifest.theme_color, '#1f5b4b');
+  assert.equal(manifest.background_color, '#f4f3ed');
+  assert.match(html, /<meta name="theme-color" id="metaThemeColor" content="#1f5b4b">/);
+  assert.match(appScript, /appSettings\\.darkMode \\? "#101a17" : "#1f5b4b"/);
+});
+
 
 function extractFunction(name) {
   const pattern = new RegExp('function\\s+' + name + '\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}');

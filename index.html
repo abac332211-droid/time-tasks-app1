@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" id="metaThemeColor" content="#2563eb">
+<meta name="theme-color" id="metaThemeColor" content="#1f5b4b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="إدارة الوقت والمهام">
 <meta name="color-scheme" content="light dark">
@@ -3959,7 +3959,7 @@ function migrateV1ToV2() {
 
 function _syncThemeMeta() {
   const meta = document.getElementById("metaThemeColor");
-  if (meta) meta.setAttribute("content", appSettings.darkMode ? "#0f172a" : "#2563eb");
+  if (meta) meta.setAttribute("content", appSettings.darkMode ? "#101a17" : "#1f5b4b");
 }
 function _applyThemePreference() {
   var mode = ["system", "light", "dark"].includes(appSettings.themeMode) ? appSettings.themeMode : "system";
