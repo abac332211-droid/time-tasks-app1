@@ -4590,6 +4590,10 @@ test('Escape cancels checklist editing without persisting the draft', () => {
     _modalKeyHandler: null,
     _setupModalFocusTrap: () => () => {},
     _isTaskStorageLockHeld: () => false,
+    _checklistAdd() {},
+    _checklistToggle() {},
+    _checklistDelete() {},
+    _requestChecklistDraftSave() { saveCalls++; return false; },
     escapeHTML: value => String(value),
     setTimeout() {},
     document: {
