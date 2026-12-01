@@ -3957,6 +3957,7 @@ function migrateV1ToV2() {
 
 /* ============ Storage ============ */
 
+/* Browser chrome follows the shared design tokens: brand green in light mode, app background in dark mode. */
 function _syncThemeMeta() {
   const meta = document.getElementById("metaThemeColor");
   if (meta) meta.setAttribute("content", appSettings.darkMode ? "#101a17" : "#1f5b4b");
