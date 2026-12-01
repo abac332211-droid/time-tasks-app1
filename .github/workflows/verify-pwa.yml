@@ -22,8 +22,8 @@ on:
       - codex/2.9.1-integrated-task-focus-cap8
       - codex/android-exact-alarm-issue-33
       - codex/2.9.1-unified-cap8-candidate
-      - codex/2.9.1-visual-system-refinement
   pull_request:
+      - codex/2.9.1-preproduction-hardening
     branches:
       - main
       - codex/v2.9.1-stability
