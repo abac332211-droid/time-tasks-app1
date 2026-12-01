@@ -9,6 +9,12 @@ const root = path.resolve(__dirname, '..');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/android-supply-chain.yml'), 'utf8');
 const initScript = fs.readFileSync(path.join(root, 'scripts/cyclonedx-init.gradle'), 'utf8');
 const runtimeInitScript = fs.readFileSync(path.join(root, 'scripts/cyclonedx-runtime-init.gradle'), 'utf8');
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+
+test('npm test registers both Android workflow contract suites', () => {
+  assert.match(packageJson.scripts.test, /tests\/android-supply-chain-workflow\.test\.cjs/);
+  assert.match(packageJson.scripts.test, /tests\/android-release-workflow\.test\.cjs/);
+});
 
 test('Android supply-chain workflow pins CycloneDX and OSV-Scanner', () => {
   assert.match(initScript, /org\.cyclonedx\.bom:org\.cyclonedx\.bom\.gradle\.plugin:3\.6\.1/);
