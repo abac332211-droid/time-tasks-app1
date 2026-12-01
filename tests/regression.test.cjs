@@ -21,7 +21,7 @@ test('PWA theme metadata matches the active visual foundation', () => {
   assert.equal(manifest.theme_color, '#1f5b4b');
   assert.equal(manifest.background_color, '#f4f3ed');
   assert.match(html, /<meta name="theme-color" id="metaThemeColor" content="#1f5b4b">/);
-  assert.match(appScript, /appSettings\\.darkMode \\? "#101a17" : "#1f5b4b"/);
+  assert.ok(appScript.includes('appSettings.darkMode ? "#101a17" : "#1f5b4b"'), "dark and light theme metadata use the active visual tokens");
 });
 
 
