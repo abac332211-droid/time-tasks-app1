@@ -1,0 +1,258 @@
+name: Android dependency audit and SBOM
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - codex/2.9.1-release-candidate-2026-12-01
+  pull_request:
+    branches:
+      - main
+      - codex/2.9.1-release-candidate-2026-12-01
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-supply-chain-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-supply-chain:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify checked-out source SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Verified source SHA: $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install JavaScript dependencies from lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Test Android supply-chain workflow contract
+        run: node --test tests/android-supply-chain-workflow.test.cjs
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Prepare Capacitor web assets
+        run: |
+          set -euo pipefail
+          mkdir -p web
+          cp index.html manifest.json sw.js web/
+          cp ./*.png web/ 2>/dev/null || true
+          test -s web/index.html
+          test -s web/manifest.json
+
+      - name: Configure Capacitor project
+        run: |
+          set -euo pipefail
+          rm -f capacitor.config.json capacitor.config.ts
+          cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "com.abac332211.timetasks",
+            "appName": "TimeTasks",
+            "webDir": "web"
+          }
+          EOF
+          npx cap add android
+          python3 scripts/configure-android-stopwatch.py
+          python3 scripts/configure-android-version.py
+          python3 scripts/configure-android-debug.py
+          npx cap sync android
+
+      - name: Record Gradle and Java toolchain
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew --version | tee ../gradle-version.txt
+          cd ..
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "node_version=$(node --version)"
+            echo "npm_version=$(npm --version)"
+            echo "java_version=$(java -version 2>&1 | head -n 1)"
+            echo "gradle_wrapper_sha256=$(sha256sum android/gradle/wrapper/gradle-wrapper.jar | cut -d ' ' -f 1)"
+            echo "package_lock_sha256=$(sha256sum package-lock.json | cut -d ' ' -f 1)"
+          } | tee android-supply-chain-provenance.txt
+
+      - name: Generate strict all-configuration Android CycloneDX SBOM
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:cyclonedxBom --init-script ../scripts/cyclonedx-init.gradle --no-daemon
+          test -s app/build/reports/cyclonedx/bom.json
+          test -s app/build/reports/cyclonedx/bom.xml
+          cp app/build/reports/cyclonedx/bom.json app/build/reports/cyclonedx/all-configurations.cdx.json
+          cp app/build/reports/cyclonedx/bom.xml app/build/reports/cyclonedx/all-configurations-bom.xml
+
+      - name: Generate strict Android release-runtime CycloneDX SBOM
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:cyclonedxBom --init-script ../scripts/cyclonedx-runtime-init.gradle --no-daemon
+          test -s app/build/reports/cyclonedx/runtime.cdx.json
+          test -s app/build/reports/cyclonedx/runtime-bom.xml
+
+      - name: Validate Android SBOM completeness
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("android/app/build/reports/cyclonedx")
+          reports = {
+              "all-configurations": root / "all-configurations.cdx.json",
+              "release-runtime": root / "runtime.cdx.json",
+          }
+          for label, path in reports.items():
+              bom = json.loads(path.read_text(encoding="utf-8"))
+              if bom.get("bomFormat") != "CycloneDX":
+                  raise SystemExit(f"{label} SBOM is not CycloneDX")
+              if not bom.get("specVersion"):
+                  raise SystemExit(f"{label} SBOM specVersion is missing")
+              metadata = bom.get("metadata") or {}
+              component = metadata.get("component") or {}
+              if not component.get("name") or not component.get("version"):
+                  raise SystemExit(f"{label} SBOM metadata identity is incomplete")
+              components = bom.get("components") or []
+              if not components:
+                  raise SystemExit(f"{label} SBOM contains no dependency components")
+              root_ref = component.get("bom-ref")
+              dependency_refs = {entry.get("ref") for entry in (bom.get("dependencies") or [])}
+              if not root_ref or root_ref not in dependency_refs:
+                  raise SystemExit(f"{label} SBOM dependency graph does not contain its root component")
+              if not component.get("group"):
+                  raise SystemExit(f"{label} SBOM root component group is missing")
+              print(f"{label} SBOM validation: PASS")
+              print(f"  specVersion: {bom['specVersion']}")
+              print(f"  root: {component['name']} {component['version']}")
+              print(f"  components: {len(components)}")
+          PY
+          sha256sum android/app/build/reports/cyclonedx/all-configurations.cdx.json | tee android-sbom-all-configurations-sha256.txt
+          sha256sum android/app/build/reports/cyclonedx/runtime.cdx.json | tee android-sbom-runtime-sha256.txt
+
+      - name: Scan all-configuration Android dependency inventory with pinned OSV-Scanner
+        id: osvAllConfigurations
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5 # v2.7.1
+        with:
+          scan-args: |
+            --format=json
+            --output-file=android-osv-all-configurations.json
+            -L android/app/build/reports/cyclonedx/all-configurations.cdx.json
+        continue-on-error: true
+
+      - name: Scan shipped Android release-runtime dependencies with pinned OSV-Scanner
+        id: osvRuntime
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5 # v2.7.1
+        with:
+          scan-args: |
+            --format=json
+            --output-file=android-osv-runtime.json
+            -L android/app/build/reports/cyclonedx/runtime.cdx.json
+        continue-on-error: true
+
+      - name: Verify both OSV scans produced reports and summarize findings
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s android/app/build/reports/cyclonedx/all-configurations.cdx.json
+          test -s android/app/build/reports/cyclonedx/runtime.cdx.json
+          test -s android-osv-all-configurations.json
+          test -s android-osv-runtime.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          def findings(path):
+              report = json.loads(Path(path).read_text(encoding="utf-8"))
+              items = []
+              for result in report.get("results") or []:
+                  for package in result.get("packages") or []:
+                      p = package.get("package") or {}
+                      ids = sorted({
+                          alias
+                          for group in package.get("groups") or []
+                          for alias in (group.get("aliases") or group.get("ids") or [])
+                      })
+                      items.append({
+                          "name": p.get("name", ""),
+                          "version": p.get("version", ""),
+                          "ids": ids,
+                          "count": len(package.get("vulnerabilities") or []),
+                      })
+              return items
+
+          all_items = findings("android-osv-all-configurations.json")
+          runtime_items = findings("android-osv-runtime.json")
+          runtime_keys = {(x["name"], x["version"], tuple(x["ids"])) for x in runtime_items}
+          tool_only = [
+              x for x in all_items
+              if (x["name"], x["version"], tuple(x["ids"])) not in runtime_keys
+          ]
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Android dependency vulnerability scope\n")
+              summary.write(f"- All-configuration inventory: {len(all_items)} vulnerable package/version records.\n")
+              summary.write(f"- Release-runtime inventory: {len(runtime_items)} vulnerable package/version records.\n")
+              summary.write(f"- Findings present only outside release-runtime: {len(tool_only)} records.\n")
+              for item in runtime_items:
+                  summary.write(f"  - **RUNTIME** {item['name']}@{item['version']}: {', '.join(item['ids'])}\n")
+              for item in tool_only:
+                  summary.write(f"  - BUILD/TEST SCOPE {item['name']}@{item['version']}: {', '.join(item['ids'])}\n")
+          print(f"All-configuration vulnerable package/version records: {len(all_items)}")
+          print(f"Release-runtime vulnerable package/version records: {len(runtime_items)}")
+          print(f"Additional build/test-only records: {len(tool_only)}")
+          PY
+
+      - name: Upload Android SBOM and vulnerability reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-supply-chain-${{ github.sha }}
+          path: |
+            android/app/build/reports/cyclonedx/all-configurations.cdx.json
+            android/app/build/reports/cyclonedx/all-configurations-bom.xml
+            android/app/build/reports/cyclonedx/runtime.cdx.json
+            android/app/build/reports/cyclonedx/runtime-bom.xml
+            android-osv-all-configurations.json
+            android-osv-runtime.json
+            android-sbom-all-configurations-sha256.txt
+            android-sbom-runtime-sha256.txt
+            android-supply-chain-provenance.txt
+            gradle-version.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce OSV result for shipped Android runtime
+        if: steps.osvRuntime.outcome == 'failure'
+        run: |
+          echo "::error::OSV-Scanner found vulnerabilities in the Android release-runtime dependency graph or the runtime scan failed. Inspect android-osv-runtime.json."
+          exit 1
+
+      - name: Report non-runtime build and test dependency findings
+        if: steps.osvAllConfigurations.outcome == 'failure'
+        run: |
+          echo "::warning::The all-configuration inventory includes build/test dependency findings. They are uploaded separately and must be triaged; they are not automatically classified as shipped APK runtime dependencies."
