@@ -722,3 +722,51 @@ PR #46 يعالج مشكلة إعادة إنتاج واضحة في Workflows: ي
 4. إذا لم يوجد أي فقد أو تعارض غير محلول، بناء فرع المرشح الموحد من main ثم فتح PR الإصدار النهائي؛ وإلا يُرفع blocker محدد مع اسم الملف والـSHA والدليل.
 
 **حالة هذا الملحق:** الخطة مرفوعة للمراجعة فقط. قرار Android 7/Capacitor 8 محسوم كنطاق منتج؛ لا يوجد إذن دمج أو Release، ولم تُفتح أو تُغلق أو تُدمج أي PR ضمن تنفيذ هذا الملحق.
+
+
+---
+
+## 10.8 سجل تنفيذ الإغلاق بعد بدء المرشح الموحد — 1 ديسمبر 2026
+
+### التغييرات التي نُفذت فعلياً
+
+- **PR #56**: نُقلت منه اختبارات الوصول البصري إلى فرع التكامل #52. كان رأس #56 هو `e9a24ab36c4f75911b8ac65ff15f56599899a1ac`، ونجح عليه:
+  - Verify [46685056893](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46685056893): **649/649، صفر فشل، صفر تخطٍ**.
+  - Android Debug Build [46685056013](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46685056013): نجاح.
+  - npm Audit [46685056988](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46685056988): `npm audit exit code: 0`.
+  - دُمج #56 بعملية squash إلى فرع #52 فقط، والناتج `de12d902209dd140f61f0b8be1072a0ce2c1aee2`. لم يتغير `main`.
+- **PR #55**: أُغلق دون دمج بعد إثبات نقل اختبارات الوصول إلى #56. أُضيف تعليق يربط الإغلاق برأس #56 وتشغيلاته؛ لا يُعد ذلك إعلاناً عن اكتمال WCAG 2.2 AA أو TalkBack.
+- **PR #53**: أُغلق دون دمج بعد إثبات أن تنفيذ Checklist في #52 يغطي المسودة المعزولة، والقفل، والتراجع عند فشل الكتابة، وإعادة المحاولة، وإلغاء الجلسة، ورفض callback المتأخر أو اختفاء المهمة. أضيف إلى مرشح الإصدار اختبار سلوكي فعلي يطلق Escape من معالج نافذة Checklist ويتحقق أن `saveData` لا يُستدعى وأن القائمة الأصلية لا تتغير. الإغلاق لا يحذف التغيير التاريخي ولا يعني دمجه.
+- **PR #57**: أُنشئ Release Candidate واحد يستهدف `main` الحالي `960d5286c70f8590feddfcf5cbd107de695970d5`. رأس المرشح الحالي وقت هذا التوثيق `9ed1559b6bd9b77225aeb5ed494d6e291365eac1`. مقارنة GitHub تؤكد أن الفرق عن `main` هو **72 مساراً: 7 معدلة و65 جديدة**، وأن الفرع متقدم ولا يتأخر عن `main`. رأس المرشح مبني مباشرة على `main` بصفته snapshot واحداً فوقه؛ لم يتم دمج PR إلى `main`.
+
+### CI على رأس Release Candidate الحالي
+
+الرأس `9ed1559b6bd9b77225aeb5ed494d6e291365eac1`:
+
+- Verify [46687808859](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687808859): **651/651، صفر فشل، صفر تخطٍ**.
+- Dependency Audit [46687809507](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687809507): **`npm audit exit code: 0`**.
+- Build APK [46687809721](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46687809721): كان **قيد التنفيذ** عند آخر قراءة؛ لا تُسجل نتيجة بناء أو Manifest قبل اكتماله.
+
+### تحسين بوابة Android SDK
+
+أُضيفت متطلبات SDK إلى المدقق `scripts/verify-android-merged-manifest.py` واختباراته وWorkflow البناء:
+- الحد الأدنى المقبول في الـMerged Manifest: `minSdkVersion=24`.
+- المستهدف: `targetSdkVersion=36`.
+- بيانات APK من `aapt dump badging` يجب أن تثبت `compileSdkVersion=36`.
+- أضيفت حالات سلبية تتأكد أن المدقق يرفض minSdk 23 أو targetSdk 35.
+
+هذه الإضافة لم تغيّر منطق التطبيق؛ وهي جزء من الرأس الحالي الذي ينتظر نتيجة Build. لا تعتبر الشيفرة أو fixture وحدها دليلاً على أن Manifest الحزمة الناتجة اجتاز فعلياً؛ ذلك يثبته Build run أعلاه فقط إذا اكتمل بنجاح.
+
+### البوابات التي ما زالت تمنع Ready for production
+
+- اختبار Android فعلي على Android 7/API 24 على الأقل وجهاز حديث API 36، مع ربط الجهاز والنسخة وArtifact ID وSHA-256.
+- قياس Doze والإشعارات وساعة الإيقاف وPomodoro وإعادة التشغيل وForce Stop وDirect Boot على الحزمة المبنية من SHA نهائي.
+- حسم سياسة `allowBackup` و`dataExtractionRules` و`fullBackupContent` وسلوك بيانات WebView، ثم اختبار Backup/Restore فعلي.
+- مراجعة مبرر `FOREGROUND_SERVICE_SPECIAL_USE` وملاءمته لسياسات Google Play، والتحقق من صلاحيات exact alarms.
+- تدقيق Gradle/Maven/AndroidX وإنتاج SBOM؛ نجاح npm audit يخص شجرة npm فقط.
+- تنفيذ Release إنتاجي موقّع والتحقق من `apksigner` وبصمة شهادة الإنتاج و`debuggable=false`، وإنتاج AAB/فحص 16 KB عندما ينطبق مسار التوزيع والمكتبات الأصلية.
+- مراجعة قواعد حماية `main`: القراءة السابقة أظهرت صفر موافقات مطلوبة، وعدم اشتراط audit، وStrict checks غير مفعّل. لم تتغير هذه القواعد في هذا التنفيذ؛ أداة الاتصال المتاحة لم توفر عملية تحديث Ruleset.
+
+### القرار
+
+**HOLD — لا دمج ولا Release.** العمل انتقل من فروع متراكبة إلى PR مرشح واحد مبني مباشرة على main، واختبارات الوصول وChecklist أُدمجت في مسار التكامل. يبقى Build على الرأس الأخير والاختبار الميداني وسياسة الخصوصية والتوقيع وسلسلة Android gates شروطاً قبل إعلان الجاهزية الإنتاجية.
