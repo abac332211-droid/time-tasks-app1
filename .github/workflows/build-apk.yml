@@ -70,8 +70,9 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Configure native stopwatch clock and foreground service
-        run: python3 scripts/configure-android-stopwatch.py
+      - name: Configure native stopwatch clock and Android test toolchain
+        run: |
+          python3 scripts/configure-android-stopwatch.py
           python3 scripts/configure-android-test-toolchain.py
 
       - name: Align Android version with app sources
