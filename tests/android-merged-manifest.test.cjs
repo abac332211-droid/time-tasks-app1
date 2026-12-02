@@ -170,7 +170,12 @@ test('merged-manifest validator treats an omitted Release debuggable attribute a
   assert.equal(release.result.status, 0, release.result.stderr + release.result.stdout);
   assert.ok(release.report.includes('Debuggable (effective): false (explicit=false)'));
 
-  const explicitlyDebuggable = runValidator(t, manifest({ debuggable: 'true' }), {
+  const explicitlyDebuggable = runValidator(t, manifest({
+    packageName: 'com.abac332211.timetasks',
+    versionName: '2.9.1',
+    debuggable: 'true',
+    providerAuthority: 'com.abac332211.timetasks.fileprovider'
+  }), {
     packageName: 'com.abac332211.timetasks',
     versionName: '2.9.1',
     versionCode: '2009001',

@@ -1838,3 +1838,7 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 ### إصلاح نحوي أخير في اختبار Release
 - كشف تشغيل `46830594612` خطأ syntax في اختبار حالة `debuggable` الغائب؛ سقط قوس فتح كائن expected options أثناء تحديث fixture. لم ينفذ الاختبار ولا Gradle، لذلك لا يُعد هذا فشلاً في APK.
 - أعيد فتح كائن الخيارات وصُحح نص الخطأ المتوقع ليتطابق مع رسالة validator الجديدة. سيحسم تشغيل CI التالي صلاحية الاختبار والبناء.
+
+### توحيد هوية حالة Release المرفوضة
+- أثناء مراجعة سجل الاختبار النحوي، تأكدت أن حالة الرفض `debuggable=true` تحتاج هي الأخرى إلى نفس production package/version/FileProvider في fixture؛ وإلا قد يرفضها validator لسبب الهوية قبل الوصول إلى الشرط المقصود.
+- وحّدت fixture الرفض بهوية Release حتى يكون سبب الفشل الوحيد المتوقع هو `effective android:debuggable must be false`.
