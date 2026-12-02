@@ -1846,3 +1846,36 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 ### تنسيق قيمة explicit في تقرير Manifest
 - بعد إصلاح fixture، أصبح الاختبار الوحيد الفاشل (674/675) هو أن Python عرض boolean الخاص بـ`debuggableExplicit` بصيغة `False` بينما التقرير والاختبار يعتمدون صيغة `false` النصية.
 - وحّدت حقل التقرير إلى lowercase صراحةً؛ لم أغيّر نتيجة التحقق أو دلالات Android. يلزم CI جديد لإثبات نجاح جميع الاختبارات وفحص APK.
+
+---
+
+## تحقق نهائي على مرشح 2.9.1 — 2 ديسمبر 2026
+
+### الالتزام الذي فُحص
+- SHA الكود: `ebeb20e9ebc9f083b0437fc31d9524081a7010a8`؛ الفرع `codex/2.9.1-release-candidate-2026-12-01`؛ PR #57 إلى `main`.
+- Provenance في Artifact بناء APK يثبت `source_sha` و`pull_request_head_sha` بالقيمة نفسها، و`pull_request_base_sha=960d5286c70f8590feddfcf5cbd107de695970d5`.
+
+### نتائج CI المثبتة على SHA الكود نفسه
+- Verify PWA/Regression: تشغيل `46831292863` ناجح؛ 675 اختباراً ناجحاً، 0 فشل، 0 تخطٍ. اختبار Checklist مع `QuotaExceededError` نجح.
+- npm Dependency Audit: تشغيل `46831292884` ناجح؛ `npm audit exit code: 0`، وتقرير JSON يثبت 0 Critical و0 High و0 Moderate و0 Low.
+- Android SBOM/OSV: تشغيل `46831292917` ناجح؛ CycloneDX 1.6 فيه 197 مكوناً لجميع configurations و54 مكوناً في Release Runtime، ولا مكونات Runtime بلا إصدار أو `unspecified`. فحص OSV لRuntime أعاد 0 results.
+- Build APK: تشغيل `46831292889` ناجح؛ `assembleDebug` و`assembleRelease` غير الموقّع، والجرد، وفحص الصلاحيات، وManifest Debug، وManifest Release المستخرج من ملف `app-release-unsigned.apk`، وprovenance ورفع Artifact كلها نجحت.
+
+### نتائج Artifact الفعلية
+- Artifact `15580352963` (`time-tasks-app-apk`): يضم APK Debug وAPK Release غير الموقّع، وملفي Manifest validation، وSHA-256 و`build-provenance.json`.
+- Release Manifest: Result PASS؛ package `com.abac332211.timetasks`؛ version `2.9.1` / versionCode `2009001`؛ minSdk 24 وtargetSdk 36؛ effective debuggable=false (السمة غائبة ويطبق Android القيمة الافتراضية false)؛ FileProvider authority مطابق، exported=false وgrantUriPermissions=true؛ لا صلاحيات مطلوبة مفقودة أو restricted.
+- Debug Manifest: Result PASS؛ package منفصل `com.abac332211.timetasks.debug` وdebuggable=true المتوقعة في Debug.
+- SHA-256 لـRelease APK غير الموقّع: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`؛ تمت مطابقة digest مع محتوى APK داخل Artifact. SHA-256 لـDebug APK: `8e26a2588a11dbcb9533b5bbd0d9dada94683b5688b0293d1da836a3287eecb7`، ومطابق أيضاً.
+
+### نتائج التبعيات التي لا تزال تتطلب قراراً
+- تقرير OSV لجميع configurations يحتوي 16 سجلاً مميزاً للحزمة/الإصدار و83 نتيجة advisory: 2 Critical و37 High و40 Moderate و4 Low. هي نتائج نطاق أوسع من Release Runtime ولا تُصنف هنا كثغرات مثبتة داخل APK. تبقى بحاجة إلى triage حسب configuration، قابلية الوصول، الإصدار المعالج، المالك، والاستثناء إن وُجد.
+- جرد Release Runtime يحوي 54 مكوناً بهويات وإصدارات موثقة؛ OSV runtime = 0 results. هذا لا يلغي الحاجة إلى مراجعة واعية لنتائج نطاق البناء والاختبار.
+
+### سياسة النسخ الاحتياطي وحماية بيانات المستخدم
+- Manifest Release الفعلي يصرّح `allowBackup=true`، ولا يحدد `fullBackupContent` ولا `dataExtractionRules`. لم أغيّر ذلك حتى لا أفرض سياسة نسخ/استعادة قد تحذف أو تستبعد بيانات المستخدم دون قرار منتج واضح. يلزم تحديد ما ينبغي نسخه وما يجب استبعاده، ثم اختبار Backup/Restore على جهاز Android مع بيانات فعلية قبل قرار الإنتاج.
+
+### حدود هذا الإثبات والقرار
+- APK Release المنشأ هنا غير موقّع عمداً؛ لم تُستخدم مفاتيح أو أسرار توقيع، ولم يُشغّل سير Release المحمي الذي يعمل على `main` فقط. أضيف إلى ذلك السير فحص Manifest من APK Release الموقّع واختبار عقد له، لكن يلزم تنفيذ ذلك السير على المسار المحمي للتحقق النهائي من APK الموقّع.
+- لا يوجد إثبات اختبار جهاز Android فعلي في هذه الدورة، ولا مراجعة مستقلة بشرية على SHA النهائي. مراجعة PR الحالية `COMMENTED / HOLD` وليست موافقة.
+- القرار: إبقاء PR #57 Draft وعدم الدمج أو النشر. الخطوات المانعة التالية: فرز 83 نتيجة build/test، تحديد سياسة Backup/Restore صراحةً، مراجعة بشرية مستقلة، واختبار Android ميداني، ثم فحص Release موقّع على المسار المحمي.
+- لا تغيير على `main`: بقي عند `960d5286c70f8590feddfcf5cbd107de695970d5` وقت إعداد هذا السجل.
