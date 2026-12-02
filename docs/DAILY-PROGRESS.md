@@ -1772,3 +1772,29 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - لا تُسجل بوابة npm على أنها خضراء قبل نجاح `npm ci` و`npm audit --audit-level=low` على SHA الجديد.
 - لا يُعلن توافق Android حتى ينجح Build APK على SHA ذاته.
 - تبقى ملاحظات SBOM P1 ومراجعة Manifest للـRelease والمراجعة البشرية المستقلة واختبار الهاتف بوابات منفصلة؛ لا يغلقها هذا التغيير.
+
+
+---
+
+## هوية مكونات Runtime SBOM واختبار OSV مرجعي — 2 ديسمبر 2026
+
+### السبب
+- Artifact `15575484004` على SHA `5c541ed1...` أثبت أن أربع وحدات محلية بقيت بإصدار `unspecified`، لذلك لم تكن نتيجة OSV runtime الفارغة دليلاً كافياً على تغطية هذه المكونات.
+
+### التغيير في المرشح
+- أضيف `scripts/normalize-android-sbom.py` لمعالجة تقريري CycloneDX بصيغتي JSON وXML بعد توليدهما وقبل التحقق والفحص.
+- الوحدات `capacitor-android` و`capacitor-app` و`capacitor-local-notifications` تُطابق أسماء npm وإصداراتها الفعلية من `package-lock.json`، وتحوّل PURLs إلى نوع npm وإلى scope/name الصحيحين.
+- وحدة `capacitor-cordova-android-plugins` لا تُعامل كحزمة منشورة. يُعرّفها normalizer كـPURL generic خاص بالمشروع، بإصدار التطبيق `2.9.1` وsource SHA المقروء من provenance، مع property `generated=true` ومصدر الهوية.
+- تُحدّث مراجع `bom-ref` وروابط `dependencies` في JSON وXML معاً. يتوقف التطبيع إذا غابت أي وحدة متوقعة أو بقي أي مكون بلا إصدار/بـ`unspecified`.
+- أضيف اختبار fixture يشغّل normalizer على SBOM اصطناعي، ويتحقق من PURLs والإصدارات ومراجع التبعية في المخرجين JSON/XML.
+
+### إثبات قدرة OSV على المطابقة
+- أضيف `tests/fixtures/android-osv-identity-fixture.cdx.json` وفيه `lodash@4.17.20` مع PURL npm معروف.
+- Workflow يستخدم نفس OSV-Scanner المثبت لمسح fixture، ثم يفرض اكتشاف `GHSA-35jh-r3h4-6jhm` للحزمة والإصدار المحددين. فشل المسح المتوقع بسبب advisory لا يُتجاهل: تُحمّل النتيجة ويجب أن ينجح assertion في العثور على advisory بالضبط.
+- هذا fixture يختبر مسار الهوية والمطابقة، ولا يُعد دليلاً على خلو Runtime SBOM الفعلي من كل الثغرات.
+
+### حالة التحقق
+- هذه التعديلات أُضيفت بعد نجاح Verify 665/665، وnpm audit بصفر نتائج، ونجاح Build APK وOSV runtime صفر على SHA `5c541ed1...`.
+- لا تُنقل تلك النتائج إلى الرأس الحالي؛ يجب إعادة جميع الفحوص بعد التعديلات الحالية، ثم فحص Artifact SBOM والتحقق من عدم وجود `unspecified` ومن نجاح fixture.
+- تبقى 16 سجلاً vulnerable في build/test scope بحاجة إلى triage، كما تبقى مراجعة Manifest لـAPK Release الحقيقي واختبار Android الميداني والمراجعة المستقلة بوابات منفصلة.
+
