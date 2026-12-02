@@ -170,6 +170,41 @@ jobs:
           sha256sum android/app/build/reports/cyclonedx/all-configurations.cdx.json | tee android-sbom-all-configurations-sha256.txt
           sha256sum android/app/build/reports/cyclonedx/runtime.cdx.json | tee android-sbom-runtime-sha256.txt
 
+      - name: Scan a known vulnerable npm component as an OSV identity regression fixture
+        id: osvIdentityFixture
+        uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5
+        with:
+          scan-args: |
+            --format=json
+            --output-file=android-osv-identity-fixture.json
+            -L tests/fixtures/android-osv-identity-fixture.cdx.json
+        continue-on-error: true
+
+      - name: Require OSV to identify the known vulnerable fixture
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path("android-osv-identity-fixture.json")
+          if not report.is_file():
+              raise SystemExit("OSV identity fixture report was not produced")
+          data = json.loads(report.read_text(encoding="utf-8"))
+          matches = []
+          for result in data.get("results", []):
+              for package in result.get("packages", []):
+                  identity = package.get("package", {})
+                  if identity.get("name") == "lodash" and identity.get("version") == "4.17.20":
+                      for vulnerability in package.get("vulnerabilities", []):
+                          if vulnerability.get("id") == "GHSA-35jh-r3h4-6jhm":
+                              matches.append(vulnerability["id"])
+          if not matches:
+              raise SystemExit("OSV did not report GHSA-35jh-r3h4-6jhm for lodash@4.17.20")
+          print("OSV identity fixture: PASS (lodash@4.17.20 -> GHSA-35jh-r3h4-6jhm)")
+          PY
+
       - name: Scan all-configuration Android dependency inventory with pinned OSV-Scanner
         id: osvAllConfigurations
         uses: google/osv-scanner-action/osv-scanner-action@0e457b42d0120153c352875e9b758b1e5c58c7e5 # v2.7.1
