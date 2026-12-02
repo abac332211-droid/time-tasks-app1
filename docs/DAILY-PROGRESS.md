@@ -1938,10 +1938,16 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - Added a regression suite for test/UTP scope, selected module/version alignment, idempotency, drift refusal, and workflow integration; registered it in `npm test`.
 
 ### Acceptance criteria and status
-- Pending: Verify PWA suite passes on the new SHA.
-- Pending: npm audit remains at 0 vulnerabilities.
+- Pending: Verify PWA suite passes on the latest corrected workflow/test SHA.
+- npm audit on the initial alignment SHA `d82f559e327e44b507a83da52dd4421fa56ae9fc` completed successfully: Artifact `15585155047`, 98 packages, 0 info/low/moderate/high/critical vulnerabilities. Re-run remains required on the latest corrected SHA.
 - Pending: Android SBOM shows the proposed resolved test-tool versions and OSV removes the 16 affected package/version records (or provides exact residuals for follow-up).
 - Pending: release-runtime SBOM stays at 54 components with no unversioned components and runtime OSV remains at zero.
 - Pending: Debug and unsigned Release APK build, merged Manifest validation, dependency reports and provenance pass on the same SHA.
 - This is an isolated build/test dependency experiment. Do not mark the 83 occurrences or 42 GHSAs closed until the post-change artifact proves the exact result.
 - Decision remains HOLD. No merge, signed release, or publication has occurred.
+
+
+### Workflow contract correction
+- Review of the generated workflow YAML found that the new configure command had been inserted under a scalar `run:` value in Build APK. Corrected it to a block `run: |` with two explicit shell lines, and tightened the workflow contract test to require this form.
+- The test assertion itself had an over-escaped regular expression; replaced it with a valid multiline regular expression before accepting Verify results.
+- These corrections are on a follow-up commit. Results from the previous SHA are not treated as proof for the corrected latest SHA.

@@ -71,7 +71,7 @@ test('all Android build and SBOM workflows install the reviewed test-tool alignm
     assert.ok(add >= 0 && add < configure && configure < sync,
       relative + ' must configure generated Android Gradle before Capacitor sync and build');
     if (relative.endsWith('build-apk.yml')) {
-      assert.match(workflow, /run:\\s*\\|\\s*\\n\\s+python3 scripts\\/configure-android-stopwatch\\.py\\s*\\n\\s+python3 scripts\\/configure-android-test-toolchain\\.py/);
+      assert.match(workflow, /run:\s*\|\s*\n\s+python3 scripts\/configure-android-stopwatch\.py\s*\n\s+python3 scripts\/configure-android-test-toolchain\.py/);
     }
   }
 });
