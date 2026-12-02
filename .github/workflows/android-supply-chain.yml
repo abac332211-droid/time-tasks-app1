@@ -116,6 +116,15 @@ jobs:
           test -s app/build/reports/cyclonedx/runtime.cdx.json
           test -s app/build/reports/cyclonedx/runtime-bom.xml
 
+      - name: Normalize Capacitor local component identities in CycloneDX SBOMs
+        run: |
+          set -euo pipefail
+          python3 scripts/normalize-android-sbom.py \
+            --report-dir android/app/build/reports/cyclonedx \
+            --package-json package.json \
+            --package-lock package-lock.json \
+            --provenance android-supply-chain-provenance.txt
+
       - name: Validate Android SBOM completeness
         run: |
           set -euo pipefail
@@ -141,6 +150,12 @@ jobs:
               components = bom.get("components") or []
               if not components:
                   raise SystemExit(f"{label} SBOM contains no dependency components")
+              unversioned = [
+                  item.get("name") for item in components
+                  if not item.get("version") or str(item.get("version")).strip().lower() == "unspecified"
+              ]
+              if unversioned:
+                  raise SystemExit(f"{label} SBOM contains unversioned components: {unversioned}")
               root_ref = component.get("bom-ref")
               dependency_refs = {entry.get("ref") for entry in (bom.get("dependencies") or [])}
               if not root_ref or root_ref not in dependency_refs:
