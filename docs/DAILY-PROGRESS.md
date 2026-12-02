@@ -1842,3 +1842,7 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 ### توحيد هوية حالة Release المرفوضة
 - أثناء مراجعة سجل الاختبار النحوي، تأكدت أن حالة الرفض `debuggable=true` تحتاج هي الأخرى إلى نفس production package/version/FileProvider في fixture؛ وإلا قد يرفضها validator لسبب الهوية قبل الوصول إلى الشرط المقصود.
 - وحّدت fixture الرفض بهوية Release حتى يكون سبب الفشل الوحيد المتوقع هو `effective android:debuggable must be false`.
+
+### تنسيق قيمة explicit في تقرير Manifest
+- بعد إصلاح fixture، أصبح الاختبار الوحيد الفاشل (674/675) هو أن Python عرض boolean الخاص بـ`debuggableExplicit` بصيغة `False` بينما التقرير والاختبار يعتمدون صيغة `false` النصية.
+- وحّدت حقل التقرير إلى lowercase صراحةً؛ لم أغيّر نتيجة التحقق أو دلالات Android. يلزم CI جديد لإثبات نجاح جميع الاختبارات وفحص APK.
