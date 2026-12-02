@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/2.9.1-release-candidate-2026-12-01
       - codex/v2.9.1-stability
       - codex/2.9.1-integrated-task-focus-cap8
       - codex/android-exact-alarm-issue-33
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches:
       - main
+      - codex/2.9.1-release-candidate-2026-12-01
       - codex/v2.9.1-stability
       - codex/security-npm-audit-2026-11-28
       - codex/2.9.1-integrated-task-focus-cap8

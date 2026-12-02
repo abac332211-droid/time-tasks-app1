@@ -3,9 +3,9 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2.9.1-integrated-task-focus-cap8, codex/android-exact-alarm-issue-33, codex/2.9.1-unified-cap8-candidate]
+    branches: [main, codex/2.9.1-release-candidate-2026-12-01, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2.9.1-integrated-task-focus-cap8, codex/android-exact-alarm-issue-33, codex/2.9.1-unified-cap8-candidate]
   pull_request:
-    branches: [main, codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1, codex/security-npm-audit-2026-11-28, codex/2.9.1-integrated-task-focus-cap8, codex/2.9.1-preproduction-hardening, codex/2.9.1-visual-lockfile-integration]
+    branches: [main, codex/2.9.1-release-candidate-2026-12-01, codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1, codex/security-npm-audit-2026-11-28, codex/2.9.1-integrated-task-focus-cap8, codex/2.9.1-preproduction-hardening, codex/2.9.1-visual-lockfile-integration]
 
 permissions:
   contents: read
@@ -98,6 +98,9 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Apply explicit Android Auto Backup policy
+        run: python3 scripts/configure-android-backup.py
+
       - name: Build APK
         working-directory: android
         run: |
@@ -144,6 +147,8 @@ jobs:
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
           RESOURCES="$("$AAPT" dump resources "$APK")"
           printf '%s\n' "$RESOURCES" | grep -q "timetasks_notification_v1"
+          printf '%s\n' "$RESOURCES" | grep -q "xml/backup_rules"
+          printf '%s\n' "$RESOURCES" | grep -q "xml/data_extraction_rules"
 
       - name: Export merged binary Android manifest for review
         run: |
@@ -188,6 +193,9 @@ jobs:
             --expected-version-code "$EXPECTED_VERSION_CODE" \
             --expected-min-sdk "24" \
             --expected-target-sdk "36" \
+            --expected-compile-sdk "36" \
+            --expected-debuggable "true" \
+            --strict-release-contract \
             --github-summary "$GITHUB_STEP_SUMMARY" \
             --report android-merged-manifest-validation.txt
           sha256sum "$APK" | tee android-apk-sha256.txt

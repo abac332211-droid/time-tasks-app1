@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/2.9.1-release-candidate-2026-12-01
       - codex/final-audit-fixes
       - codex/v2.9.0-stability
       - codex/v2.9.1-stability
@@ -25,6 +26,7 @@ on:
   pull_request:
     branches:
       - main
+      - codex/2.9.1-release-candidate-2026-12-01
       - codex/v2.9.1-stability
       - codex/pomodoro-integrity-engine
       - codex/pomodoro-integrity-writer-locking
