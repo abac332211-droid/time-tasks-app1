@@ -1829,3 +1829,8 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - أكد Manifest المستخرج في التشغيل الفاشل بقية المعطيات: package=`com.abac332211.timetasks`، version=`2.9.1`، minSdk=24، targetSdk=36، `allowBackup=true`، وFileProvider authority صحيح وغير مصدّر؛ الصلاحيات المطلوبة موجودة ولا توجد `USE_EXACT_ALARM`.
 - ملاحظة بيانات مهمة: `allowBackup=true`، وحقلا `fullBackupContent` و`dataExtractionRules` غير محددين في Manifest. هذا يعني أن Android يطبق سلوكه الافتراضي للنسخ الاحتياطي (الذي يشمل معظم ملفات التطبيق عند عدم تحديد قواعد). لم أغير سياسة النسخ أو الاستعادة؛ يتطلب تحديد ما يجب نسخه/استبعاده مراجعة واعية حتى لا تُفقد بيانات المستخدم.
 - نتيجة فحص Release في الرأس `253381dc...` فشلت بسبب قاعدة `debuggable` فقط؛ لم يُعتمد الرأس. يلزم إعادة CI على الالتزام الذي يحمل هذا الإصلاح قبل اعتبار بوابة Manifest خضراء.
+
+### تصحيح بيانات اختبار Release الافتراضية
+- فشل أول تشغيل بعد التصحيح الدلالي في اختبارين من أصل 675: fixture لحالة غياب `debuggable` ظل يستخدم هوية Debug الافتراضية رغم أن validator استُدعي بهوية Release، كما ظل تأكيد التقرير يبحث عن تسمية الحقل السابقة. نجح 673 اختباراً.
+- وُحّدت هوية fixture (package/version/FileProvider authority) مع هوية Release المتوقعة، وحُدّث assertion ليطابق اسم الحقل الجديد `Debuggable (effective)`؛ لا يوجد تغيير في كود التطبيق أو سياسة Manifest.
+- لم يُعتبر فحص Release ناجحاً بعد؛ CI الجديد مطلوب لتأكيد ذلك على APK فعلي.
