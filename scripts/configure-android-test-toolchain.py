@@ -36,7 +36,7 @@ BLOCK = '\n'.join([
     '    }',
     '}',
     END_MARKER
-]).join('\n')
+])
 
 
 def configure(root: Path) -> bool:

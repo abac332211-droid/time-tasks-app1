@@ -1951,3 +1951,9 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - Review of the generated workflow YAML found that the new configure command had been inserted under a scalar `run:` value in Build APK. Corrected it to a block `run: |` with two explicit shell lines, and tightened the workflow contract test to require this form.
 - The test assertion itself had an over-escaped regular expression; replaced it with a valid multiline regular expression before accepting Verify results.
 - These corrections are on a follow-up commit. Results from the previous SHA are not treated as proof for the corrected latest SHA.
+
+
+### Corrected injection-block construction
+- The first CI attempt exposed a real defect in `configure-android-test-toolchain.py`: an accidental second `.join('\n')` was applied to the already joined string, yielding a newline-only `BLOCK` and leaving generated `android/build.gradle` unchanged while returning success.
+- Removed the trailing join call. The marker-guarded Gradle block is now expected to be written verbatim; regression tests check marker presence, selected versions, idempotency, and refusal to overwrite drift.
+- The failed attempt on SHA `9600e0c30f68e2069b4d93bb88cc7f1a8720fd95` is explicitly rejected as validation. A new CI cycle on the corrected SHA is required before accepting the dependency changes.
