@@ -72,6 +72,7 @@ jobs:
 
       - name: Configure native stopwatch clock and foreground service
         run: python3 scripts/configure-android-stopwatch.py
+          python3 scripts/configure-android-test-toolchain.py
 
       - name: Align Android version with app sources
         run: python3 scripts/configure-android-version.py

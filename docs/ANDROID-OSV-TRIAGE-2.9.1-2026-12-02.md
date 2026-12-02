@@ -6,12 +6,12 @@
 
 - المستودع: `abac332211-droid/time-tasks-app1`
 - الفرع: `codex/2.9.1-release-candidate-2026-12-01`
-- الرأس الذي فُحص: `393caa0204f746149073522557c8f628260c92b7`
+- الرأس الذي فُحص: `04175f017543d928b5e877719685e5602dfcfd58`
 - أساس PR #57: `main@960d5286c70f8590feddfcf5cbd107de695970d5`
-- تشغيل Android SBOM/OSV: [46832302037](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037)
-- Artifact: [15579858018](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037/artifacts/15579858018)
-- SHA-256 لأرشيف Artifact: `b079003bce8fa050b5cd6f84846319888dd3da96af4bdd6a81b6eaafa7c7e906`
-- Provenance داخل Artifact يربط `source_sha` بالرأس `393caa0204f746149073522557c8f628260c92b7`.
+- تشغيل Android SBOM/OSV: [46835901176](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037)
+- Artifact: [15582241598](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037/artifacts/15579858018)
+- SHA-256 لأرشيف Artifact: `fda552f54a63d60c90d5d47e38bd6f3f27af914586d69106ff6204cf07d4ddbb`
+- Provenance داخل Artifact يربط `source_sha` بالرأس `04175f017543d928b5e877719685e5602dfcfd58`.
 
 هذا الفرز مبني على ملفات CycloneDX وOSV الفعلية في Artifact، لا على ملخص Workflow وحده.
 
@@ -120,10 +120,21 @@ Manifest الفعلي في APK Release غير الموقع من التشغيل �
 
 - ملف الاختبار الميداني الحالي لـ2.9.1 في `docs/ANDROID-FIELD-TEST-2.9.1-REDMI-NOTE-10-5G.md` ما زال نموذجاً غير معبأ، ويطلب ربط الاختبار بـSHA وArtifact وWebView provider الفعليين.
 - يوجد تقرير يدوي سابق بتاريخ 25 نوفمبر 2026 لجهاز Redmi Note 10 5G Android 13، لكنه يخص SHA مختلفاً `31eb83c49acf08b6fcdd5b2ef12064909f7817fb` وعلى فرع آخر. وفيه كان اختبار Doze غير حاسم؛ لذلك لا يُنقل كاعتماد لهذا الرأس.
-- مراجعات PR #57 الحالية على SHA `393caa0204f746149073522557c8f628260c92b7` كلها `COMMENTED` من حساب مالك المستودع؛ لا توجد موافقة مستقلة `APPROVED`.
+- مراجعات PR #57 الحالية على SHA `04175f017543d928b5e877719685e5602dfcfd58` كلها `COMMENTED` من حساب مالك المستودع؛ لا توجد موافقة مستقلة `APPROVED`.
 
 ## 8. القرار
 
 **HOLD مستمر.** هذا السجل يصحح فهم نتائج OSV ويقترح مسار معالجة قابل للتحقق، لكنه لا يغلقها ولا يغيّر إعدادات التطبيق أو سياسة النسخ الاحتياطي.
 
 تبقى الموانع: إغلاق triage لكل build/test advisory، حسم واختبار Backup/Restore، اختبار هاتف مرتبط بالرأس والـAPK نفسيهما، مراجعة مستقلة على الرأس النهائي، ثم تشغيل Release الموقّع من `main` عبر البيئة المحمية فقط. لم تُستخدم أسرار توقيع، ولم يتغير `main`، ولم يتم الدمج أو الإصدار.
+
+
+## 9. Latest same-head build and audit confirmation — 2 December 2026
+
+The documentation-only follow-up `04175f017543d928b5e877719685e5602dfcfd58` was checked with four completed workflows, all on that exact head:
+- [Verify 46835901063](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901063): 675 passed, 0 failed, 0 skipped.
+- [npm audit 46835901157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901157): successful; the uploaded audit JSON reports 0 vulnerabilities across all severity levels.
+- [Android SBOM/OSV 46835901176](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176), Artifact [15582241598](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176/artifacts/15582241598): 197 all-configuration components, 54 runtime components, no unversioned runtime components, and `results=[]` in the release-runtime OSV file. Archive SHA-256: `fda552f54a63d60c90d5d47e38bd6f3f27af914586d69106ff6204cf07d4ddbb`.
+- [Build APK 46835901070](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070), Artifact [15581513240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070/artifacts/15581513240): Debug and unsigned Release builds completed; both merged-manifest validators passed. Unsigned Release APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
+
+These runs are the pre-alignment baseline, not evidence that the new dependency alignment has passed. The new candidate commit must complete the same gates again.

@@ -1911,3 +1911,37 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 ### حدود هذا التحديث
 - هذا تعديل توثيقي فقط على فرع PR #57، وليس معالجة فعلية للـ83 advisory.
 - لم تُستخدم أسرار توقيع أو تُنشأ نسخة إنتاج موقّعة؛ لم يتغير main.
+
+
+---
+
+## Android UTP / build-test dependency alignment experiment — 2 December 2026
+
+### Verified baseline immediately before the experiment
+- Candidate head: `04175f017543d928b5e877719685e5602dfcfd58`; PR #57 remains open/Draft and not merged. `main` remains `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- [Verify 46835901063](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901063): 675 passed, 0 failed, 0 skipped.
+- [npm audit 46835901157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901157): success; npm audit JSON reports 0 vulnerabilities across 98 packages.
+- [Android SBOM/OSV 46835901176](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176), Artifact [15582241598](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176/artifacts/15582241598): 197 all-configuration components; 54 release-runtime components; 16 vulnerable package/version records across 9 Maven coordinates and 42 distinct GHSA IDs; runtime OSV results are empty.
+- The 83 OSV occurrences are not 83 distinct advisories. Raw OSV occurrence severity totals are 2 Critical, 37 High, 40 Moderate, 4 Low; unique GHSA severity grouping is 1 Critical, 18 High, 21 Moderate, 2 Low.
+- [Build APK 46835901070](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070), Artifact [15581513240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070/artifacts/15581513240): assembleDebug and assembleRelease unsigned both succeeded; Debug and actual unsigned Release APK manifests both passed validation. Release unsigned APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
+- Android runtime OSV report contained no findings; npm audit JSON contained zero critical/high/moderate/low findings.
+
+### Dependency graph evidence
+- The vulnerable Netty versions were resolved through `grpc-netty@1.57.2` and `grpc-netty@1.69.1`, reachable from Android UTP test tooling; vulnerable Guava/Protobuf versions were likewise reached through `android-device-provider-*` and Android test-plugin host tooling.
+- The affected Gradle configurations are test/UTP toolchain configurations, not the `releaseRuntimeClasspath` scanned for the shipped APK. The experiment must keep that scope separation explicit.
+
+### Change being tested (not yet accepted until CI completes)
+- Added `scripts/configure-android-test-toolchain.py`. After `npx cap add android`, it injects a marker-protected, idempotent `resolutionStrategy.eachDependency` rule into the generated `android/build.gradle`.
+- The rule applies only to configuration names containing `test` or `utp`, and only aligns the affected tool families: Netty modules (excluding `netty-tcnative`) to `4.1.141.Final`; Guava to `33.8.0-jre`; Protobuf Java/Kotlin variants to `3.25.5`.
+- No rule is applied to release/runtime configurations; no app runtime dependency, Capacitor version, AGP version, application version, backup policy, or signing secret was changed.
+- Wired the script into Build APK, Android SBOM/OSV and protected signed-Release workflows before `npx cap sync android`.
+- Added a regression suite for test/UTP scope, selected module/version alignment, idempotency, drift refusal, and workflow integration; registered it in `npm test`.
+
+### Acceptance criteria and status
+- Pending: Verify PWA suite passes on the new SHA.
+- Pending: npm audit remains at 0 vulnerabilities.
+- Pending: Android SBOM shows the proposed resolved test-tool versions and OSV removes the 16 affected package/version records (or provides exact residuals for follow-up).
+- Pending: release-runtime SBOM stays at 54 components with no unversioned components and runtime OSV remains at zero.
+- Pending: Debug and unsigned Release APK build, merged Manifest validation, dependency reports and provenance pass on the same SHA.
+- This is an isolated build/test dependency experiment. Do not mark the 83 occurrences or 42 GHSAs closed until the post-change artifact proves the exact result.
+- Decision remains HOLD. No merge, signed release, or publication has occurred.

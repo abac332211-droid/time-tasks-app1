@@ -79,6 +79,7 @@ jobs:
           EOF
           npx cap add android
           python3 scripts/configure-android-stopwatch.py
+          python3 scripts/configure-android-test-toolchain.py
           python3 scripts/configure-android-version.py
           python3 scripts/configure-android-debug.py
           npx cap sync android
