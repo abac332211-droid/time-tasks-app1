@@ -127,11 +127,15 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         errors.append(f"android:allowBackup must be {str(expected_allow_backup).lower()}, got {allow_backup_raw!r}")
 
     debuggable_raw = android_attr(application, "debuggable")
-    debuggable = {"true": True, "false": False}.get(debuggable_raw)
+    # Android's documented default is false when android:debuggable is omitted.
+    # Keep the raw attribute separately to distinguish explicit and implicit false.
+    debuggable = {"true": True, "false": False}.get(
+        debuggable_raw, False if debuggable_raw is None else None
+    )
     if debuggable is None:
-        errors.append("application must explicitly set android:debuggable to true or false")
+        errors.append(f"android:debuggable has an invalid value: {debuggable_raw!r}")
     elif debuggable != expected_debuggable:
-        errors.append(f"android:debuggable must be {str(expected_debuggable).lower()}, got {debuggable_raw!r}")
+        errors.append(f"effective android:debuggable must be {str(expected_debuggable).lower()}, got {debuggable_raw!r}")
 
     full_backup_content = android_attr(application, "fullBackupContent")
     data_extraction_rules = android_attr(application, "dataExtractionRules")
@@ -223,7 +227,8 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         "allowBackup": allow_backup_raw,
         "fullBackupContent": full_backup_content,
         "dataExtractionRules": data_extraction_rules,
-        "debuggable": debuggable_raw,
+        "debuggable": str(debuggable).lower() if debuggable is not None else "invalid",
+        "debuggableExplicit": debuggable_raw is not None,
         "fileProviderAuthority": android_attr(file_provider, "authorities") if file_provider is not None else None,
         "fileProviderExported": android_attr(file_provider, "exported") if file_provider is not None else None,
         "fileProviderGrantUriPermissions": android_attr(file_provider, "grantUriPermissions") if file_provider is not None else None,
@@ -246,7 +251,7 @@ def render_report(report: dict[str, object]) -> str:
         f"- Foreground service: {report['foregroundService']} / {report['foregroundServiceType']} / exported={report['foregroundServiceExported']}",
         f"- Notification action receiver: {report['notificationActionReceiver']} / exported={report['notificationActionReceiverExported']}",
         f"- Backup policy: allowBackup={report['allowBackup']}, fullBackupContent={report['fullBackupContent'] or 'not set'}, dataExtractionRules={report['dataExtractionRules'] or 'not set'}",
-        f"- Debuggable: {report['debuggable']}",
+        f"- Debuggable (effective): {report['debuggable']} (explicit={report['debuggableExplicit']})",
         f"- FileProvider: authority={report['fileProviderAuthority']}, exported={report['fileProviderExported']}, grantUriPermissions={report['fileProviderGrantUriPermissions']}",
         f"- Missing required permissions: {report['missingPermissions']}",
         f"- Restricted permissions found: {report['forbiddenPermissions']}",

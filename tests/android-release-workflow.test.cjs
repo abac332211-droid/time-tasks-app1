@@ -44,6 +44,8 @@ test('PR-safe Build APK produces and validates a Release manifest without signin
   assert.ok(build.includes('verify-android-merged-manifest.py'));
   assert.ok(build.includes('--expected-debuggable "false"'));
   assert.ok(build.includes('--expected-package "com.abac332211.timetasks"'));
+  assert.ok(build.includes('application-debuggable'));
+  assert.ok(build.includes('if grep -Fxq "application-debuggable" <<< "$BADGING"; then'));
   assert.doesNotMatch(build, /ANDROID_KEYSTORE_BASE64/);
 });
 

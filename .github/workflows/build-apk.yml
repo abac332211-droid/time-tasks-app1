@@ -210,6 +210,14 @@ jobs:
           test -n "$APK_ANALYZER"
           test -x "$APK_ANALYZER"
           "$APK_ANALYZER" manifest print "$APK" > android-release-merged-manifest.xml
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING"
+          if grep -Fxq "application-debuggable" <<< "$BADGING"; then
+            echo "::error::Unsigned Release APK must not carry the application-debuggable flag."
+            exit 1
+          fi
           VERSION="$(node -p "require('./package.json').version")"
           IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
           EXPECTED_VERSION_CODE=$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))
