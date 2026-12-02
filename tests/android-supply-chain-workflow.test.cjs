@@ -232,5 +232,5 @@ test('Android supply-chain workflow normalizes local identities and validates a 
     'the pinned scanner must detect a known advisory before scanning the app BOMs');
   assert.match(workflow, /GHSA-35jh-r3h4-6jhm/);
   assert.match(workflow, /lodash.*4\.17\.20/);
-  assert.match(workflow, /unversioned SBOM components/);
+  assert.match(workflow, /SBOM contains unversioned components/);
 });
