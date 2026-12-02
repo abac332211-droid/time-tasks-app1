@@ -89,7 +89,7 @@ test('Capacitor CLI uses the patched tar 8.0.4 with its named extract API', asyn
   assert.equal(tar.version, '8.0.4');
   assert.equal(tar.resolved, 'https://registry.npmjs.org/tar/-/tar-8.0.4.tgz');
   assert.equal(tar.integrity,
-    'sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrLJP6/KE7U2hDpMcktnKLx3iPwcZQ==');
+    'sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==');
   assert.equal(tar.engines.node, '>=22');
   assert.deepEqual(tar.dependencies, undefined,
     'tar 8.0.4 ships without runtime dependencies');
