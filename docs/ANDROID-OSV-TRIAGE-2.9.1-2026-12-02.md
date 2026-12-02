@@ -8,8 +8,8 @@
 - الفرع: `codex/2.9.1-release-candidate-2026-12-01`
 - الرأس الذي فُحص: `04175f017543d928b5e877719685e5602dfcfd58`
 - أساس PR #57: `main@960d5286c70f8590feddfcf5cbd107de695970d5`
-- تشغيل Android SBOM/OSV: [46835901176](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037)
-- Artifact: [15582241598](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46832302037/artifacts/15579858018)
+- تشغيل Android SBOM/OSV: [46835901176](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176)
+- Artifact: [15582241598](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901176/artifacts/15582241598)
 - SHA-256 لأرشيف Artifact: `fda552f54a63d60c90d5d47e38bd6f3f27af914586d69106ff6204cf07d4ddbb`
 - Provenance داخل Artifact يربط `source_sha` بالرأس `04175f017543d928b5e877719685e5602dfcfd58`.
 

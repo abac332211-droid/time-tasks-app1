@@ -17,9 +17,9 @@ function fixture(t) {
   const app = path.join(android, 'app');
   fs.mkdirSync(app, { recursive: true });
   fs.writeFileSync(path.join(android, 'build.gradle'),
-    'allprojects { repositories { google(); mavenCentral() } }\\n');
+    'allprojects { repositories { google(); mavenCentral() } }\n');
   fs.writeFileSync(path.join(app, 'build.gradle'),
-    'plugins { id \\\"com.android.application\\\" }\\n');
+    'plugins { id "com.android.application" }\n');
   return { temp, gradle: path.join(android, 'build.gradle') };
 }
 
@@ -32,16 +32,16 @@ test('toolchain alignment is limited to Gradle test/UTP configurations and patch
   const result = run(f.temp);
   assert.equal(result.status, 0, result.stderr);
   const gradle = fs.readFileSync(f.gradle, 'utf8');
-  assert.equal((gradle.match(/BEGIN TIMETASKS BUILD\\/TEST TOOLCHAIN SECURITY ALIGNMENT/g) || []).length, 1);
-  assert.match(gradle, /normalized\\.contains\\(\\\"test\\\"\\) \\|\\| normalized\\.contains\\(\\\"utp\\\"\\)/);
-  assert.match(gradle, /candidateConfiguration\\.resolutionStrategy\\.eachDependency/);
-  assert.match(gradle, /group == \\\"io\\.netty\\\" && module\\.startsWith\\(\\\"netty-\\\"\\) && !module\\.startsWith\\(\\\"netty-tcnative\\\"\\)/);
-  assert.match(gradle, /details\\.useVersion\\(\\\"4\\.1\\.141\\.Final\\\"\\)/);
-  assert.match(gradle, /details\\.useVersion\\(\\\"33\\.8\\.0-jre\\\"\\)/);
-  assert.match(gradle, /details\\.useVersion\\(\\\"3\\.25\\.5\\\"\\)/);
-  assert.match(gradle, /protobuf-kotlin-lite/);
-  assert.match(gradle, /!timeTasksIsTestOrUtpConfiguration\\(candidateConfiguration\\.name\\)/);
-  assert.doesNotMatch(gradle, /resolutionStrategy\\.force/);
+  assert.equal(gradle.split('BEGIN TIMETASKS BUILD/TEST TOOLCHAIN SECURITY ALIGNMENT').length - 1, 1);
+  assert.ok(gradle.includes('normalized.contains("test") || normalized.contains("utp")'));
+  assert.ok(gradle.includes('candidateConfiguration.resolutionStrategy.eachDependency'));
+  assert.ok(gradle.includes('group == "io.netty" && module.startsWith("netty-") && !module.startsWith("netty-tcnative")'));
+  assert.ok(gradle.includes('details.useVersion("4.1.141.Final")'));
+  assert.ok(gradle.includes('details.useVersion("33.8.0-jre")'));
+  assert.ok(gradle.includes('details.useVersion("3.25.5")'));
+  assert.ok(gradle.includes('protobuf-kotlin-lite'));
+  assert.ok(gradle.includes('if (!timeTasksIsTestOrUtpConfiguration(candidateConfiguration.name))'));
+  assert.ok(!gradle.includes('resolutionStrategy.force'));
 });
 
 test('toolchain alignment is idempotent and refuses a drifted injected block', (t) => {
