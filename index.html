@@ -2416,6 +2416,9 @@ function _setupModalFocusTrap(cardElement) {
 }
 
 function showAlertModal(title, htmlText) {
+  // A failed Checklist save must not replace its editable draft with a generic alert.
+  // _requestChecklistDraftSave() reports the failure while keeping this modal retryable.
+  if (_checklistDraftSaveInProgress) return;
   const overlay = document.getElementById('customModalOverlay');
   const card = document.getElementById('modalCardElement');
   document.getElementById('modalTitle').textContent = title;
@@ -4137,6 +4140,7 @@ function loadData(options) {
 var _activeChecklistTaskId = null;
 var _draftChecklist = null;
 var _draftChecklistSession = null;
+var _checklistDraftSaveInProgress = false;
 
 function _cancelChecklistDraft(session) {
   if (session && _draftChecklistSession !== session) return false;
@@ -4188,9 +4192,11 @@ function _saveChecklistDraft(session) {
   });
   tasks = candidateTasks;
   var saved = false;
+  _checklistDraftSaveInProgress = true;
   try {
     saved = saveData() === true;
   } finally {
+    _checklistDraftSaveInProgress = false;
     if (!saved) tasks = originalTasks;
   }
   if (saved) _cancelChecklistDraft(session);

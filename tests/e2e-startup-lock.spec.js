@@ -2965,3 +2965,153 @@ test('V2 QuotaExceededError leaves a durable journal that recovers once after a 
     await closeBrowserContext(runtime);
   }
 });
+
+
+test('Checklist draft stays isolated and retryable after a real QuotaExceededError in Chromium', {
+  skip: chromium ? false : 'Playwright is installed only in the dedicated verify-pwa workflow'
+}, async () => {
+  const runtime = await startBrowserContext({ withoutPendingStopwatchTransaction: true });
+  let page;
+  try {
+    page = await runtime.context.newPage();
+    await page.goto(runtime.appUrl, { waitUntil: 'domcontentloaded' });
+    await waitForStartupSuccess(page);
+
+    const initial = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const task = main.tasks.find(row => row && row.id === 7011);
+      return {
+        raw: localStorage.getItem('timeTasksApp_v1'),
+        baselineRaw: window._mainStorageBaselineRaw,
+        baselineReady: window._mainStorageBaselineReady,
+        memoryTasksJson: JSON.stringify(tasks),
+        taskChecklist: task && task.checklist
+      };
+    });
+    assert.equal(initial.baselineReady, true);
+    assert.equal(initial.baselineRaw, initial.raw);
+    assert.equal(initial.taskChecklist, null);
+
+    await page.evaluate(() => openChecklistModal(7011));
+    await page.locator('#checklistAddInput').fill('بند اختبار Quota');
+    await page.locator('#checklistAddInput').press('Enter');
+    await page.waitForFunction(() => {
+      const session = window._draftChecklistSession;
+      return !!session
+        && Array.isArray(session.checklist)
+        && session.checklist.length === 1
+        && session.checklist[0].text === 'بند اختبار Quota'
+        && !!document.getElementById('modalSaveBtn');
+    }, null, { timeout: 10_000 });
+
+    const uncommitted = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const task = main.tasks.find(row => row && row.id === 7011);
+      return {
+        raw: localStorage.getItem('timeTasksApp_v1'),
+        baselineRaw: window._mainStorageBaselineRaw,
+        baselineReady: window._mainStorageBaselineReady,
+        memoryTasksJson: JSON.stringify(tasks),
+        taskChecklist: task && task.checklist,
+        draftText: window._draftChecklistSession.checklist[0].text
+      };
+    });
+    assert.equal(uncommitted.raw, initial.raw,
+      'editing a Checklist draft must not write the task record before explicit save');
+    assert.equal(uncommitted.baselineRaw, initial.baselineRaw,
+      'editing a Checklist draft must not advance the main-storage baseline');
+    assert.equal(uncommitted.baselineReady, true);
+    assert.equal(uncommitted.memoryTasksJson, initial.memoryTasksJson,
+      'editing a Checklist draft must not mutate the in-memory task array');
+    assert.equal(uncommitted.taskChecklist, null);
+    assert.equal(uncommitted.draftText, 'بند اختبار Quota');
+
+    await page.evaluate(() => {
+      window.__checklistQuotaNativeSetItem = Storage.prototype.setItem;
+      window.__checklistQuotaInjected = false;
+      window.__checklistQuotaErrorName = null;
+      Storage.prototype.setItem = function(key, value) {
+        if (String(key) === 'timeTasksApp_v1' && !window.__checklistQuotaInjected) {
+          window.__checklistQuotaInjected = true;
+          const error = new DOMException('Injected Checklist quota exhaustion', 'QuotaExceededError');
+          window.__checklistQuotaErrorName = error.name;
+          throw error;
+        }
+        return window.__checklistQuotaNativeSetItem.call(this, key, value);
+      };
+    });
+
+    await page.locator('#modalSaveBtn').click();
+    await page.waitForFunction(() =>
+      window.__checklistQuotaInjected === true
+        && !!window._draftChecklistSession
+        && !!document.getElementById('modalSaveBtn'),
+    null, { timeout: 10_000 });
+
+    const failed = await page.evaluate(() => {
+      const main = JSON.parse(localStorage.getItem('timeTasksApp_v1'));
+      const task = main.tasks.find(row => row && row.id === 7011);
+      return {
+        raw: localStorage.getItem('timeTasksApp_v1'),
+        baselineRaw: window._mainStorageBaselineRaw,
+        baselineReady: window._mainStorageBaselineReady,
+        memoryTasksJson: JSON.stringify(tasks),
+        taskChecklist: task && task.checklist,
+        draftText: window._draftChecklistSession && window._draftChecklistSession.checklist[0].text,
+        errorName: window.__checklistQuotaErrorName,
+        editorPreserved: !!document.getElementById('modalSaveBtn'),
+        genericAlertShown: !!document.getElementById('modalOkBtn')
+      };
+    });
+    assert.equal(failed.errorName, 'QuotaExceededError');
+    assert.equal(failed.raw, initial.raw,
+      'a quota failure must not change the stored task record');
+    assert.equal(failed.baselineRaw, initial.baselineRaw,
+      'a quota failure must not advance the verified storage baseline');
+    assert.equal(failed.baselineReady, true);
+    assert.equal(failed.memoryTasksJson, initial.memoryTasksJson,
+      'a quota failure must roll back the in-memory task array');
+    assert.equal(failed.taskChecklist, null);
+    assert.equal(failed.draftText, 'بند اختبار Quota',
+      'the failed save must preserve the same draft for retry');
+    assert.equal(failed.editorPreserved, true,
+      'the Checklist editor and its Save action must remain available');
+    assert.equal(failed.genericAlertShown, false,
+      'a generic alert must not replace the active Checklist editor');
+
+    await page.evaluate(() => {
+      Storage.prototype.setItem = window.__checklistQuotaNativeSetItem;
+    });
+    await page.locator('#modalSaveBtn').click();
+    await page.waitForFunction(() => {
+      const overlay = document.getElementById('customModalOverlay');
+      return !!overlay
+        && overlay.classList.contains('hidden')
+        && window._draftChecklistSession === null
+        && window._mainStorageBaselineReady === true
+        && window._mainStorageBaselineRaw === localStorage.getItem('timeTasksApp_v1');
+    }, null, { timeout: 10_000 });
+
+    const saved = await page.evaluate(() => {
+      const raw = localStorage.getItem('timeTasksApp_v1');
+      const main = JSON.parse(raw);
+      const task = main.tasks.find(row => row && row.id === 7011);
+      return {
+        raw,
+        baselineRaw: window._mainStorageBaselineRaw,
+        checklist: task && task.checklist
+      };
+    });
+    assert.equal(saved.baselineRaw, saved.raw);
+    assert.deepEqual(saved.checklist, [{ text: 'بند اختبار Quota', done: false }]);
+  } finally {
+    if (page) {
+      await page.evaluate(() => {
+        if (window.__checklistQuotaNativeSetItem) {
+          Storage.prototype.setItem = window.__checklistQuotaNativeSetItem;
+        }
+      }).catch(() => {});
+    }
+    await closeBrowserContext(runtime);
+  }
+});
