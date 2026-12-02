@@ -47,8 +47,10 @@ function manifest({
     + '" android:versionName="' + versionName + '">\n'
     + '  <uses-sdk android:minSdkVersion="' + minSdk + '" android:targetSdkVersion="' + targetSdk + '" />\n'
     + permissionXml + '\n'
-    + '  <application android:allowBackup="' + allowBackup + '" android:debuggable="' + debuggable + '">\n'
-    + '    <activity android:name=".MainActivity" android:exported="' + activityExported + '">'
+    + '  <application' + (allowBackup === null ? '' : ' android:allowBackup="' + allowBackup + '"')
+    + (debuggable === null ? '' : ' android:debuggable="' + debuggable + '"') + '>\n'
+    + '    <activity android:name=".MainActivity"'
+    + (activityExported === null ? '' : ' android:exported="' + activityExported + '"') + '>'
     + '<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter></activity>\n'
     + '    <provider android:name="androidx.core.content.FileProvider" android:authorities="' + providerAuthority + '"'
     + ' android:exported="' + providerExported + '" android:grantUriPermissions="' + providerGrantUriPermissions + '" />\n'
@@ -70,8 +72,9 @@ function runValidator(t, xml, expected = {}) {
   const reportPath = path.join(dir, 'report.md');
   fs.writeFileSync(xmlPath, xml, 'utf8');
   const result = spawnSync('python3', [
-    script, '--manifest', xmlPath, '--expected-package', PACKAGE,
-    '--expected-version-name', VERSION, '--expected-version-code', '2009001',
+    script, '--manifest', xmlPath, '--expected-package', expected.packageName || PACKAGE,
+    '--expected-version-name', expected.versionName || VERSION,
+    '--expected-version-code', String(expected.versionCode || '2009001'),
     '--expected-min-sdk', String(expected.minSdk || '24'), '--expected-target-sdk', String(expected.targetSdk || '36'),
     '--expected-allow-backup', expected.allowBackup || 'true',
     '--expected-debuggable', expected.debuggable || 'true',
@@ -144,7 +147,7 @@ test('merged-manifest validator rejects Android versions outside the approved su
 });
 
 test('merged-manifest validator enforces explicit backup and debuggable policy', (t) => {
-  const missingBackup = runValidator(t, manifest({ allowBackup: undefined }));
+  const missingBackup = runValidator(t, manifest({ allowBackup: null }));
   assert.equal(missingBackup.result.status, 1);
   assert.match(missingBackup.result.stderr, /allowBackup/);
   const unexpectedBackup = runValidator(t, manifest({ allowBackup: 'false' }));
@@ -168,7 +171,7 @@ test('merged-manifest validator requires a private FileProvider with the expecte
 });
 
 test('merged-manifest validator requires every intent-filter component to declare exported explicitly', (t) => {
-  const missing = runValidator(t, manifest({ activityExported: undefined }));
+  const missing = runValidator(t, manifest({ activityExported: null }));
   assert.equal(missing.result.status, 1);
   assert.match(missing.result.stderr, /MainActivity has an intent-filter but no explicit android:exported/);
 });
@@ -183,6 +186,9 @@ test('merged-manifest validator accepts production Release identity and rejects 
     providerAuthority: releaseAuthority
   });
   const { result, report } = runValidator(t, release, {
+    packageName: releasePackage,
+    versionName: '2.9.1',
+    versionCode: '2009001',
     allowBackup: 'true',
     debuggable: 'false',
     fileProviderAuthority: releaseAuthority
