@@ -14,20 +14,17 @@ gradle.projectsLoaded {
     if (appProject == null) {
         throw new GradleException('Android app project :app was not generated')
     }
-    File repositoryRoot = appProject.projectDir.parentFile.parentFile
-    File identitiesScript = new File(repositoryRoot, 'scripts/cyclonedx-local-projects.gradle')
-    if (!identitiesScript.isFile()) {
-        throw new GradleException("CycloneDX local identity script is missing: ${identitiesScript}")
-    }
-    appProject.apply from: identitiesScript
-    appProject.ext.assignTimeTasksLocalAndroidVersions(appProject)
-
+    appProject.group = 'com.abac332211'
+    appProject.version = '2.9.1'
     appProject.apply plugin: CyclonedxPlugin
+
     appProject.tasks.matching { task -> task.name == 'cyclonedxDirectBom' }.configureEach {
+        // Scan only the shipped release runtime graph, not test or build configurations.
         includeConfigs = ['releaseRuntimeClasspath']
         skipConfigs = ['implementationDependenciesMetadata']
         failOnUnresolvedDependencies = true
     }
+
     appProject.tasks.named('cyclonedxBom').configure {
         componentName = appProject.name
         componentVersion = appProject.version.toString()
