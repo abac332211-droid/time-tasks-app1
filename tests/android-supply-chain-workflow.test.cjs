@@ -214,7 +214,7 @@ test('Android SBOM identity normalizer maps pinned Capacitor npm sources and gen
 
     const normalizedXml = fs.readFileSync(path.join(reportDir, 'runtime-bom.xml'), 'utf8');
     assert.ok(normalizedXml.includes('pkg:npm/%40capacitor/android@8.6.3'));
-    assert.ok(normalizedXml.includes(generated.purl));
+    assert.ok(normalizedXml.includes(generated.purl.replace(/&/g, '&amp;')));
     assert.equal(normalizedXml.includes('@unspecified'), false);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
@@ -231,6 +231,6 @@ test('Android supply-chain workflow normalizes local identities and validates a 
   assert.ok(fixtureAt >= 0 && fixtureAt < actualScanAt,
     'the pinned scanner must detect a known advisory before scanning the app BOMs');
   assert.match(workflow, /GHSA-35jh-r3h4-6jhm/);
-  assert.match(workflow, /lodash.*4\\.17\\.20/);
+  assert.match(workflow, /lodash.*4\.17\.20/);
   assert.match(workflow, /unversioned SBOM components/);
 });
