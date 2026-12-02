@@ -1957,3 +1957,14 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - The first CI attempt exposed a real defect in `configure-android-test-toolchain.py`: an accidental second `.join('\n')` was applied to the already joined string, yielding a newline-only `BLOCK` and leaving generated `android/build.gradle` unchanged while returning success.
 - Removed the trailing join call. The marker-guarded Gradle block is now expected to be written verbatim; regression tests check marker presence, selected versions, idempotency, and refusal to overwrite drift.
 - The failed attempt on SHA `9600e0c30f68e2069b4d93bb88cc7f1a8720fd95` is explicitly rejected as validation. A new CI cycle on the corrected SHA is required before accepting the dependency changes.
+
+
+## Verified Android toolchain remediation — 2 December 2026
+
+- Code SHA `30ed6ce58026e75d99fe3c96fde484c21fcd9a7c` passed Verify [46841209626] (**678/678, 0 fail, 0 skipped**), npm audit [46841209792] (**98 packages, 0 vulnerabilities**), Android SBOM/OSV [46841209591], and Build APK [46841209771].
+- All-configurations SBOM: 180 components (baseline 197); OSV all-configurations `results=[]`. Release-runtime SBOM: 54 components, no missing/`unspecified` versions; OSV runtime `results=[]`.
+- Observed resolved tool versions in the generated SBOM: Netty `4.1.141.Final`, Guava `33.8.0-jre`, Protobuf Java/Kotlin `3.25.5`. The Gradle alignment applies only to configuration names containing `test` or `utp`.
+- Build APK Artifact [15584349255](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209771/artifacts/15584349255) contains Debug and unsigned Release APKs; both merged-manifest validators PASS. Release package/version: `com.abac332211.timetasks`, `2.9.1` / `2009001`, minSdk 24 / targetSdk 36, effective debuggable=false, no missing required or restricted permissions.
+- Unsigned Release APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`; Debug APK SHA-256: `f742f33be7e0b0283751064ab6f3402fb05a2c98ea6a9cc606c69a0ae46a3507`; APK Artifact SHA-256: `ca623403e34f7735b933bf015d64f25f9d4f2660af751836c62b3db06eb56b7d`.
+- Provenance confirms the above runs checked out the exact code SHA `30ed6ce...`; no signing secrets were used. The APK is unsigned and was not published.
+- HOLD remains: Release Manifest still has `allowBackup=true` and no `fullBackupContent` / `dataExtractionRules`; no current-SHA device backup/restore test, no independent APPROVED review, and no protected signed Release run. PR #57 remains Draft; main unchanged.

@@ -138,3 +138,20 @@ The documentation-only follow-up `04175f017543d928b5e877719685e5602dfcfd58` was 
 - [Build APK 46835901070](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070), Artifact [15581513240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46835901070/artifacts/15581513240): Debug and unsigned Release builds completed; both merged-manifest validators passed. Unsigned Release APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
 
 These runs are the pre-alignment baseline, not evidence that the new dependency alignment has passed. The new candidate commit must complete the same gates again.
+
+
+## 10. Post-alignment scan result — 2 December 2026
+
+On code SHA `30ed6ce58026e75d99fe3c96fde484c21fcd9a7c`, the all-configurations CycloneDX SBOM contained 180 components (baseline 197), and OSV `android-osv-all-configurations.json` returned `results=[]`. The release-runtime SBOM retained 54 components, no missing or `unspecified` versions, and runtime OSV also returned `results=[]`.
+
+The generated all-configuration SBOM shows Netty `4.1.141.Final`, Guava `33.8.0-jre`, and Protobuf Java/Kotlin `3.25.5`. These overrides are scoped to Gradle configuration names containing `test` or `utp`; runtime configurations were not targeted.
+
+Verification on the same code SHA:
+- Verify [46841209626](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209626): 678 pass / 0 fail / 0 skipped.
+- npm audit [46841209792](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209792): 0 findings across 98 packages.
+- Android SBOM/OSV [46841209591](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209591), Artifact [15585170913](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209591/artifacts/15585170913).
+- Build APK [46841209771](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209771), Artifact [15584349255](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46841209771/artifacts/15584349255): Debug and unsigned Release both built; actual merged Manifest validation passed for both.
+
+Release unsigned APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`. Debug APK SHA-256: `f742f33be7e0b0283751064ab6f3402fb05a2c98ea6a9cc606c69a0ae46a3507`.
+
+**Decision remains HOLD.** The 83 previous OSV occurrences / 42 unique GHSAs no longer appear in the current scan results; retain the baseline history, but do not treat this as a waiver of device testing or release policy. `allowBackup=true` remains without explicit extraction rules; real-device backup/restore, independent review, and protected signed Release validation are still required. No merge or release occurred.
