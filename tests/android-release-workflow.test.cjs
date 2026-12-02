@@ -40,10 +40,10 @@ test('signed Release verifies production signer and rejects debuggable APKs', ()
 test('PR-safe Build APK produces and validates a Release manifest without signing secrets', () => {
   const build = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-apk.yml'), 'utf8');
   assert.match(build, /assembleDebug assembleRelease/);
-  assert.match(build, /app-release-unsigned\\.apk/);
-  assert.match(build, /verify-android-merged-manifest\\.py/);
-  assert.match(build, /--expected-debuggable "false"/);
-  assert.match(build, /--expected-package "com\\.abac332211\\.timetasks"/);
+  assert.ok(build.includes('app-release-unsigned.apk'));
+  assert.ok(build.includes('verify-android-merged-manifest.py'));
+  assert.ok(build.includes('--expected-debuggable "false"'));
+  assert.ok(build.includes('--expected-package "com.abac332211.timetasks"'));
   assert.doesNotMatch(build, /ANDROID_KEYSTORE_BASE64/);
 });
 
@@ -54,10 +54,10 @@ test('signed Release validates the manifest decoded from the actual signed APK',
   const signature = workflow.indexOf('Verify APK signature, application identity, and certificate continuity');
   assert.ok(position < signature, 'manifest validation must run before the signed APK is accepted');
   const section = workflow.slice(position, signature);
-  assert.match(section, /app-release\\.apk/);
+  assert.ok(section.includes('app-release.apk'));
   assert.match(section, /manifest print/);
-  assert.match(section, /verify-android-merged-manifest\\.py/);
-  assert.match(section, /--expected-debuggable "false"/);
-  assert.match(section, /--expected-file-provider-authority/);
-  assert.match(workflow, /android-release-merged-manifest-validation\\.txt/);
+  assert.ok(section.includes('verify-android-merged-manifest.py'));
+  assert.ok(section.includes('--expected-debuggable "false"'));
+  assert.ok(section.includes('--expected-file-provider-authority'));
+  assert.ok(workflow.includes('android-release-merged-manifest-validation.txt'));
 });

@@ -194,19 +194,19 @@ test('merged-manifest validator accepts production Release identity and rejects 
     fileProviderAuthority: releaseAuthority
   });
   assert.equal(result.status, 0, result.stderr + result.stdout);
-  assert.match(report, /Package: com\\.abac332211\\.timetasks/);
+  assert.ok(report.includes('Package: com.abac332211.timetasks'));
   assert.match(report, /Debuggable: false/);
-  assert.match(report, /FileProvider: authority=com\\.abac332211\\.timetasks\\.fileprovider/);
+  assert.ok(report.includes('FileProvider: authority=com.abac332211.timetasks.fileprovider'));
 });
 
 test('Build APK workflow builds and validates the unsigned Release APK manifest', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-apk.yml'), 'utf8');
   assert.match(source, /assembleDebug assembleRelease/);
-  assert.match(source, /app-release-unsigned\\.apk/);
-  assert.match(source, /android-release-merged-manifest\\.xml/);
-  assert.match(source, /--expected-package "com\\.abac332211\\.timetasks"/);
-  assert.match(source, /--expected-debuggable "false"/);
-  assert.match(source, /--expected-file-provider-authority/);
+  assert.ok(source.includes('app-release-unsigned.apk'));
+  assert.ok(source.includes('android-release-merged-manifest.xml'));
+  assert.ok(source.includes('--expected-package "com.abac332211.timetasks"'));
+  assert.ok(source.includes('--expected-debuggable "false"'));
+  assert.ok(source.includes('--expected-file-provider-authority'));
 });
 
 test('Build APK workflow decodes and validates the merged manifest from the built APK', () => {
