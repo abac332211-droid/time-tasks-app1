@@ -147,6 +147,38 @@ jobs:
           chmod +x gradlew
           ./gradlew clean assembleRelease --no-daemon
 
+      - name: Decode and validate signed Release merged manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APK_ANALYZER="$(command -v apkanalyzer || true)"
+          if [[ -z "$APK_ANALYZER" || ! -x "$APK_ANALYZER" ]]; then
+            APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          fi
+          if [[ ! -x "$APK_ANALYZER" ]]; then
+            APK_ANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print -quit 2>/dev/null || true)"
+          fi
+          test -n "$APK_ANALYZER"
+          test -x "$APK_ANALYZER"
+          "$APK_ANALYZER" manifest print "$APK" > android-release-merged-manifest.xml
+          VERSION="${{ steps.version.outputs.version }}"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          EXPECTED_VERSION_CODE=$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))
+          python3 scripts/verify-android-merged-manifest.py \
+            --manifest android-release-merged-manifest.xml \
+            --expected-package "com.abac332211.timetasks" \
+            --expected-version-name "$VERSION" \
+            --expected-version-code "$EXPECTED_VERSION_CODE" \
+            --expected-min-sdk "24" \
+            --expected-target-sdk "36" \
+            --expected-allow-backup "true" \
+            --expected-debuggable "false" \
+            --expected-file-provider-authority "com.abac332211.timetasks.fileprovider" \
+            --github-summary "$GITHUB_STEP_SUMMARY" \
+            --report android-release-merged-manifest-validation.txt
+
       - name: Verify APK signature, application identity, and certificate continuity
         env:
           ANDROID_EXPECTED_CERT_SHA256: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 }}
@@ -256,4 +288,6 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/app-release.apk.sha256
             android-release-provenance.json
+            android-release-merged-manifest.xml
+            android-release-merged-manifest-validation.txt
           retention-days: 30

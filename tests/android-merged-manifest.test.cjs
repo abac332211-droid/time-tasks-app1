@@ -31,7 +31,13 @@ function manifest({
   serviceExported = 'false',
   receiverExported = 'false',
   serviceType = 'specialUse',
-  propertyValue = 'User-started focus and stopwatch timing with ongoing notification controls.'
+  propertyValue = 'User-started focus and stopwatch timing with ongoing notification controls.',
+  allowBackup = 'true',
+  debuggable = 'true',
+  providerAuthority = PACKAGE + '.fileprovider',
+  providerExported = 'false',
+  providerGrantUriPermissions = 'true',
+  activityExported = 'true'
 } = {}) {
   const permissionXml = [...PERMISSIONS, ...extraPermissions]
     .map(name => '<uses-permission android:name="android.permission.' + name + '" />').join('\n');
@@ -41,7 +47,11 @@ function manifest({
     + '" android:versionName="' + versionName + '">\n'
     + '  <uses-sdk android:minSdkVersion="' + minSdk + '" android:targetSdkVersion="' + targetSdk + '" />\n'
     + permissionXml + '\n'
-    + '  <application>\n'
+    + '  <application android:allowBackup="' + allowBackup + '" android:debuggable="' + debuggable + '">\n'
+    + '    <activity android:name=".MainActivity" android:exported="' + activityExported + '">'
+    + '<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter></activity>\n'
+    + '    <provider android:name="androidx.core.content.FileProvider" android:authorities="' + providerAuthority + '"'
+    + ' android:exported="' + providerExported + '" android:grantUriPermissions="' + providerGrantUriPermissions + '" />\n'
     + '    <service android:name=".StopwatchForegroundService" android:enabled="true"'
     + ' android:exported="' + serviceExported + '" android:foregroundServiceType="' + serviceType + '">\n'
     + '      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
@@ -53,7 +63,7 @@ function manifest({
     + '</manifest>\n';
 }
 
-function runValidator(t, xml) {
+function runValidator(t, xml, expected = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-merged-manifest-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const xmlPath = path.join(dir, 'AndroidManifest.xml');
@@ -62,7 +72,10 @@ function runValidator(t, xml) {
   const result = spawnSync('python3', [
     script, '--manifest', xmlPath, '--expected-package', PACKAGE,
     '--expected-version-name', VERSION, '--expected-version-code', '2009001',
-    '--expected-min-sdk', '24', '--expected-target-sdk', '36',
+    '--expected-min-sdk', String(expected.minSdk || '24'), '--expected-target-sdk', String(expected.targetSdk || '36'),
+    '--expected-allow-backup', expected.allowBackup || 'true',
+    '--expected-debuggable', expected.debuggable || 'true',
+    '--expected-file-provider-authority', expected.fileProviderAuthority || (PACKAGE + '.fileprovider'),
     '--report', reportPath
   ], { encoding: 'utf8' });
   return { result, report: fs.existsSync(reportPath) ? fs.readFileSync(reportPath, 'utf8') : '' };
@@ -128,6 +141,66 @@ test('merged-manifest validator rejects Android versions outside the approved su
   const wrongTarget = runValidator(t, manifest({ targetSdk: '35' }));
   assert.equal(wrongTarget.result.status, 1);
   assert.match(wrongTarget.result.stderr, /targetSdkVersion must be 36/);
+});
+
+test('merged-manifest validator enforces explicit backup and debuggable policy', (t) => {
+  const missingBackup = runValidator(t, manifest({ allowBackup: undefined }));
+  assert.equal(missingBackup.result.status, 1);
+  assert.match(missingBackup.result.stderr, /allowBackup/);
+  const unexpectedBackup = runValidator(t, manifest({ allowBackup: 'false' }));
+  assert.equal(unexpectedBackup.result.status, 1);
+  assert.match(unexpectedBackup.result.stderr, /allowBackup must be true/);
+  const debuggableRelease = runValidator(t, manifest({ debuggable: 'true' }), { debuggable: 'false' });
+  assert.equal(debuggableRelease.result.status, 1);
+  assert.match(debuggableRelease.result.stderr, /debuggable must be false/);
+});
+
+test('merged-manifest validator requires a private FileProvider with the expected authority', (t) => {
+  const exported = runValidator(t, manifest({ providerExported: 'true' }));
+  assert.equal(exported.result.status, 1);
+  assert.match(exported.result.stderr, /FileProvider.*exported/);
+  const grants = runValidator(t, manifest({ providerGrantUriPermissions: 'false' }));
+  assert.equal(grants.result.status, 1);
+  assert.match(grants.result.stderr, /grantUriPermissions/);
+  const wrongAuthority = runValidator(t, manifest({ providerAuthority: 'wrong.fileprovider' }));
+  assert.equal(wrongAuthority.result.status, 1);
+  assert.match(wrongAuthority.result.stderr, /FileProvider authority/);
+});
+
+test('merged-manifest validator requires every intent-filter component to declare exported explicitly', (t) => {
+  const missing = runValidator(t, manifest({ activityExported: undefined }));
+  assert.equal(missing.result.status, 1);
+  assert.match(missing.result.stderr, /MainActivity has an intent-filter but no explicit android:exported/);
+});
+
+test('merged-manifest validator accepts production Release identity and rejects debuggable Release output', (t) => {
+  const releasePackage = 'com.abac332211.timetasks';
+  const releaseAuthority = releasePackage + '.fileprovider';
+  const release = manifest({
+    packageName: releasePackage,
+    versionName: '2.9.1',
+    debuggable: 'false',
+    providerAuthority: releaseAuthority
+  });
+  const { result, report } = runValidator(t, release, {
+    allowBackup: 'true',
+    debuggable: 'false',
+    fileProviderAuthority: releaseAuthority
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(report, /Package: com\\.abac332211\\.timetasks/);
+  assert.match(report, /Debuggable: false/);
+  assert.match(report, /FileProvider: authority=com\\.abac332211\\.timetasks\\.fileprovider/);
+});
+
+test('Build APK workflow builds and validates the unsigned Release APK manifest', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'build-apk.yml'), 'utf8');
+  assert.match(source, /assembleDebug assembleRelease/);
+  assert.match(source, /app-release-unsigned\\.apk/);
+  assert.match(source, /android-release-merged-manifest\\.xml/);
+  assert.match(source, /--expected-package "com\\.abac332211\\.timetasks"/);
+  assert.match(source, /--expected-debuggable "false"/);
+  assert.match(source, /--expected-file-provider-authority/);
 });
 
 test('Build APK workflow decodes and validates the merged manifest from the built APK', () => {

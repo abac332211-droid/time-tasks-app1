@@ -1798,3 +1798,22 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - لا تُنقل تلك النتائج إلى الرأس الحالي؛ يجب إعادة جميع الفحوص بعد التعديلات الحالية، ثم فحص Artifact SBOM والتحقق من عدم وجود `unspecified` ومن نجاح fixture.
 - تبقى 16 سجلاً vulnerable في build/test scope بحاجة إلى triage، كما تبقى مراجعة Manifest لـAPK Release الحقيقي واختبار Android الميداني والمراجعة المستقلة بوابات منفصلة.
 
+
+---
+
+## فحص Manifest لنسخة Release الفعلية — 2 ديسمبر 2026
+
+### سبب الخطوة
+- ملاحظة P1 في مراجعة PR #57 بينت أن سير Debug وحده كان يفك Manifest من APK ويشغّل validator، بينما سير Release الموقّع كان يكتفي بفحوص الهوية والتوقيع والصلاحيات دون validator كامل لملف APK نفسه.
+- Artifact بناء الرأس `ab47fe87dae94ead1480848d1dbb020250a2bb78` كان يحتوي APK Debug فقط؛ لم يكن ذلك دليلاً على سلامة Manifest نسخة Release.
+
+### التغيير
+- CI الخاص بالفرع يبني الآن `assembleDebug` و`assembleRelease` في التشغيل نفسه، ويستخرج Manifest من `app-release-unsigned.apk` ثم يمرره إلى validator بهوية Release ومعايير `debuggable=false`.
+- سير Release المحمي يكرر التحقق من Manifest المستخرج من `app-release.apk` الموقّع قبل اجتياز فحوص التوقيع/الهوية النهائية، ويرفع التقرير مع Artifact.
+- توسع validator ليتحقق من سياسة `allowBackup` و`debuggable` المعلنة صراحةً، ووجود FileProvider خاص غير مصدّر مع `grantUriPermissions` وauthority المتوقع، وأن كل مكوّن يحوي intent-filter يعلن `android:exported` بوضوح.
+- أضيفت اختبارات للعقد والحالات السلبية وهوية Release. لم تُغيّر سياسة النسخ الاحتياطي الفعلية؛ القيم التي يتحقق منها الاختبار موثقة كما تظهر في الـAPK الحالي، مع إظهار `fullBackupContent` و`dataExtractionRules` في التقرير عند وجودهما.
+
+### حالة التحقق
+- هذا التعديل لم يُعتمد بعد. يجب نجاح `npm test`، وبناء Debug وRelease غير الموقّع، ثم مراجعة تقرير Manifest من Artifact على الرأس نفسه.
+- لم يُشغّل سير توقيع Release؛ فهو مقيد بفرع `main` والبيئة المحمية والأسرار. لا يوجد APK إنتاجي موقّع أو نشر نتيجة لهذا التغيير.
+- تبقى 83 نتيجة OSV في نطاق build/test (16 سجلاً للحزم/الإصدارات) بحاجة إلى triage، كما تبقى المراجعة المستقلة واختبار جهاز Android الفعلي بوابتين قبل أي قرار إنتاجي.

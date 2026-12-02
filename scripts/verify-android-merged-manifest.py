@@ -60,7 +60,9 @@ def parse_sdk_value(raw: str | None) -> int:
 
 def validate_manifest(manifest_path: Path, expected_package: str,
                       expected_version_name: str, expected_version_code: int,
-                      expected_min_sdk: int, expected_target_sdk: int):
+                      expected_min_sdk: int, expected_target_sdk: int,
+                      expected_allow_backup: bool, expected_debuggable: bool,
+                      expected_file_provider_authority: str):
     errors: list[str] = []
     root = ET.parse(manifest_path).getroot()
     package = root.get("package", "")
@@ -117,6 +119,55 @@ def validate_manifest(manifest_path: Path, expected_package: str,
     else:
         application = applications[0]
 
+    allow_backup_raw = android_attr(application, "allowBackup")
+    allow_backup = {"true": True, "false": False}.get(allow_backup_raw)
+    if allow_backup is None:
+        errors.append("application must explicitly set android:allowBackup to true or false")
+    elif allow_backup != expected_allow_backup:
+        errors.append(f"android:allowBackup must be {str(expected_allow_backup).lower()}, got {allow_backup_raw!r}")
+
+    debuggable_raw = android_attr(application, "debuggable")
+    debuggable = {"true": True, "false": False}.get(debuggable_raw)
+    if debuggable is None:
+        errors.append("application must explicitly set android:debuggable to true or false")
+    elif debuggable != expected_debuggable:
+        errors.append(f"android:debuggable must be {str(expected_debuggable).lower()}, got {debuggable_raw!r}")
+
+    full_backup_content = android_attr(application, "fullBackupContent")
+    data_extraction_rules = android_attr(application, "dataExtractionRules")
+    for attribute, value in (("fullBackupContent", full_backup_content),
+                             ("dataExtractionRules", data_extraction_rules)):
+        if value and value != "false" and not value.startswith("@xml/"):
+            errors.append(f"android:{attribute} must reference an @xml resource or be false, got {value!r}")
+
+    file_providers = [
+        element for element in application
+        if element.tag.rsplit("}", 1)[-1] == "provider"
+        and android_attr(element, "name") == "androidx.core.content.FileProvider"
+    ]
+    if len(file_providers) != 1:
+        errors.append(f"expected exactly one androidx.core.content.FileProvider, found {len(file_providers)}")
+        file_provider = file_providers[0] if file_providers else None
+    else:
+        file_provider = file_providers[0]
+    if file_provider is not None:
+        if android_attr(file_provider, "exported") != "false":
+            errors.append("androidx.core.content.FileProvider must explicitly set android:exported=\"false\"")
+        if android_attr(file_provider, "grantUriPermissions") != "true":
+            errors.append("androidx.core.content.FileProvider must explicitly set android:grantUriPermissions=\"true\"")
+        if android_attr(file_provider, "authorities") != expected_file_provider_authority:
+            errors.append(f"FileProvider authority must be {expected_file_provider_authority!r}, got {android_attr(file_provider, 'authorities')!r}")
+
+    for component in application:
+        component_type = component.tag.rsplit("}", 1)[-1]
+        if component_type not in {"activity", "activity-alias", "service", "receiver", "provider"}:
+            continue
+        intent_filters = [child for child in component
+                          if child.tag.rsplit("}", 1)[-1] == "intent-filter"]
+        if intent_filters and android_attr(component, "exported") not in {"true", "false"}:
+            component_name = android_attr(component, "name") or "<unnamed>"
+            errors.append(f"{component_type} {component_name} has an intent-filter but no explicit android:exported value")
+
     service_matches = [
         element for element in application
         if element.tag.rsplit("}", 1)[-1] == "service"
@@ -169,6 +220,13 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         "foregroundServiceExported": android_attr(service, "exported") if service is not None else None,
         "notificationActionReceiver": RECEIVER_NAME,
         "notificationActionReceiverExported": android_attr(receiver_matches[0], "exported") if len(receiver_matches) == 1 else None,
+        "allowBackup": allow_backup_raw,
+        "fullBackupContent": full_backup_content,
+        "dataExtractionRules": data_extraction_rules,
+        "debuggable": debuggable_raw,
+        "fileProviderAuthority": android_attr(file_provider, "authorities") if file_provider is not None else None,
+        "fileProviderExported": android_attr(file_provider, "exported") if file_provider is not None else None,
+        "fileProviderGrantUriPermissions": android_attr(file_provider, "grantUriPermissions") if file_provider is not None else None,
         "missingPermissions": missing,
         "forbiddenPermissions": forbidden,
         "result": "PASS" if not errors else "FAIL",
@@ -187,6 +245,9 @@ def render_report(report: dict[str, object]) -> str:
         f"- Android SDK: minSdk={report['minSdkVersion']}, targetSdk={report['targetSdkVersion']}",
         f"- Foreground service: {report['foregroundService']} / {report['foregroundServiceType']} / exported={report['foregroundServiceExported']}",
         f"- Notification action receiver: {report['notificationActionReceiver']} / exported={report['notificationActionReceiverExported']}",
+        f"- Backup policy: allowBackup={report['allowBackup']}, fullBackupContent={report['fullBackupContent'] or 'not set'}, dataExtractionRules={report['dataExtractionRules'] or 'not set'}",
+        f"- Debuggable: {report['debuggable']}",
+        f"- FileProvider: authority={report['fileProviderAuthority']}, exported={report['fileProviderExported']}, grantUriPermissions={report['fileProviderGrantUriPermissions']}",
         f"- Missing required permissions: {report['missingPermissions']}",
         f"- Restricted permissions found: {report['forbiddenPermissions']}",
         "- Merged permissions:",
@@ -204,13 +265,19 @@ def main() -> int:
     parser.add_argument("--expected-version-code", required=True, type=int)
     parser.add_argument("--expected-min-sdk", required=True, type=int)
     parser.add_argument("--expected-target-sdk", required=True, type=int)
+    parser.add_argument("--expected-allow-backup", required=True, choices=("true", "false"))
+    parser.add_argument("--expected-debuggable", required=True, choices=("true", "false"))
+    parser.add_argument("--expected-file-provider-authority", required=True)
     parser.add_argument("--github-summary", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
         errors, report = validate_manifest(args.manifest, args.expected_package,
                                            args.expected_version_name, args.expected_version_code,
-                                           args.expected_min_sdk, args.expected_target_sdk)
+                                           args.expected_min_sdk, args.expected_target_sdk,
+                                           args.expected_allow_backup == "true",
+                                           args.expected_debuggable == "true",
+                                           args.expected_file_provider_authority)
     except (OSError, ET.ParseError) as exc:
         print(f"Manifest validation could not read a valid XML manifest: {exc}", file=sys.stderr)
         return 2
