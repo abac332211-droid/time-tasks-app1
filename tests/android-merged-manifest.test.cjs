@@ -155,11 +155,11 @@ test('merged-manifest validator enforces explicit backup and debuggable policy',
   assert.match(unexpectedBackup.result.stderr, /allowBackup must be true/);
   const debuggableRelease = runValidator(t, manifest({ debuggable: 'true' }), { debuggable: 'false' });
   assert.equal(debuggableRelease.result.status, 1);
-  assert.match(debuggableRelease.result.stderr, /debuggable must be false/);
+  assert.match(debuggableRelease.result.stderr, /effective android:debuggable must be false/);
 });
 
 test('merged-manifest validator treats an omitted Release debuggable attribute as Android default false', (t) => {
-  const release = runValidator(t, manifest({ packageName: 'com.abac332211.timetasks', versionName: '2.9.1', debuggable: null, providerAuthority: 'com.abac332211.timetasks.fileprovider' }),
+  const release = runValidator(t, manifest({ packageName: 'com.abac332211.timetasks', versionName: '2.9.1', debuggable: null, providerAuthority: 'com.abac332211.timetasks.fileprovider' }), {
     packageName: 'com.abac332211.timetasks',
     versionName: '2.9.1',
     versionCode: '2009001',
