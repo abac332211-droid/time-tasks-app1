@@ -58,9 +58,89 @@ def parse_sdk_value(raw: str | None) -> int:
             return -1
 
 
+
+def local_name(element: ET.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
+
+
+def resource_reference(value: str | None) -> bool:
+    return bool(value) and value.startswith("@") and value not in ("@null", "@empty", "@false", "@true")
+
+
+def validate_release_contract(application: ET.Element, package: str, errors: list[str]) -> None:
+    if android_attr(application, "allowBackup") != "false":
+        errors.append("android:allowBackup must be false under the explicit Android backup policy")
+    if not resource_reference(android_attr(application, "fullBackupContent")):
+        errors.append("android:fullBackupContent must reference the legacy backup rules resource")
+    if not resource_reference(android_attr(application, "dataExtractionRules")):
+        errors.append("android:dataExtractionRules must reference the modern backup rules resource")
+
+    def find_components(kind: str, expected_name: str) -> list[ET.Element]:
+        return [node for node in application if local_name(node) == kind
+                and component_matches(android_attr(node, "name"), expected_name)]
+
+    for label, expected_name, authority_suffix in (
+        ("AndroidX FileProvider", "androidx.core.content.FileProvider", ".fileprovider"),
+        ("LocalNotificationsAssetProvider", "com.capacitorjs.plugins.localnotifications.LocalNotificationsAssetProvider", ".localnotifications.fileprovider"),
+    ):
+        providers = find_components("provider", expected_name)
+        if len(providers) != 1:
+            errors.append(f"expected exactly one {label}, found {len(providers)}")
+            continue
+        provider = providers[0]
+        if android_attr(provider, "exported") != "false":
+            errors.append(f"{label} must explicitly set android:exported=false")
+        if android_attr(provider, "grantUriPermissions") != "true":
+            errors.append(f"{label} must explicitly set android:grantUriPermissions=true")
+        expected_authority = package + authority_suffix
+        if android_attr(provider, "authorities") != expected_authority:
+            errors.append(f"{label} authorities must be {expected_authority!r}")
+        path_entries = [node for node in provider if local_name(node) == "meta-data"
+                        and android_attr(node, "name") == "android.support.FILE_PROVIDER_PATHS"]
+        if len(path_entries) != 1 or not resource_reference(android_attr(path_entries[0], "resource") if path_entries else None):
+            errors.append(f"{label} must declare exactly one FILE_PROVIDER_PATHS resource")
+
+    activities = [node for node in application if local_name(node) in ("activity", "activity-alias")
+                  and component_matches(android_attr(node, "name"), "MainActivity")]
+    if len(activities) != 1:
+        errors.append(f"expected exactly one MainActivity launcher, found {len(activities)}")
+    else:
+        activity = activities[0]
+        if android_attr(activity, "exported") != "true":
+            errors.append("MainActivity must explicitly set android:exported=true")
+        has_main = any(local_name(child) == "action" and android_attr(child, "name") == "android.intent.action.MAIN"
+                       for intent in activity if local_name(intent) == "intent-filter" for child in intent)
+        has_launcher = any(local_name(child) == "category" and android_attr(child, "name") == "android.intent.category.LAUNCHER"
+                          for intent in activity if local_name(intent) == "intent-filter" for child in intent)
+        if not (has_main and has_launcher):
+            errors.append("MainActivity must own the MAIN/LAUNCHER intent filter")
+
+    for component in application:
+        kind = local_name(component)
+        if kind not in ("activity", "activity-alias", "service", "receiver", "provider"):
+            continue
+        name = android_attr(component, "name")
+        exported = android_attr(component, "exported")
+        has_filter = any(local_name(child) == "intent-filter" for child in component)
+        if has_filter and exported not in ("true", "false"):
+            errors.append(f"{kind} {name!r} has an intent-filter without explicit android:exported")
+        if exported == "true":
+            is_main = kind in ("activity", "activity-alias") and component_matches(name, "MainActivity")
+            is_protected_profile_receiver = (
+                kind == "receiver"
+                and component_matches(name, "androidx.profileinstaller.ProfileInstallReceiver")
+                and android_attr(component, "permission") == "android.permission.DUMP"
+            )
+            if not (is_main or is_protected_profile_receiver):
+                errors.append(f"unexpected exported Android component: {kind} {name!r}")
+
+
 def validate_manifest(manifest_path: Path, expected_package: str,
                       expected_version_name: str, expected_version_code: int,
-                      expected_min_sdk: int, expected_target_sdk: int):
+                      expected_min_sdk: int, expected_target_sdk: int,
+                      expected_compile_sdk: int | None = None,
+                      expected_debuggable: bool | None = None,
+                      strict_release_contract: bool = False):
     errors: list[str] = []
     root = ET.parse(manifest_path).getroot()
     package = root.get("package", "")
@@ -82,6 +162,10 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         errors.append(f"minSdkVersion must be {expected_min_sdk}, got {min_sdk_raw!r}")
     if target_sdk != expected_target_sdk:
         errors.append(f"targetSdkVersion must be {expected_target_sdk}, got {target_sdk_raw!r}")
+    compile_sdk_raw = android_attr(root, "compileSdkVersion")
+    compile_sdk = parse_sdk_value(compile_sdk_raw)
+    if expected_compile_sdk is not None and compile_sdk != expected_compile_sdk:
+        errors.append(f"compileSdkVersion must be {expected_compile_sdk}, got {compile_sdk_raw!r}")
 
     if package != expected_package:
         errors.append(f"package must be {expected_package!r}, got {package!r}")
@@ -116,6 +200,13 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         application = applications[0] if applications else ET.Element("application")
     else:
         application = applications[0]
+
+    if expected_debuggable is True and android_attr(application, "debuggable") != "true":
+        errors.append("Debug APK must explicitly set android:debuggable=true")
+    if expected_debuggable is False and android_attr(application, "debuggable") == "true":
+        errors.append("Release APK must not be debuggable")
+    if strict_release_contract:
+        validate_release_contract(application, package, errors)
 
     service_matches = [
         element for element in application
@@ -163,6 +254,9 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         "versionCode": version_code_raw,
         "minSdkVersion": min_sdk_raw,
         "targetSdkVersion": target_sdk_raw,
+        "compileSdkVersion": compile_sdk_raw,
+        "debuggable": android_attr(application, "debuggable") or "false (platform default)",
+        "allowBackup": android_attr(application, "allowBackup"),
         "permissions": sorted(p for p in permissions if p),
         "foregroundService": SERVICE_NAME,
         "foregroundServiceType": android_attr(service, "foregroundServiceType") if service is not None else None,
@@ -184,7 +278,8 @@ def render_report(report: dict[str, object]) -> str:
         f"- Result: **{report['result']}**",
         f"- Package: {report['package']}",
         f"- Version: {report['versionName']} (versionCode {report['versionCode']})",
-        f"- Android SDK: minSdk={report['minSdkVersion']}, targetSdk={report['targetSdkVersion']}",
+        f"- Android SDK: compileSdk={report['compileSdkVersion']}, minSdk={report['minSdkVersion']}, targetSdk={report['targetSdkVersion']}",
+        f"- Application: debuggable={report['debuggable']}, allowBackup={report['allowBackup']}",
         f"- Foreground service: {report['foregroundService']} / {report['foregroundServiceType']} / exported={report['foregroundServiceExported']}",
         f"- Notification action receiver: {report['notificationActionReceiver']} / exported={report['notificationActionReceiverExported']}",
         f"- Missing required permissions: {report['missingPermissions']}",
@@ -204,13 +299,19 @@ def main() -> int:
     parser.add_argument("--expected-version-code", required=True, type=int)
     parser.add_argument("--expected-min-sdk", required=True, type=int)
     parser.add_argument("--expected-target-sdk", required=True, type=int)
+    parser.add_argument("--expected-compile-sdk", type=int)
+    parser.add_argument("--expected-debuggable", choices=("true", "false"))
+    parser.add_argument("--strict-release-contract", action="store_true")
     parser.add_argument("--github-summary", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
+        expected_debuggable = None if args.expected_debuggable is None else args.expected_debuggable == "true"
         errors, report = validate_manifest(args.manifest, args.expected_package,
                                            args.expected_version_name, args.expected_version_code,
-                                           args.expected_min_sdk, args.expected_target_sdk)
+                                           args.expected_min_sdk, args.expected_target_sdk,
+                                           args.expected_compile_sdk, expected_debuggable,
+                                           args.strict_release_contract)
     except (OSError, ET.ParseError) as exc:
         print(f"Manifest validation could not read a valid XML manifest: {exc}", file=sys.stderr)
         return 2
