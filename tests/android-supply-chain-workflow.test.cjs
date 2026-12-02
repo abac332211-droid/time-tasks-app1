@@ -10,6 +10,7 @@ const workflow = fs.readFileSync(path.join(root, '.github/workflows/android-supp
 const initScript = fs.readFileSync(path.join(root, 'scripts/cyclonedx-init.gradle'), 'utf8');
 const runtimeInitScript = fs.readFileSync(path.join(root, 'scripts/cyclonedx-runtime-init.gradle'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const packageLock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
 
 test('npm test registers both Android workflow contract suites', () => {
   assert.match(packageJson.scripts.test, /tests\/android-supply-chain-workflow\.test\.cjs/);
@@ -73,4 +74,27 @@ test('Android supply-chain workflow checks out the exact source SHA with read-on
 test('Android supply-chain workflow runs for main and the 2.9.1 release-candidate branch', () => {
   assert.match(workflow, /- main/);
   assert.match(workflow, /- codex\/2\.9\.1-release-candidate-2026-12-01/);
+});
+
+
+test('Capacitor CLI uses the patched tar 8.0.4 with its named extract API', async () => {
+  const cli = packageLock.packages['node_modules/@capacitor/cli'];
+  const tar = packageLock.packages['node_modules/tar'];
+
+  assert.equal(packageJson.devDependencies['@capacitor/cli'], '8.6.3');
+  assert.equal(cli.version, '8.6.3');
+  assert.equal(cli.dependencies.tar, '^7.5.3',
+    'the root override must be tested against the exact CLI dependency range');
+  assert.equal(packageJson.overrides.tar, '8.0.4');
+  assert.equal(tar.version, '8.0.4');
+  assert.equal(tar.resolved, 'https://registry.npmjs.org/tar/-/tar-8.0.4.tgz');
+  assert.equal(tar.integrity,
+    'sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrLJP6/KE7U2hDpMcktnKLx3iPwcZQ==');
+  assert.equal(tar.engines.node, '>=22');
+  assert.deepEqual(tar.dependencies, undefined,
+    'tar 8.0.4 ships without runtime dependencies');
+
+  const tarModule = await import('tar');
+  assert.equal(typeof tarModule.extract, 'function',
+    'the named extract export used by Capacitor CLI must remain available');
 });
