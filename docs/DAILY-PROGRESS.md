@@ -1425,3 +1425,8 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 - مراجعة ناتج CI الحالي أولاً. بعده، تنفيذ Native plugin مع `AtomicFile` وقفل كتابة مستقل وحد 10 MiB وقراءة تحقق، ثم اختبار استعادة مؤجلة مع معاينة واستيراد عبر مسار rollback الموجود. لا تضع علامة processed إلا بعد اكتمال الاستيراد والتحقق منه.
+### تصحيحات تدقيق إضافية قبل التحقق
+- نُقل `disableIfNoEncryptionCapabilities=true` إلى موضعه الصحيح داخل عنصر `<cloud-backup>` وفق صيغة Android الرسمية، بدلاً من جذر `<data-extraction-rules>`: [4120b33](https://github.com/abac332211-droid/time-tasks-app1/commit/4120b33c560757bba464e18823c9b0f4cdf7b288).
+- أضيف تأكيد اختبار لهذا الموضع: [bb8e345](https://github.com/abac332211-droid/time-tasks-app1/commit/bb8e345398fdf47a50f71b96a379950b26705fa8).
+- جرى تحديد `platform="ios"` صراحةً في `<cross-platform-transfer>`، مع اختبار النطاق: [99b90de](https://github.com/abac332211-droid/time-tasks-app1/commit/99b90dee488e8cce87d55903af6d1749cef38daf)، [dfe9b08](https://github.com/abac332211-droid/time-tasks-app1/commit/dfe9b085351b5dbe0eb1df62f036573cd343b64c).
+- هذه تصحيحات صياغة/اختبار على فرع الاستقرار، ولا تغيّر حقيقة أن التنفيذ الفعلي للـsnapshot والـrestore gate غير موجود بعد.
