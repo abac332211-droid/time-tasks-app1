@@ -41,8 +41,8 @@ def build_legacy_rules(encrypted_cloud_only: bool) -> str:
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
 def build_extraction_rules() -> str:
-    root = ET.Element("data-extraction-rules", {tag("disableIfNoEncryptionCapabilities"): "true"})
-    cloud = ET.SubElement(root, "cloud-backup")
+    root = ET.Element("data-extraction-rules")
+    cloud = ET.SubElement(root, "cloud-backup", {tag("disableIfNoEncryptionCapabilities"): "true"})
     ET.SubElement(cloud, "include", {tag("domain"): "file", tag("path"): BACKUP_PATH})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
