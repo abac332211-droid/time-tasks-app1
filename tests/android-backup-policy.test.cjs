@@ -29,10 +29,14 @@ function run(root) {
   return spawnSync('python3', [script, '--root', root], { encoding: 'utf8' });
 }
 function xml(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  const { DOMParser } = require('@xmldom/xmldom');
-  return new DOMParser({ errorHandler: { warning() {}, error: assert.fail, fatalError: assert.fail } })
-    .parseFromString(text, 'application/xml');
+  const code = 'import json,sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); '
+    + 'print(json.dumps({"root":r.tag,"attrs":r.attrib,"children":[{"tag":x.tag,"attrs":x.attrib} for x in r]}))';
+  const result = spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+function attr(node, name) {
+  return node.attrs['{' + ANDROID + '}' + name];
 }
 
 test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
@@ -41,28 +45,28 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.equal(result.status, 0, result.stderr);
 
   const base = xml(path.join(f.src, 'res/xml/backup_rules.xml'));
-  const baseExcludes = Array.from(base.getElementsByTagName('exclude'));
+  const baseExcludes = base.children.filter(x => x.tag === 'exclude');
   assert.equal(baseExcludes.length, domains.length);
-  assert.deepEqual(baseExcludes.map(x => x.getAttributeNS(ANDROID, 'domain')).sort(), [...domains].sort());
+  assert.deepEqual(baseExcludes.map(x => attr(x, 'domain')).sort(), [...domains].sort());
 
   const v28 = xml(path.join(f.src, 'res/xml-v28/backup_rules.xml'));
-  const includes = Array.from(v28.getElementsByTagName('include'));
+  const includes = v28.children.filter(x => x.tag === 'include');
   assert.equal(includes.length, 1);
-  assert.equal(includes[0].getAttributeNS(ANDROID, 'domain'), 'file');
-  assert.equal(includes[0].getAttributeNS(ANDROID, 'path'), 'timetasks/cloud-backup-v1.json');
-  assert.equal(includes[0].getAttributeNS(ANDROID, 'requireFlags'), 'clientSideEncryption');
+  assert.equal(attr(includes[0], 'domain'), 'file');
+  assert.equal(attr(includes[0], 'path'), 'timetasks/cloud-backup-v1.json');
+  assert.equal(attr(includes[0], 'requireFlags'), 'clientSideEncryption');
 
   const extraction = xml(path.join(f.src, 'res/xml/data_extraction_rules.xml'));
-  const cloud = extraction.getElementsByTagName('cloud-backup')[0];
-  assert.equal(cloud.getElementsByTagName('include').length, 1);
-  assert.equal(cloud.getElementsByTagName('include')[0].getAttributeNS(ANDROID, 'path'),
+  const cloud = extraction.children.find(x => x.tag === 'cloud-backup');
+  assert.equal(cloud.children.filter(x => x.tag === 'include').length, 1);
+  assert.equal(attr(cloud.children.find(x => x.tag === 'include'), 'path'),
     'timetasks/cloud-backup-v1.json');
   for (const mode of ['device-transfer', 'cross-platform-transfer']) {
-    const section = extraction.getElementsByTagName(mode)[0];
+    const section = extraction.children.find(x => x.tag === mode);
     assert.ok(section, 'missing ' + mode + ' deny section');
-    const excluded = Array.from(section.getElementsByTagName('exclude'));
+    const excluded = section.children.filter(x => x.tag === 'exclude');
     assert.equal(excluded.length, domains.length);
-    assert.deepEqual(excluded.map(x => x.getAttributeNS(ANDROID, 'domain')).sort(), [...domains].sort());
+    assert.deepEqual(excluded.map(x => attr(x, 'domain')).sort(), [...domains].sort());
   }
   const manifest = fs.readFileSync(path.join(f.src, 'AndroidManifest.xml'), 'utf8');
   assert.match(manifest, /android:fullBackupContent="@xml\/backup_rules"/);
