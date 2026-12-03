@@ -3421,7 +3421,7 @@ test('checklist draft stays isolated from persisted tasks until modal save', {
     const draftState = await page.evaluate(() => ({
       stored: localStorage.getItem('timeTasksApp_v1'),
       task: tasks.find(item => item.id === 7061),
-      modalVisible: !document.getElementById('modalOverlay').classList.contains('hidden')
+      modalVisible: !document.getElementById('customModalOverlay').classList.contains('hidden')
     }));
     assert.equal(draftState.stored, before,
       'editing a checklist draft must not persist main task storage before Save');
