@@ -1361,3 +1361,34 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### الخطوة التالية
 - تشغيل CI على هذا الرأس وفحص نتيجة الاختبار الجديد. إذا نجح، تنفيذ اختبار واحد لاحق لمسار فشل الحفظ دون تغيير كود الإنتاج عشوائياً.
 
+## تشغيل المنفذ اليومي — 3 ديسمبر 2026 (تصحيح اختبار Checklist)
+
+### الخطوة المنفذة
+- على فرع `codex/v2.9.1-stability`، عالجت فشل اختبار Chromium المضاف في خطوة Checklist السابقة. كان الاختبار يطلب العنصر `#modalOverlay` غير الموجود؛ ملف `index.html` ينشئ نافذة Checklist عبر `#customModalOverlay`.
+- صححت محدد DOM في الاختبار فقط. لم يتغير كود التطبيق أو سياسة النسخ أو ملفات Android.
+- الالتزام: [`24a3521ff6ac913e53bd8e95bcdd5d5439da5b94`](https://github.com/abac332211-droid/time-tasks-app1/commit/24a3521ff6ac913e53bd8e95bcdd5d5439da5b94)، الأب `f1a6e856bb0b3b2a3d5cb12cea9908f4f6da17e2`.
+
+### الملفات المتغيرة
+- `tests/multi-window-browser.test.cjs` — تغيير محدد DOM واحد من `modalOverlay` إلى `customModalOverlay`.
+- `docs/DAILY-PROGRESS.md` — هذا السجل.
+
+### التحقق على SHA `24a3521ff6ac913e53bd8e95bcdd5d5439da5b94`
+- Verify PWA / run [47045844702](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47045844702): **560/560 ناجحة، 0 فشل، 0 تخطٍّ**. سجل checkout يثبت تطابق SHA المتوقع والفعلِي؛ اختبار Checklist المحدد أصبح PASS.
+- Android Build / run [47045844608](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47045844608): بدأ البناء على SHA نفسه واجتاز خطوة regression في مسار build، لكنه كان لا يزال قيد التنفيذ عند إعداد هذا السجل؛ لا أسجل نجاح APK حتى ينتهي التشغيل وتنجح خطوات Manifest ورفع artifact.
+- npm Audit / run [47045844636](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47045844636): **فشل**. تقرير artifact [15688547925](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47043545090/artifacts/15688547925) على الأب السابق `f1a6e856...` بيّن 6 ثغرات في شجرة التبعيات: 2 Critical و1 High و3 Moderate؛ لم تُجرَ ترقية تبعيات في هذه الخطوة، وتظل معالجة npm Audit مستقلة ومفتوحة.
+- سبب الفشل السابق على `f1a6e856...` كان محدد DOM في الاختبار؛ Verify حينها 559/560، وبناء APK توقف قبل Gradle. هذا الالتزام يعالج ذلك الاختبار، ولا يعالج فشل npm Audit.
+
+### حالة الخطة والقيود
+- بقيت بوابة Android Auto Backup/Restore P0 غير محسومة: لا قرار معتمد يفصل Cloud Backup عن Device-to-Device Transfer، ولا إثبات لمسارات WebView LocalStorage الفعلية أو Backup/Restore على API 30 وما دون وAPI 31+.
+- اختبار Android الفعلي على APK من SHA النهائي، Release APK الموقع ومطابقة الشهادة، وAAB، والمراجعة المستقلة `APPROVED` ما زالت غير مثبتة.
+- PR #57 ما زال Open / Draft / Not merged على رأس مختلف `38847ae...`. مقارنة الفرعين تظهر تباعداً (42 التزاماً فريداً للمرشح و990 لفرع الاستقرار، merge base `0a4dcd13...`)؛ لم أنقل أو أدمج أي تغيير بينهما.
+- PR #4 ما زال Draft مرجعاً بصرياً حسب تعليق 1 ديسمبر؛ PR #6 مغلق دون دمج. لا توجد موافقة مستقلة جديدة على PR #57؛ المراجعات الأربع المسجلة COMMENTED فقط.
+- لم أغيّر `main` أو رقم الإصدار، ولم أدمج PR أو أنشر إصداراً أو أستخدم أسرار التوقيع.
+
+### الخطوة التالية
+- إكمال وفحص Build APK على SHA `24a3521...`، ثم معالجة npm Audit في خطوة مستقلة بعد مراجعة توافق `@capacitor/cli` وترقياته المقترحة، دون `--force` أو تغيير غير مدروس للـlockfile.
+- تظل سياسة النسخ والاختبارات الميدانية متوقفة على قرار مالك المنتج وتوفر جهاز Android؛ لا تغيّر قواعد Manifest أو مسارات WebView قبل ذلك القرار والاختبار.
+
+### المراجعة
+- لا توجد مراجعة مستقلة `APPROVED` مثبتة في GitHub لهذا الرأس؛ لا تُعد هذه المراجعة الذاتية بديلاً عنها.
+
