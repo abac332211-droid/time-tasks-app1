@@ -1,0 +1,97 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const script = path.join(__dirname, '..', 'scripts', 'configure-android-backup-policy.py');
+const ANDROID = 'http://schemas.android.com/apk/res/android';
+const domains = ['root', 'file', 'database', 'sharedpref', 'external',
+  'device_root', 'device_file', 'device_database', 'device_sharedpref'];
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-backup-policy-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = path.join(root, 'android', 'app');
+  const src = path.join(app, 'src', 'main');
+  fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(app, 'build.gradle'),
+    'android {\n namespace "com.abac332211.timetasks"\n}\n');
+  fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    + '  <application android:label="TimeTasks"><activity android:name=".MainActivity" /></application>\n'
+    + '</manifest>\n');
+  return { root, src };
+}
+function run(root) {
+  return spawnSync('python3', [script, '--root', root], { encoding: 'utf8' });
+}
+function xml(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const { DOMParser } = require('@xmldom/xmldom');
+  return new DOMParser({ errorHandler: { warning() {}, error: assert.fail, fatalError: assert.fail } })
+    .parseFromString(text, 'application/xml');
+}
+
+test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
+  const f = fixture(t);
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+
+  const base = xml(path.join(f.src, 'res/xml/backup_rules.xml'));
+  const baseExcludes = Array.from(base.getElementsByTagName('exclude'));
+  assert.equal(baseExcludes.length, domains.length);
+  assert.deepEqual(baseExcludes.map(x => x.getAttributeNS(ANDROID, 'domain')).sort(), [...domains].sort());
+
+  const v28 = xml(path.join(f.src, 'res/xml-v28/backup_rules.xml'));
+  const includes = Array.from(v28.getElementsByTagName('include'));
+  assert.equal(includes.length, 1);
+  assert.equal(includes[0].getAttributeNS(ANDROID, 'domain'), 'file');
+  assert.equal(includes[0].getAttributeNS(ANDROID, 'path'), 'timetasks/cloud-backup-v1.json');
+  assert.equal(includes[0].getAttributeNS(ANDROID, 'requireFlags'), 'clientSideEncryption');
+
+  const extraction = xml(path.join(f.src, 'res/xml/data_extraction_rules.xml'));
+  const cloud = extraction.getElementsByTagName('cloud-backup')[0];
+  assert.equal(cloud.getElementsByTagName('include').length, 1);
+  assert.equal(cloud.getElementsByTagName('include')[0].getAttributeNS(ANDROID, 'path'),
+    'timetasks/cloud-backup-v1.json');
+  for (const mode of ['device-transfer', 'cross-platform-transfer']) {
+    const section = extraction.getElementsByTagName(mode)[0];
+    assert.ok(section, 'missing ' + mode + ' deny section');
+    const excluded = Array.from(section.getElementsByTagName('exclude'));
+    assert.equal(excluded.length, domains.length);
+    assert.deepEqual(excluded.map(x => x.getAttributeNS(ANDROID, 'domain')).sort(), [...domains].sort());
+  }
+  const manifest = fs.readFileSync(path.join(f.src, 'AndroidManifest.xml'), 'utf8');
+  assert.match(manifest, /android:fullBackupContent="@xml\/backup_rules"/);
+  assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+});
+
+test('configuration is idempotent and replaces conflicting manifest attributes', (t) => {
+  const f = fixture(t);
+  const manifestPath = path.join(f.src, 'AndroidManifest.xml');
+  const manifest = fs.readFileSync(manifestPath, 'utf8').replace(
+    'android:label="TimeTasks"',
+    'android:label="TimeTasks" android:fullBackupContent="@xml/old" android:dataExtractionRules="@xml/old"');
+  fs.writeFileSync(manifestPath, manifest);
+  assert.equal(run(f.root).status, 0);
+  const once = fs.readFileSync(manifestPath, 'utf8');
+  assert.equal(run(f.root).status, 0);
+  assert.equal(fs.readFileSync(manifestPath, 'utf8'), once);
+  assert.equal((once.match(/android:fullBackupContent=/g) || []).length, 1);
+  assert.equal((once.match(/android:dataExtractionRules=/g) || []).length, 1);
+});
+
+test('rejects missing or ambiguous Android namespace without changing manifest', (t) => {
+  const f = fixture(t);
+  const gradle = path.join(f.root, 'android/app/build.gradle');
+  fs.writeFileSync(gradle, 'android { }\n');
+  const manifest = path.join(f.src, 'AndroidManifest.xml');
+  const before = fs.readFileSync(manifest, 'utf8');
+  const result = run(f.root);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /exactly one valid Android namespace/);
+  assert.equal(fs.readFileSync(manifest, 'utf8'), before);
+});
