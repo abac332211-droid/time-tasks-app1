@@ -65,6 +65,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   for (const mode of ['device-transfer', 'cross-platform-transfer']) {
     const section = extraction.children.find(x => x.tag === mode);
     assert.ok(section, 'missing ' + mode + ' deny section');
+    if (mode === 'cross-platform-transfer') assert.equal(section.attrs.platform, 'ios');
     const excluded = section.children.filter(x => x.tag === 'exclude');
     assert.equal(excluded.length, domains.length);
     assert.deepEqual(excluded.map(x => attr(x, 'domain')).sort(), [...domains].sort());
