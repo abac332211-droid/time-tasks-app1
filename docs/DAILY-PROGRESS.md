@@ -1968,3 +1968,16 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - Unsigned Release APK SHA-256: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`; Debug APK SHA-256: `f742f33be7e0b0283751064ab6f3402fb05a2c98ea6a9cc606c69a0ae46a3507`; APK Artifact SHA-256: `ca623403e34f7735b933bf015d64f25f9d4f2660af751836c62b3db06eb56b7d`.
 - Provenance confirms the above runs checked out the exact code SHA `30ed6ce...`; no signing secrets were used. The APK is unsigned and was not published.
 - HOLD remains: Release Manifest still has `allowBackup=true` and no `fullBackupContent` / `dataExtractionRules`; no current-SHA device backup/restore test, no independent APPROVED review, and no protected signed Release run. PR #57 remains Draft; main unchanged.
+
+
+## تدقيق سياسة Android Auto Backup — 3 ديسمبر 2026
+
+- راجعت Artifact `15584963313` الناتج من Build [46842279307] على الرأس `663a6c8f116bd740fe10298d672acae13aededfe`؛ Manifest Release الفعلي يصرح `allowBackup=true` ولا يحدد `fullBackupContent` أو `dataExtractionRules`. Manifest validation PASS لا يغلق سياسة النسخ؛ الفاحص يسجل الحالة الحالية فقط.
+- أثبتت مراجعة المصدر أن التطبيق يستخدم WebView و`localStorage` لبياناته، وأن تصدير JSON اليدوي يقرأ تحت قفل حصري مجموعات main/focusSessions/focusTimer/mentalInbox/thoughts/projects/focusSettings/notifications، ويرفض التصدير أثناء المعاملات/الاسترداد غير المحسوم.
+- توضح OWASP أن WebView profile يحتوي عادةً LocalStorage إضافة إلى Cookies وService Worker وغيرها. قواعد Android XML تعمل على مسارات ملفات، لا مفاتيح LocalStorage المفردة؛ استبعاد مجلد WebView بلا اختبار قد يحذف بيانات المستخدم الأساسية.
+- وثائق Android تتطلب قواعد `dataExtractionRules` لـAPI 31+ وقواعد `fullBackupContent` لـAPI 30 وما دون؛ وتسمح بالفصل بين cloud backup وdevice transfer. كما تنبه أن `allowBackup=false` لا يمنع D2D بالضرورة على جميع OEMs.
+- لم أغيّر Manifest أو سياسة النسخ. أضفت تقرير التصميم/الاختبار `docs/ANDROID-BACKUP-POLICY-REVIEW-2.9.1-2026-12-03.md`؛ يحصر بدائل السياسة ومصفوفة اختبار جهاز/Restore دون اختيار افتراضي قد يعرض بيانات المستخدم للفقد.
+- التحقق من الرأس البرمجي `663a6c8…`: Verify 46842279263 = 678/678، npm Audit 46842279332 = 98 حزمة و0 ثغرات، Android SBOM/OSV 46842279208 = 180 all-configurations / 54 runtime و`results=[]` في التقريرين، Build APK 46842279307 = Debug وunsigned Release وManifest validators PASS. Provenance يثبت تطابق SHA للرأس في كل Artifact.
+- Artifact Release APK: `15584963313`؛ SHA-256 للـRelease unsigned `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`. لا توقيع أو نشر.
+- ملاحظة التدقيق: مراجعة PR الأخيرة على الرأس `663a6c8…` حالة COMMENTED لا APPROVED؛ GitHub رفض REQUEST_CHANGES لأن صاحب الـPR لا يستطيع طلب تغييرات على PR نفسه. لا توجد مراجعة مستقلة معتمدة.
+- القرار: HOLD؛ PR #57 يبقى Draft، `main` لم يتغير. بوابات الاستكمال: اعتماد سياسة Backup/Restore واختبارها فعلياً على Android، مراجعة مستقلة على SHA نهائي، ثم التحقق من Release الموقع في مسار الإصدار المحمي.
