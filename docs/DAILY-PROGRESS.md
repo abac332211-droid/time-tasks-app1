@@ -1392,3 +1392,36 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### المراجعة
 - لا توجد مراجعة مستقلة `APPROVED` مثبتة في GitHub لهذا الرأس؛ لا تُعد هذه المراجعة الذاتية بديلاً عنها.
 
+
+## تشغيل المنفذ اليومي — 3 ديسمبر 2026 (تأسيس قواعد Android Auto Backup)
+
+### ما نُفّذ
+- أُضيف مولّد `scripts/configure-android-backup-policy.py` ليُنشئ قواعد النسخ في مشروع Android الذي يولّده Capacitor أثناء CI، بدلاً من إضافة ملفات Android يتيمة إلى جذر المستودع.
+- السياسة المولّدة:
+  - API 24–27: deny-all في قواعد النسخ القديمة.
+  - API 28–30: allowlist لملف واحد فقط `files/timetasks/cloud-backup-v1.json` مع شرط `clientSideEncryption`.
+  - API 31+: Cloud Backup للملف نفسه مع `disableIfNoEncryptionCapabilities=true`، وقواعد deny-all صريحة لكل نطاقات البيانات في `device-transfer` و`cross-platform-transfer`.
+- تُربط القواعد بـ`AndroidManifest.xml` عبر `fullBackupContent` و`dataExtractionRules`.
+- أضيف اختبار `tests/android-backup-policy.test.cjs` إلى `npm test`، وأضيف استدعاء المولّد إلى مساري Build Debug وSigned Release.
+
+### الالتزامات
+- مولّد السياسة: [a34ee85](https://github.com/abac332211-droid/time-tasks-app1/commit/a34ee85e764bbe6be8f3b92ba3cfa9210b6c7727)
+- اختبار القواعد: [fe24bd1](https://github.com/abac332211-droid/time-tasks-app1/commit/fe24bd1710c933a0e9757096849ea0ae6c88713d)
+- إصلاح استقلالية XML parser في الاختبار: [f3df355](https://github.com/abac332211-droid/time-tasks-app1/commit/f3df355cd2edc4751b47a051e6578dc8e3d47787)
+- إدخال الاختبار ضمن npm test: [406006c](https://github.com/abac332211-droid/time-tasks-app1/commit/406006cf3879a75dfaaee284212016c0c7b2e182)
+- دمج إعداد القواعد في Debug build: [1f08265](https://github.com/abac332211-droid/time-tasks-app1/commit/1f0826514ca529c9229060a4c87ec54e7aa7de7e)
+- دمج إعداد القواعد في Signed Release workflow: [630fa25](https://github.com/abac332211-droid/time-tasks-app1/commit/630fa25188bd59d3f891a27eccffd97264a84cf2)
+
+### حدود التنفيذ — لا تعتبر بوابة النسخ مكتملة
+- لم يُنشأ بعد ملف snapshot الفعلي أو Capacitor native plugin لكتابته ذرياً داخل `getFilesDir()/timetasks/`.
+- لم يُربط مسار `buildBackupObject()` و`_buildFocusTimerBackupSnapshot()` بالملف، ولم يُنفذ startup restore gate الذي يمنع النسخ الفارغ قبل معالجة النسخة المستعادة.
+- لذلك القواعد الحالية تسمح فقط بمسار ملف محدد إذا وُجد، لكنها لا تنشئ هذا الملف. هذا التغيير لا يفعّل استعادة LocalStorage ولا يثبت سلامة دورة النسخ/الاستعادة.
+- يجب التحقق على Android 8/9/10/11/12/16 QPR2 من قبول ملفات XML المولدة، خصوصاً `cross-platform-transfer` على إصدارات المنصة المختلفة، واختبار سلوك D2D على أجهزة فعلية ومصنّعين مختلفين قبل اعتبار المنع مثبتاً.
+- لم أغيّر `main` أو PR #57، ولم أدمج أو أنشر إصداراً.
+
+### التحقق
+- لم تُسجّل بعد نتيجة CI لهذا الرأس؛ يجب أن تنجح اختبارات XML ومشروع Android المولّد قبل الانتقال إلى تنفيذ الـnative bridge.
+- npm audit ما زال فاشلاً على الرؤوس السابقة بسبب ثغرات التبعيات المذكورة أعلاه؛ لم تُجرَ ترقية تبعيات في هذه الدفعة.
+
+### الخطوة التالية
+- مراجعة ناتج CI الحالي أولاً. بعده، تنفيذ Native plugin مع `AtomicFile` وقفل كتابة مستقل وحد 10 MiB وقراءة تحقق، ثم اختبار استعادة مؤجلة مع معاينة واستيراد عبر مسار rollback الموجود. لا تضع علامة processed إلا بعد اكتمال الاستيراد والتحقق منه.
