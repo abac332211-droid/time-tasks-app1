@@ -1370,7 +1370,7 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الملفات المتغيرة
 - `tests/multi-window-browser.test.cjs` — تغيير محدد DOM واحد من `modalOverlay` إلى `customModalOverlay`.
-- `docs/DAILY-PROGRESS.md` — هذا السجل.
+- `docs/DAILY-PROGRESS.md` — هذا السجل؛ آخر التزام توثيقي لهذا التحديث [`94dd2b480f91e3835957cb1144087590eafa2b3b`](https://github.com/abac332211-droid/time-tasks-app1/commit/94dd2b480f91e3835957cb1144087590eafa2b3b).
 
 ### التحقق على SHA `24a3521ff6ac913e53bd8e95bcdd5d5439da5b94`
 - Verify PWA / run [47045844702](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47045844702): **560/560 ناجحة، 0 فشل، 0 تخطٍّ**. سجل checkout يثبت تطابق SHA المتوقع والفعلِي؛ اختبار Checklist المحدد أصبح PASS.
@@ -1386,8 +1386,8 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - لم أغيّر `main` أو رقم الإصدار، ولم أدمج PR أو أنشر إصداراً أو أستخدم أسرار التوقيع.
 
 ### الخطوة التالية
-- إكمال وفحص Build APK على SHA `24a3521...`، ثم معالجة npm Audit في خطوة مستقلة بعد مراجعة توافق `@capacitor/cli` وترقياته المقترحة، دون `--force` أو تغيير غير مدروس للـlockfile.
-- تظل سياسة النسخ والاختبارات الميدانية متوقفة على قرار مالك المنتج وتوفر جهاز Android؛ لا تغيّر قواعد Manifest أو مسارات WebView قبل ذلك القرار والاختبار.
+- الخطوة الأعلى التالية في P0 هي الحصول على قرار مكتوب من مالك المنتج يحدد ما يُسمح بنسخه إلى Cloud Backup وما يُسمح بنقله عبر Device-to-Device Transfer وما يجب استثناؤه. لا تغيّر `allowBackup` أو قواعد XML أو تستبعد WebView قبل هذا القرار وإثبات مسارات LocalStorage واختبار Backup/Restore على أجهزة API 30 وما دون وAPI 31+.
+- بعد إغلاق قرار البيانات والاختبارات الميدانية، عالج npm Audit في خطوة مستقلة بعد مراجعة توافق ترقية `@capacitor/cli` إلى `8.6.3` (تغيير major)، دون `--force` أو تعديل غير مدروس للـlockfile.
 
 ### المراجعة
 - لا توجد مراجعة مستقلة `APPROVED` مثبتة في GitHub لهذا الرأس؛ لا تُعد هذه المراجعة الذاتية بديلاً عنها.
