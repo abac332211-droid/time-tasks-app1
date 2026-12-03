@@ -3375,3 +3375,70 @@ test('gap analytics use measured seconds consistently across weekly, type, and s
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test('checklist draft stays isolated from persisted tasks until modal save', {
+  skip: chromium ? false : 'Playwright is installed only in the dedicated CI browser step'
+}, async () => {
+  const server = createStaticServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const appUrl = 'http://127.0.0.1:' + server.address().port + '/';
+  let browserInstance;
+  try {
+    browserInstance = await chromium.launch({ headless: true });
+    const context = await browserInstance.newContext({ serviceWorkers: 'block' });
+    const initial = JSON.parse(JSON.stringify(seed));
+    initial.main.tasks = [{
+      id: 7061, name: 'Checklist draft isolation', type: 'معرفية', status: 'pending',
+      expected: 20, actual: 0, plannedDate: '2026-12-03', plannedTime: '',
+      completedAt: null, createdAt: Date.now(), projectId: null, priority: null,
+      recurrence: null, checklist: []
+    }];
+    await context.addInitScript((value) => {
+      if (localStorage.getItem('timeTasksApp_v1') === null)
+        localStorage.setItem('timeTasksApp_v1', JSON.stringify(value.main));
+      if (localStorage.getItem('timeTasksApp_focusTimer') === null)
+        localStorage.setItem('timeTasksApp_focusTimer', JSON.stringify(value.timer));
+      if (localStorage.getItem('timeTasksApp_focusSessions') === null)
+        localStorage.setItem('timeTasksApp_focusSessions', '[]');
+    }, initial);
+
+    const page = await context.newPage();
+    await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
+    await waitForSafeStartup(page, 'checklist draft isolation');
+    const before = await page.evaluate(() => localStorage.getItem('timeTasksApp_v1'));
+
+    await page.evaluate(() => {
+      openChecklistModal(7061);
+      const input = document.getElementById('checklistAddInput');
+      input.value = 'draft item';
+      _checklistAdd();
+    });
+
+    const draftState = await page.evaluate(() => ({
+      stored: localStorage.getItem('timeTasksApp_v1'),
+      task: tasks.find(item => item.id === 7061),
+      modalVisible: !document.getElementById('modalOverlay').classList.contains('hidden')
+    }));
+    assert.equal(draftState.stored, before,
+      'editing a checklist draft must not persist main task storage before Save');
+    assert.deepEqual(draftState.task.checklist, [{ text: 'draft item', done: false }]);
+    assert.equal(draftState.modalVisible, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForSafeStartup(page, 'checklist draft isolation reload');
+    const reloaded = await page.evaluate(() => {
+      const task = tasks.find(item => item.id === 7061);
+      return { stored: localStorage.getItem('timeTasksApp_v1'), checklist: task && task.checklist };
+    });
+    assert.equal(reloaded.stored, before,
+      'discarding an unsaved checklist draft must leave persisted task storage unchanged');
+    assert.deepEqual(reloaded.checklist, []);
+  } finally {
+    if (browserInstance) await browserInstance.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
