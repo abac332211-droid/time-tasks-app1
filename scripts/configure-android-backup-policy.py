@@ -46,7 +46,7 @@ def build_extraction_rules() -> str:
     ET.SubElement(cloud, "include", {tag("domain"): "file", tag("path"): BACKUP_PATH})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
-    cross = ET.SubElement(root, "cross-platform-transfer")
+    cross = ET.SubElement(root, "cross-platform-transfer", {"platform": "ios"})
     deny_all(cross)
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
