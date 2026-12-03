@@ -75,6 +75,9 @@ jobs:
       - name: Configure native stopwatch clock and foreground service
         run: python3 scripts/configure-android-stopwatch.py
 
+      - name: Configure fail-closed Android cloud backup policy
+        run: python3 scripts/configure-android-backup-policy.py
+
       - name: Align Android version with app sources
         run: python3 scripts/configure-android-version.py
 
