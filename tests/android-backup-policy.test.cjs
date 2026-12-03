@@ -58,6 +58,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
 
   const extraction = xml(path.join(f.src, 'res/xml/data_extraction_rules.xml'));
   const cloud = extraction.children.find(x => x.tag === 'cloud-backup');
+  assert.equal(attr(cloud, 'disableIfNoEncryptionCapabilities'), 'true');
   assert.equal(cloud.children.filter(x => x.tag === 'include').length, 1);
   assert.equal(attr(cloud.children.find(x => x.tag === 'include'), 'path'),
     'timetasks/cloud-backup-v1.json');
