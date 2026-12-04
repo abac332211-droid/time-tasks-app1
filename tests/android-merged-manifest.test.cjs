@@ -34,6 +34,8 @@ function manifest({
   propertyValue = 'User-started focus and stopwatch timing with ongoing notification controls.',
   allowBackup = 'true',
   debuggable = 'true',
+  fullBackupContent = '@xml/backup_rules',
+  dataExtractionRules = '@xml/data_extraction_rules',
   providerAuthority = PACKAGE + '.fileprovider',
   providerExported = 'false',
   providerGrantUriPermissions = 'true',
@@ -49,8 +51,8 @@ function manifest({
     + permissionXml + '\n'
     + '  <application' + (allowBackup === null ? '' : ' android:allowBackup="' + allowBackup + '"')
     + (debuggable === null ? '' : ' android:debuggable="' + debuggable + '"')
-    + ' android:backupAgent=".TimeTasksBackupAgent" android:fullBackupContent="@xml/backup_rules"'
-    + ' android:dataExtractionRules="@xml/data_extraction_rules">' + '\n'
+    + ' android:backupAgent=".TimeTasksBackupAgent" android:fullBackupContent="' + fullBackupContent + '"'
+    + ' android:dataExtractionRules="' + dataExtractionRules + '">' + '\n'
     + '    <activity android:name=".MainActivity"'
     + (activityExported === null ? '' : ' android:exported="' + activityExported + '"') + '>'
     + '<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter></activity>\n'
@@ -73,7 +75,7 @@ function runValidator(t, xml, expected = {}) {
   const xmlPath = path.join(dir, 'AndroidManifest.xml');
   const reportPath = path.join(dir, 'report.md');
   fs.writeFileSync(xmlPath, xml, 'utf8');
-  const result = spawnSync('python3', [
+  const args = [
     script, '--manifest', xmlPath, '--expected-package', expected.packageName || PACKAGE,
     '--expected-version-name', expected.versionName || VERSION,
     '--expected-version-code', String(expected.versionCode || '2009001'),
@@ -82,8 +84,54 @@ function runValidator(t, xml, expected = {}) {
     '--expected-debuggable', expected.debuggable || 'true',
     '--expected-file-provider-authority', expected.fileProviderAuthority || (PACKAGE + '.fileprovider'),
     '--report', reportPath
-  ], { encoding: 'utf8' });
+  ];
+  for (const [key, flag] of [
+    ['resourceTablePath', '--resource-table'],
+    ['backupRulesApi24Path', '--backup-rules-api24'],
+    ['backupRulesApi28Path', '--backup-rules-api28'],
+    ['dataExtractionRulesPath', '--data-extraction-rules']
+  ]) {
+    if (expected[key]) args.push(flag, expected[key]);
+  }
+  const result = spawnSync('python3', args, { encoding: 'utf8' });
   return { result, report: fs.existsSync(reportPath) ? fs.readFileSync(reportPath, 'utf8') : '' };
+}
+
+
+
+const BACKUP_DOMAINS = [
+  'root', 'file', 'database', 'sharedpref', 'external',
+  'device_root', 'device_file', 'device_database', 'device_sharedpref'
+];
+const SNAPSHOT = 'timetasks/cloud-backup-v1.json';
+
+function compiledBackupPolicyFixtures(t, { wrongApi24 = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-backup-policy-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const resourceTablePath = path.join(dir, 'resources.txt');
+  const backupRulesApi24Path = path.join(dir, 'backup-rules-api24.xml');
+  const backupRulesApi28Path = path.join(dir, 'backup-rules-api28.xml');
+  const dataExtractionRulesPath = path.join(dir, 'data-extraction-rules.xml');
+  fs.writeFileSync(resourceTablePath, [
+    'resource 0x7f110000 com.abac332211.timetasks:xml/backup_rules: flags=0x00000000',
+    'resource 0x7f110002 com.abac332211.timetasks:xml/data_extraction_rules: flags=0x00000000',
+    ''
+  ].join('\n'), 'utf8');
+  const excludes = BACKUP_DOMAINS.map(domain =>
+    '<exclude domain="' + domain + '" path="." />'
+  ).join('');
+  const snapshotInclude = '<include domain="file" path="' + SNAPSHOT + '" />';
+  const extractionXml = '<data-extraction-rules>'
+    + '<cloud-backup disableIfNoEncryptionCapabilities="true">' + snapshotInclude + '</cloud-backup>'
+    + '<device-transfer>' + snapshotInclude + '</device-transfer>'
+    + '<cross-platform-transfer platform="ios">' + excludes + '</cross-platform-transfer>'
+    + '</data-extraction-rules>';
+  fs.writeFileSync(backupRulesApi24Path,
+    '<full-backup-content>' + (wrongApi24 ? snapshotInclude : excludes) + '</full-backup-content>', 'utf8');
+  fs.writeFileSync(backupRulesApi28Path,
+    '<full-backup-content>' + snapshotInclude + '</full-backup-content>', 'utf8');
+  fs.writeFileSync(dataExtractionRulesPath, extractionXml, 'utf8');
+  return { resourceTablePath, backupRulesApi24Path, backupRulesApi28Path, dataExtractionRulesPath };
 }
 
 test('merged-manifest validator accepts the expected Debug identity and restricted component exposure', (t) => {
@@ -92,6 +140,52 @@ test('merged-manifest validator accepts the expected Debug identity and restrict
   assert.match(report, /Result: \*\*PASS\*\*/);
   assert.match(report, /com\.abac332211\.timetasks\.debug/);
   assert.match(report, /specialUse/);
+});
+
+
+test('merged-manifest validator resolves compiled backup resource IDs and validates packaged XML policy', (t) => {
+  const fixture = compiledBackupPolicyFixtures(t);
+  const xml = manifest({
+    fullBackupContent: '@ref/0x7f110000',
+    dataExtractionRules: '@ref/0x7f110002'
+  });
+  const { result, report } = runValidator(t, xml, fixture);
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(report, /-> xml\/backup_rules/);
+  assert.match(report, /-> xml\/data_extraction_rules/);
+  assert.match(report, /Compiled backup XML policy: PASS/);
+});
+
+test('merged-manifest validator rejects unresolved and wrongly typed compiled backup references', (t) => {
+  const fixture = compiledBackupPolicyFixtures(t);
+  const unresolved = runValidator(t, manifest({
+    fullBackupContent: '@ref/0x7f110099',
+    dataExtractionRules: '@ref/0x7f110002'
+  }), fixture);
+  assert.equal(unresolved.result.status, 1);
+  assert.match(unresolved.result.stderr, /absent from the APK resource table/);
+
+  const resourceTable = fs.readFileSync(fixture.resourceTablePath, 'utf8')
+    .replace('0x7f110000 com.abac332211.timetasks:xml/backup_rules',
+      '0x7f110000 com.abac332211.timetasks:string/backup_rules');
+  fs.writeFileSync(fixture.resourceTablePath, resourceTable, 'utf8');
+  const wrongType = runValidator(t, manifest({
+    fullBackupContent: '@ref/0x7f110000',
+    dataExtractionRules: '@ref/0x7f110002'
+  }), fixture);
+  assert.equal(wrongType.result.status, 1);
+  assert.match(wrongType.result.stderr, /resolves to string\/backup_rules, not xml\/backup_rules/);
+});
+
+test('merged-manifest validator rejects compiled backup XML that broadens API 24-27 data access', (t) => {
+  const fixture = compiledBackupPolicyFixtures(t, { wrongApi24: true });
+  const xml = manifest({
+    fullBackupContent: '@ref/0x7f110000',
+    dataExtractionRules: '@ref/0x7f110002'
+  });
+  const { result } = runValidator(t, xml, fixture);
+  assert.equal(result.status, 1);
+  assert.match(result.result.stderr, /API 24-27 backup_rules must exclude every app-data domain/);
 });
 
 test('merged-manifest validator rejects missing required permissions', (t) => {
@@ -247,4 +341,9 @@ test('Build APK workflow decodes and validates the merged manifest from the buil
   assert.match(source, /verify-android-merged-manifest\.py/);
   assert.match(source, /android-merged-manifest\.xml/);
   assert.match(source, /android-merged-manifest-validation\.txt/);
+  assert.match(source, /resources xml --file \/res\/xml\/backup_rules\.xml/);
+  assert.match(source, /resources xml --file \/res\/xml-v28\/backup_rules\.xml/);
+  assert.match(source, /resources xml --file \/res\/xml\/data_extraction_rules\.xml/);
+  assert.match(source, /--resource-table android-apk-resources\.txt/);
+  assert.match(source, /--backup-rules-api24 android-backup-rules-api24\.xml/);
 });

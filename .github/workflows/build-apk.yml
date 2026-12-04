@@ -182,6 +182,13 @@ jobs:
           test -n "$APK_ANALYZER"
           test -x "$APK_ANALYZER"
           "$APK_ANALYZER" manifest print "$APK" > android-merged-manifest.xml
+          "$APK_ANALYZER" resources xml --file /res/xml/backup_rules.xml "$APK" > android-backup-rules-api24.xml
+          "$APK_ANALYZER" resources xml --file /res/xml-v28/backup_rules.xml "$APK" > android-backup-rules-api28.xml
+          "$APK_ANALYZER" resources xml --file /res/xml/data_extraction_rules.xml "$APK" > android-data-extraction-rules.xml
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump resources "$APK" > android-apk-resources.txt
+          test -s android-apk-resources.txt
 
           VERSION="$(node -p "require('./package.json').version")"
           IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
@@ -196,6 +203,10 @@ jobs:
             --expected-allow-backup "true" \
             --expected-debuggable "true" \
             --expected-file-provider-authority "com.abac332211.timetasks.debug.fileprovider" \
+            --resource-table android-apk-resources.txt \
+            --backup-rules-api24 android-backup-rules-api24.xml \
+            --backup-rules-api28 android-backup-rules-api28.xml \
+            --data-extraction-rules android-data-extraction-rules.xml \
             --github-summary "$GITHUB_STEP_SUMMARY" \
             --report android-merged-manifest-validation.txt
           sha256sum "$APK" | tee android-apk-sha256.txt
@@ -215,8 +226,13 @@ jobs:
           test -n "$APK_ANALYZER"
           test -x "$APK_ANALYZER"
           "$APK_ANALYZER" manifest print "$APK" > android-release-merged-manifest.xml
+          "$APK_ANALYZER" resources xml --file /res/xml/backup_rules.xml "$APK" > android-release-backup-rules-api24.xml
+          "$APK_ANALYZER" resources xml --file /res/xml-v28/backup_rules.xml "$APK" > android-release-backup-rules-api28.xml
+          "$APK_ANALYZER" resources xml --file /res/xml/data_extraction_rules.xml "$APK" > android-release-data-extraction-rules.xml
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
+          "$AAPT" dump resources "$APK" > android-release-apk-resources.txt
+          test -s android-release-apk-resources.txt
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING"
           if grep -Fxq "application-debuggable" <<< "$BADGING"; then
@@ -236,6 +252,10 @@ jobs:
             --expected-allow-backup "true" \
             --expected-debuggable "false" \
             --expected-file-provider-authority "com.abac332211.timetasks.fileprovider" \
+            --resource-table android-release-apk-resources.txt \
+            --backup-rules-api24 android-release-backup-rules-api24.xml \
+            --backup-rules-api28 android-release-backup-rules-api28.xml \
+            --data-extraction-rules android-release-data-extraction-rules.xml \
             --github-summary "$GITHUB_STEP_SUMMARY" \
             --report android-release-merged-manifest-validation.txt
           sha256sum "$APK" | tee android-release-apk-sha256.txt
@@ -274,10 +294,18 @@ jobs:
             android-merged-manifest.xmltree.txt
             android-apk-badging.txt
             android-apk-permissions.txt
+            android-apk-resources.txt
+            android-backup-rules-api24.xml
+            android-backup-rules-api28.xml
+            android-data-extraction-rules.xml
             android-merged-manifest.xml
             android-merged-manifest-validation.txt
             android/app/build/outputs/apk/release/app-release-unsigned.apk
             android-release-merged-manifest.xml
+            android-release-apk-resources.txt
+            android-release-backup-rules-api24.xml
+            android-release-backup-rules-api28.xml
+            android-release-data-extraction-rules.xml
             android-release-merged-manifest-validation.txt
             android-release-apk-sha256.txt
             android-apk-sha256.txt

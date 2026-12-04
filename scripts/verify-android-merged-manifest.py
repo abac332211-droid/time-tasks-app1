@@ -2,6 +2,7 @@
 """Validate security- and identity-critical values in an APK's decoded manifest."""
 from __future__ import annotations
 import argparse
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +20,18 @@ FORBIDDEN_PERMISSIONS = {"android.permission.USE_EXACT_ALARM"}
 SERVICE_NAME = "StopwatchForegroundService"
 RECEIVER_NAME = "StopwatchNotificationActionReceiver"
 SPECIAL_USE_PROPERTY = "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+BACKUP_SNAPSHOT = "timetasks/cloud-backup-v1.json"
+BACKUP_DOMAINS = (
+    "root", "file", "database", "sharedpref", "external",
+    "device_root", "device_file", "device_database", "device_sharedpref",
+)
+RESOURCE_REF_RE = re.compile(r"@ref/(0x[0-9a-fA-F]{8})$")
+RESOURCE_ENTRY_RE = re.compile(
+    r"^\s*resource\s+(0x[0-9a-fA-F]{8})\s+"
+    r"(?:(?:[A-Za-z0-9_.]+):)?"
+    r"(?P<resource_type>[A-Za-z0-9_]+)/(?P<resource_name>[A-Za-z0-9_.]+)\b",
+    re.MULTILINE,
+)
 
 
 def android_attr(element: ET.Element, name: str) -> str | None:
@@ -58,11 +71,159 @@ def parse_sdk_value(raw: str | None) -> int:
             return -1
 
 
+
+def parse_resource_table(raw: str) -> dict[int, set[tuple[str, str]]]:
+    """Map compiled Android resource IDs to (type, name) entries from aapt dump."""
+    resources: dict[int, set[tuple[str, str]]] = {}
+    for match in RESOURCE_ENTRY_RE.finditer(raw):
+        resource_id = int(match.group(1), 16)
+        entry = (match.group("resource_type"), match.group("resource_name"))
+        resources.setdefault(resource_id, set()).add(entry)
+    return resources
+
+
+def resolve_backup_resource(raw: str | None, expected: str,
+                            resources: dict[int, set[tuple[str, str]]],
+                            errors: list[str], attribute: str) -> str | None:
+    """Resolve @ref IDs through resources.arsc; never trust an arbitrary compiled ID."""
+    expected_type, expected_name = expected.split("/", 1)
+    if raw == "@" + expected:
+        return expected
+    match = RESOURCE_REF_RE.fullmatch(raw or "")
+    if not match:
+        errors.append(
+            f"android:{attribute} must resolve to @{expected}, got {raw!r}"
+        )
+        return None
+    resource_id = int(match.group(1), 16)
+    entries = resources.get(resource_id)
+    if not entries:
+        errors.append(
+            f"android:{attribute} resource {raw!r} is absent from the APK resource table"
+        )
+        return None
+    if entries != {(expected_type, expected_name)}:
+        rendered = ", ".join(f"{kind}/{name}" for kind, name in sorted(entries))
+        errors.append(
+            f"android:{attribute} resource {raw!r} resolves to {rendered}, "
+            f"not {expected_type}/{expected_name}"
+        )
+        return None
+    return expected
+
+
+def _local_name(element: ET.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
+
+
+def _children_match(parent: ET.Element, expected_tag: str,
+                    expected_attributes: dict[str, str]) -> bool:
+    children = list(parent)
+    return (
+        len(children) == 1
+        and _local_name(children[0]) == expected_tag
+        and children[0].attrib == expected_attributes
+        and len(children[0]) == 0
+    )
+
+
+def validate_backup_policy_xml(api24_path: Path, api28_path: Path,
+                               extraction_path: Path, errors: list[str]) -> bool:
+    """Validate the actual decoded APK backup XML resources against the allowlist."""
+    initial_error_count = len(errors)
+
+    def load(path: Path, label: str) -> ET.Element | None:
+        try:
+            return ET.parse(path).getroot()
+        except (OSError, ET.ParseError) as exc:
+            errors.append(f"{label} could not be parsed from the APK: {exc}")
+            return None
+
+    api24 = load(api24_path, "API 24-27 backup_rules")
+    if api24 is not None:
+        expected_excludes = {(domain, ".") for domain in BACKUP_DOMAINS}
+        actual_excludes = {
+            (child.get("domain", ""), child.get("path", ""))
+            for child in list(api24)
+            if _local_name(child) == "exclude" and len(child) == 0
+        }
+        if (
+            _local_name(api24) != "full-backup-content"
+            or api24.attrib
+            or len(list(api24)) != len(BACKUP_DOMAINS)
+            or actual_excludes != expected_excludes
+        ):
+            errors.append(
+                "API 24-27 backup_rules must exclude every app-data domain and contain no includes"
+            )
+
+    api28 = load(api28_path, "API 28+ backup_rules")
+    if api28 is not None:
+        if (
+            _local_name(api28) != "full-backup-content"
+            or api28.attrib
+            or not _children_match(
+                api28, "include", {"domain": "file", "path": BACKUP_SNAPSHOT}
+            )
+        ):
+            errors.append(
+                "API 28+ backup_rules must include only the encrypted snapshot file"
+            )
+
+    extraction = load(extraction_path, "data_extraction_rules")
+    if extraction is not None:
+        sections = {_local_name(child): child for child in list(extraction)}
+        expected_sections = {"cloud-backup", "device-transfer", "cross-platform-transfer"}
+        cloud = sections.get("cloud-backup")
+        device = sections.get("device-transfer")
+        cross_platform = sections.get("cross-platform-transfer")
+        valid = (
+            _local_name(extraction) == "data-extraction-rules"
+            and not extraction.attrib
+            and len(list(extraction)) == 3
+            and set(sections) == expected_sections
+            and cloud is not None
+            and cloud.attrib == {"disableIfNoEncryptionCapabilities": "true"}
+            and _children_match(
+                cloud, "include", {"domain": "file", "path": BACKUP_SNAPSHOT}
+            )
+            and device is not None
+            and not device.attrib
+            and _children_match(
+                device, "include", {"domain": "file", "path": BACKUP_SNAPSHOT}
+            )
+            and cross_platform is not None
+            and cross_platform.attrib == {"platform": "ios"}
+        )
+        if valid and cross_platform is not None:
+            expected_excludes = {(domain, ".") for domain in BACKUP_DOMAINS}
+            actual_excludes = {
+                (child.get("domain", ""), child.get("path", ""))
+                for child in list(cross_platform)
+                if _local_name(child) == "exclude" and len(child) == 0
+            }
+            valid = (
+                len(list(cross_platform)) == len(BACKUP_DOMAINS)
+                and actual_excludes == expected_excludes
+            )
+        if not valid:
+            errors.append(
+                "data_extraction_rules must limit cloud and device transfer to the snapshot "
+                "and exclude all iOS cross-platform data"
+            )
+
+    return len(errors) == initial_error_count
+
+
 def validate_manifest(manifest_path: Path, expected_package: str,
                       expected_version_name: str, expected_version_code: int,
                       expected_min_sdk: int, expected_target_sdk: int,
                       expected_allow_backup: bool, expected_debuggable: bool,
-                      expected_file_provider_authority: str):
+                      expected_file_provider_authority: str,
+                      resource_table_path: Path | None = None,
+                      backup_rules_api24_path: Path | None = None,
+                      backup_rules_api28_path: Path | None = None,
+                      data_extraction_rules_path: Path | None = None):
     errors: list[str] = []
     root = ET.parse(manifest_path).getroot()
     package = root.get("package", "")
@@ -143,14 +304,48 @@ def validate_manifest(manifest_path: Path, expected_package: str,
     backup_agent = android_attr(application, "backupAgent")
     if not backup_agent or not backup_agent.endswith(".TimeTasksBackupAgent"):
         errors.append(f"android:backupAgent must reference TimeTasksBackupAgent, got {backup_agent!r}")
-    if full_backup_content != "@xml/backup_rules":
-        errors.append(f"android:fullBackupContent must be @xml/backup_rules, got {full_backup_content!r}")
-    if data_extraction_rules != "@xml/data_extraction_rules":
-        errors.append(f"android:dataExtractionRules must be @xml/data_extraction_rules, got {data_extraction_rules!r}")
-    for attribute, value in (("fullBackupContent", full_backup_content),
-                             ("dataExtractionRules", data_extraction_rules)):
-        if value and value != "false" and not value.startswith("@xml/"):
-            errors.append(f"android:{attribute} must reference an @xml resource or be false, got {value!r}")
+    resource_table: dict[int, set[tuple[str, str]]] = {}
+    if resource_table_path is not None:
+        try:
+            resource_table = parse_resource_table(
+                resource_table_path.read_text(encoding="utf-8")
+            )
+        except OSError as exc:
+            errors.append(f"could not read APK resource table dump: {exc}")
+
+    resolved_full_backup_content = resolve_backup_resource(
+        full_backup_content, "xml/backup_rules", resource_table,
+        errors, "fullBackupContent"
+    )
+    resolved_data_extraction_rules = resolve_backup_resource(
+        data_extraction_rules, "xml/data_extraction_rules", resource_table,
+        errors, "dataExtractionRules"
+    )
+
+    policy_paths = (
+        backup_rules_api24_path, backup_rules_api28_path, data_extraction_rules_path
+    )
+    compiled_backup_policy = "NOT_CHECKED"
+    if any(path is not None for path in policy_paths):
+        if not all(path is not None for path in policy_paths):
+            errors.append(
+                "all compiled backup XML files must be supplied together for policy validation"
+            )
+            compiled_backup_policy = "FAIL"
+        else:
+            compiled_backup_policy = (
+                "PASS" if validate_backup_policy_xml(
+                    backup_rules_api24_path, backup_rules_api28_path,
+                    data_extraction_rules_path, errors
+                ) else "FAIL"
+            )
+    elif (full_backup_content or "").startswith("@ref/") or (
+        data_extraction_rules or ""
+    ).startswith("@ref/"):
+        errors.append(
+            "compiled @ref backup attributes require the APK resource table and decoded backup XML files"
+        )
+        compiled_backup_policy = "FAIL"
 
     file_providers = [
         element for element in application
@@ -234,7 +429,10 @@ def validate_manifest(manifest_path: Path, expected_package: str,
         "notificationActionReceiverExported": android_attr(receiver_matches[0], "exported") if len(receiver_matches) == 1 else None,
         "allowBackup": allow_backup_raw,
         "fullBackupContent": full_backup_content,
+        "fullBackupContentResolved": resolved_full_backup_content or "unresolved",
         "dataExtractionRules": data_extraction_rules,
+        "dataExtractionRulesResolved": resolved_data_extraction_rules or "unresolved",
+        "compiledBackupPolicy": compiled_backup_policy,
         "debuggable": str(debuggable).lower() if debuggable is not None else "invalid",
         "debuggableExplicit": str(debuggable_raw is not None).lower(),
         "fileProviderAuthority": android_attr(file_provider, "authorities") if file_provider is not None else None,
@@ -258,7 +456,8 @@ def render_report(report: dict[str, object]) -> str:
         f"- Android SDK: minSdk={report['minSdkVersion']}, targetSdk={report['targetSdkVersion']}",
         f"- Foreground service: {report['foregroundService']} / {report['foregroundServiceType']} / exported={report['foregroundServiceExported']}",
         f"- Notification action receiver: {report['notificationActionReceiver']} / exported={report['notificationActionReceiverExported']}",
-        f"- Backup policy: allowBackup={report['allowBackup']}, fullBackupContent={report['fullBackupContent'] or 'not set'}, dataExtractionRules={report['dataExtractionRules'] or 'not set'}",
+        f"- Backup policy: allowBackup={report['allowBackup']}, fullBackupContent={report['fullBackupContent'] or 'not set'} -> {report['fullBackupContentResolved']}, dataExtractionRules={report['dataExtractionRules'] or 'not set'} -> {report['dataExtractionRulesResolved']}",
+        f"- Compiled backup XML policy: {report['compiledBackupPolicy']}",
         f"- Debuggable (effective): {report['debuggable']} (explicit={report['debuggableExplicit']})",
         f"- FileProvider: authority={report['fileProviderAuthority']}, exported={report['fileProviderExported']}, grantUriPermissions={report['fileProviderGrantUriPermissions']}",
         f"- Missing required permissions: {report['missingPermissions']}",
@@ -281,6 +480,10 @@ def main() -> int:
     parser.add_argument("--expected-allow-backup", required=True, choices=("true", "false"))
     parser.add_argument("--expected-debuggable", required=True, choices=("true", "false"))
     parser.add_argument("--expected-file-provider-authority", required=True)
+    parser.add_argument("--resource-table", type=Path)
+    parser.add_argument("--backup-rules-api24", type=Path)
+    parser.add_argument("--backup-rules-api28", type=Path)
+    parser.add_argument("--data-extraction-rules", type=Path)
     parser.add_argument("--github-summary", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
@@ -290,7 +493,11 @@ def main() -> int:
                                            args.expected_min_sdk, args.expected_target_sdk,
                                            args.expected_allow_backup == "true",
                                            args.expected_debuggable == "true",
-                                           args.expected_file_provider_authority)
+                                           args.expected_file_provider_authority,
+                                           args.resource_table,
+                                           args.backup_rules_api24,
+                                           args.backup_rules_api28,
+                                           args.data_extraction_rules)
     except (OSError, ET.ParseError) as exc:
         print(f"Manifest validation could not read a valid XML manifest: {exc}", file=sys.stderr)
         return 2
