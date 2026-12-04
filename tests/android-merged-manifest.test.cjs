@@ -48,7 +48,9 @@ function manifest({
     + '  <uses-sdk android:minSdkVersion="' + minSdk + '" android:targetSdkVersion="' + targetSdk + '" />\n'
     + permissionXml + '\n'
     + '  <application' + (allowBackup === null ? '' : ' android:allowBackup="' + allowBackup + '"')
-    + (debuggable === null ? '' : ' android:debuggable="' + debuggable + '"') + '>\n'
+    + (debuggable === null ? '' : ' android:debuggable="' + debuggable + '"')
+    + ' android:backupAgent=".TimeTasksBackupAgent" android:fullBackupContent="@xml/backup_rules"'
+    + ' android:dataExtractionRules="@xml/data_extraction_rules">' + '\n'
     + '    <activity android:name=".MainActivity"'
     + (activityExported === null ? '' : ' android:exported="' + activityExported + '"') + '>'
     + '<intent-filter><action android:name="android.intent.action.MAIN" /></intent-filter></activity>\n'
