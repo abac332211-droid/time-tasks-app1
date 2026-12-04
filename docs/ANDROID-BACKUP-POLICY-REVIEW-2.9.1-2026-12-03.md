@@ -231,3 +231,47 @@
 - المراجعة المستقلة: **Not done**؛ المراجعات المتاحة حتى الآن COMMENTED من صاحب PR ولا يوجد APPROVED مستقل.
 - Release إنتاجي موقع، بصمة شهادة، AAB/16 KB، ونشر: **Not done**؛ لم تستخدم أسرار توقيع ولم يُنشر إصدار.
 - القرار الملزم: **HOLD**؛ لا موافقة، لا Ready، لا دمج، ولا إصدار إنتاجي.
+
+
+
+## تحديث إغلاق دورة البناء على f229 ودورة CI اللاحقة على 8cca — 4 ديسمبر 2026
+
+### اكتمال Build الذي كان قيد التنفيذ عند الملحق السابق
+استُكمل لاحقاً Build run `47274751033` على SHA `f229280a9ebc67b7ec9bd159e3e79756bc4b3c12` بنجاح. سجل الوظيفة وprovenance يثبتان SHA المصدر/رأس PR، والنتيجة `BUILD SUCCESSFUL`، وفحوص Merged Manifest للـDebug وRelease غير الموقع كلاهما PASS.
+- Artifact Build: [15813141137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751033/artifacts/15813141137).
+- ZIP SHA-256: `b9fd0a5dc4ca7ecceb2ab76e226c99ab187041ada4c8cdba1c9c77797bf8c8a7`.
+- Debug APK الخام: `android/app/build/outputs/apk/debug/app-debug.apk`، 6,613,895 bytes، SHA-256 `33c02056b4678553306b8da0807998dba6203715fa2c2573477b582968a5cc9b`.
+- Release APK غير الموقع: `android/app/build/outputs/apk/release/app-release-unsigned.apk`، 4,256,388 bytes، SHA-256 `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
+- بصمة Debug أعلاه تخص Build run `47274751033` ورأس `f229280...`، وليست بصمة Debug من Build run الأقدم `47271278593` على `e20e744...`. بصمة Release متطابقة، لكن provenance يظل منفصلاً حسب التشغيل والرأس.
+- جميع البصمات الخام حُسبت من APK المستخرج من Artifact ZIP، ولا تختلط ببصمة ZIP.
+
+### نتائج الدورة اللاحقة على SHA `8cca531c55a814f987dc1bae006abbc7ed602abe`
+هذه دورة CI على رأس التوثيق الذي سبقه هذا الملحق، ولا تُنسب إلى commit التوثيق الحالي أو إلى أي رأس سابق/لاحق. تحقق سجلا Audit وSBOM من source SHA `8cca531...`.
+
+| الفحص | Run | الحالة في آخر تحقق | الدليل |
+|---|---:|---|---|
+| npm Dependency Audit | [47275310005](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310005) | **Success** | verified source SHA `8cca531...`؛ `npm ci` أضاف 98 حزمة؛ Lockfile SHA-256 `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`؛ `npm audit exit code: 0`؛ تقرير JSON: 98 اعتماداً و0 vulnerabilities. |
+| Android SBOM / OSV | [47275310055](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310055) | **Success** | verified source SHA `8cca531...`؛ all-configurations 180 مكوناً؛ release-runtime 54 مكوناً؛ صفر سجلات ذات ثغرات في نطاقي OSV. |
+| Verify PWA | [47275310086](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310086) | **In progress وقت آخر تحقق** | checkout SHA تحقق من `8cca531...`؛ كانت خطوة تثبيت Playwright Chromium قيد التنفيذ، ولم يبدأ regression suite في هذا التشغيل بعد. لا تُسجل نتيجة نهائية. |
+| Build APK | [47275310038](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310038) | **In progress وقت آخر تحقق** | checkout SHA تحقق من `8cca531...`؛ خطوة regression tests في وظيفة Build انتهت بنجاح، ثم كانت خطوة Build APK قيد التنفيذ. لم تكن بصمة Artifact أو نتيجة البناء النهائي متاحة بعد. |
+
+Artifacts المثبتة على دورة `8cca531...`:
+- npm Audit Artifact [15812353748](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310005/artifacts/15812353748)، ZIP SHA-256 `66e678a238a516e5c1d547cd089e76c1e0c1517e56e34de7612387a68805aa82`. فُحص JSON من الأرشيف: prod 6، dev 93، total 98، vulnerabilities 0 (info/low/moderate/high/critical = 0).
+- Android SBOM/OSV Artifact [15812129497](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275310055/artifacts/15812129497)، ZIP SHA-256 `45d45f3a9e8069cfdb0b108bb8edb14176b00864ce089d3f956515fc2c5d4e2c`. فُحصت الملفات داخل الأرشيف: 180 و54 مكوناً؛ `results=[]` في تقريري OSV.
+- بصمات SHA أعلاه تخص ZIPs الخاصة بـArtifacts؛ لم يصدر Build Artifact على `8cca531...` في لحظة التحقق، فلا توجد له بصمة APK خام مسجلة هنا.
+
+### حالة الحوكمة والمراجعة
+- أُضيف تعليق طلب مراجعة مستقل إلى PR #57، تعليق رقم `7402629575`، يطلب من maintainer/reviewer غير مؤلف PR مراجعة رأس المرشح المقصود وتقديم مراجعة GitHub رسمية. هذا تعليق طلب، وليس مراجعة ولا موافقة.
+- آخر قائمة مراجعات مسجلة تضمنت حالات `COMMENTED` فقط من حساب صاحب PR؛ لا توجد `APPROVED` مستقلة. تبقى بوابة المراجعة **Not done** حتى مراجعة مستقلة معتمدة على الرأس النهائي.
+- لا توجد أدلة جهاز فعلي: لا طراز/Android/API/WebView، ولا اختبار تخزين ومؤقت وإشعارات/Doze/Force Stop/reboot، ولا مسارات WebView/LocalStorage مثبتة على جهاز.
+- لا يوجد قرار منتج/خصوصية نهائي حول Cloud Backup مقابل Device-to-Device؛ ولا قواعد XML جديدة، ولا Backup/Restore فعلي.
+- لم تُستخدم أسرار توقيع، ولم ينتج APK موقع، ولم تُفحص شهادة إنتاج أو AAB/16 KB، ولم يُنشر إصدار.
+
+### خلاصة البوابات
+- CI على `f229280...`: Verify وAudit وSBOM/OSV وBuild **Done**.
+- CI على `8cca531...`: Audit وSBOM/OSV **Done**؛ Verify وBuild **In progress عند آخر تحقق**.
+- Lockfile/npm Audit: **Done** على الرؤوس التي اكتملت فيها دورات التدقيق.
+- الاختبار الميداني وBackup/Restore: **Not done / Blocked**.
+- المراجعة المستقلة: **Not done**.
+- التوقيع والإصدار الإنتاجي: **Not done**.
+- القرار الملزم: **HOLD**؛ لا موافقة، لا Ready، لا دمج، ولا إصدار إنتاجي.
