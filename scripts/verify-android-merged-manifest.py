@@ -139,6 +139,14 @@ def validate_manifest(manifest_path: Path, expected_package: str,
 
     full_backup_content = android_attr(application, "fullBackupContent")
     data_extraction_rules = android_attr(application, "dataExtractionRules")
+
+    backup_agent = android_attr(application, "backupAgent")
+    if not backup_agent or not backup_agent.endswith(".TimeTasksBackupAgent"):
+        errors.append(f"android:backupAgent must reference TimeTasksBackupAgent, got {backup_agent!r}")
+    if full_backup_content != "@xml/backup_rules":
+        errors.append(f"android:fullBackupContent must be @xml/backup_rules, got {full_backup_content!r}")
+    if data_extraction_rules != "@xml/data_extraction_rules":
+        errors.append(f"android:dataExtractionRules must be @xml/data_extraction_rules, got {data_extraction_rules!r}")
     for attribute, value in (("fullBackupContent", full_backup_content),
                              ("dataExtractionRules", data_extraction_rules)):
         if value and value != "false" and not value.startswith("@xml/"):
