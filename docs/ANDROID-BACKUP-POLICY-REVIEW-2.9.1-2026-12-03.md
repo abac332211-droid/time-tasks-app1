@@ -275,3 +275,33 @@ Artifacts المثبتة على دورة `8cca531...`:
 - المراجعة المستقلة: **Not done**.
 - التوقيع والإصدار الإنتاجي: **Not done**.
 - القرار الملزم: **HOLD**؛ لا موافقة، لا Ready، لا دمج، ولا إصدار إنتاجي.
+
+
+## نتيجة Verify على الرأس النهائي e5acf5a وحالة دورة Build — 4 ديسمبر 2026
+
+### تحقق الرأس ودورة Actions
+PR #57 عند هذه القراءة Open / Draft / Not merged، والرأس `e5acf5a59054a69a9b51bbe0aa5c4604dfe13b9e`، والقاعدة `main`. سجلات الوظائف أثبتت تطابق checkout SHA الفعلي والمتوقع مع هذا الرأس.
+
+| البوابة | Run | النتيجة |
+|---|---:|---|
+| npm Audit | [47275838033](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275838033) | **Success**؛ 98 اعتماداً، صفر vulnerabilities؛ `npm ci` أضاف 98 حزمة؛ `npm audit exit code: 0`. Lockfile SHA-256 `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`. Artifact [15813042063](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275838033/artifacts/15813042063)، ZIP SHA-256 `8287735b8b7cf3a1569bfbdc1789c6c610956fdaa3cc0f61fc838c2e1f33bd70`. فُحص JSON داخل ZIP: 6 prod + 93 dev = 98، و0 في كل مستويات الخطورة. |
+| Android SBOM/OSV | [47275837943](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275837943) | **Success**؛ 180 all-configurations، 54 release-runtime، و0 vulnerable package/version records في النطاقين. Artifact [15814130145](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275837943/artifacts/15814130145)، ZIP SHA-256 `bb408edf7c1d0abc84e11c0ea9c69a6c187d025fcfdd3a9718f30bcfb56a5099`. |
+| Verify PWA | [47275838159](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275838159) | **Failure**؛ 681 tests، 680 pass، 1 fail، صفر تخطٍ. الفشل موضح أدناه. |
+| Build APK | [47275838129](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47275838129) | **In progress عند آخر تحقق**؛ checkout/expected SHA مطابقان لـ`e5acf5a...`، وخطوة Regression Tests داخل وظيفة Build انتهت بنجاح، وكانت خطوة `Build APK` لا تزال جارية. لم يكتمل Artifact أو Manifest validation عند تلك القراءة؛ لا تسجل Build Success قبل اكتمال التشغيل. |
+
+### تفاصيل فشل Verify — الاختبار 271
+- الاسم: `a stale page refuses manual and rolling backups while another page has a pending Stopwatch journal`.
+- الموضع: `tests/multi-window-browser.test.cjs:379`؛ assert المتعثر عند السطر 555.
+- التوقع: `attempt.exportChangedKeys` يساوي `[]`.
+- الفعلي في المحاولة الأولى: `["timeTasksApp_v1"]`. بقي التصدير مرفوضاً برسالة الصفحة القديمة/تغيير نافذة أخرى، و`rollingSaved=false` مع `rollingFailure=external_storage_conflict`.
+- أثر التشخيص في السجل نفسه أظهر `stalePageWrites=[]` و`attributionFailures=[]`، كما سجل كتابة ناجحة من `owner-page-A` إلى `timeTasksApp_v1` وإشعار storage للصفحة الثانية. هذا يثير احتمال أن المقارنة الشاملة قبل/بعد على `localStorage` المشترك رصدت كتابة متزامنة مشروعة من الصفحة المالكة، وليس كتابة الصفحة القديمة؛ لكنه **احتمال تفسير وليس حكماً نهائياً**.
+- النتيجة التي يجب اعتمادها: Verify **Failed** على هذا التشغيل؛ لا تمحُ الفشل ولا تصفه بأنه مجرد flaky. المطلوب من منفّذ التطبيق: إعادة إنتاج الاختبار مع مزامنة/حاجز زمني واضح، وإسناد كل تغيير إلى الصفحة الكاتبة، ثم مراجعة ما إذا كان assertion يقيس كتابة الصفحة القديمة تحديداً أو أي كتابة في الأصل المشترك. لا تُغيّر التطبيق أو الاختبار دون تكليف مستقل.
+- وظيفة Build على الرأس نفسه أكملت خطوة regression tests بنجاح ثم انتقلت إلى Build APK؛ هذا لا يلغي فشل Verify المنفصل، ويجب توثيق نتائج كل وظيفة كما هي.
+
+### حالة التنفيذ عند هذه القراءة
+- Audit وSBOM/OSV على `e5acf5a...`: **Done**.
+- Verify على `e5acf5a...`: **Not done — Failed** (680/681).
+- Build APK على `e5acf5a...`: **In progress** وقت آخر تحقق؛ لا Artifact نهائي مثبت بعد.
+- لا توجد أدلة اختبار جهاز فعلي أو Restore؛ ولا قرار Cloud/D2D؛ ولا مراجعة مستقلة APPROVED.
+- لم تُستخدم أسرار التوقيع ولم يُنشر إصدار؛ PR يبقى Draft وغير مدمج.
+- القرار: **HOLD**. لا تعتمد نجاح Audit/SBOM/خطوة regression داخل Build كبديل عن Verify الكامل الناجح أو اختبار الجهاز أو المراجعة المستقلة.
