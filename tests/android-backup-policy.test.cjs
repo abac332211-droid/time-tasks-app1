@@ -54,6 +54,7 @@ test('policy generates deny-all legacy rules and only the snapshot for API 28+',
   assert.ok(agent.includes('!encryptedCloud && !localTransfer'));
   assert.ok(agent.includes('MAX_SNAPSHOT_BYTES'));
   assert.ok(agent.includes('fullBackupFile(snapshot, data)'));
+  assert.ok(agent.includes('TimeTasks backup snapshot is not ready'));
 });
 
 test('policy generation is idempotent and refuses to overwrite a modified generated agent', t => {
