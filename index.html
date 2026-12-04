@@ -4744,6 +4744,9 @@ function _storeRollingRecoveryBackupLocked(reason, minIntervalMs, expectedGenera
     _rollingRecoveryBackupLastFailure = null;
     _rollingRecoveryBackupLastSuccessAt = now;
     _rollingRecoveryBackupStale = false;
+    if (typeof _queueAndroidAutoBackupSnapshotSync === "function") {
+      _queueAndroidAutoBackupSnapshotSync("rolling-recovery-checkpoint");
+    }
     return true;
   } catch (e) {
     return fail(failureStage, e);
@@ -8882,6 +8885,157 @@ function _validateFocusTimerBackupSnapshot(timer, taskIds) {
   return { valid: true };
 }
 
+/* Android Auto Backup bridge; all restore writes use the existing validated import transaction. */
+var ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY = "timeTasksApp_androidAutoBackupRestoreHash";
+var _androidAutoBackupProbeComplete = false;
+var _androidAutoBackupProbeBlocked = false;
+var _androidAutoBackupProbeMessage = "";
+var _androidAutoBackupProbeAlertShown = false;
+var _androidAutoBackupRestoreCandidate = null;
+var _androidAutoBackupRestorePromptOpen = false;
+var _androidAutoBackupSnapshotSyncPending = false;
+var _androidAutoBackupSnapshotSyncPromise = null;
+
+function _androidAutoBackupPlugin() {
+  try { return window.Capacitor && window.Capacitor.Plugins
+    ? window.Capacitor.Plugins.NativeStopwatchClock || null : null; }
+  catch (e) { return null; }
+}
+
+function _afterAndroidAutoBackupProbe() {
+  if (!_androidAutoBackupProbeComplete || !_appInitCompleted || storageRecoveryRequired) return;
+  if (_androidAutoBackupProbeBlocked) {
+    if (!_androidAutoBackupProbeAlertShown && _androidAutoBackupProbeMessage) {
+      _androidAutoBackupProbeAlertShown = true;
+      showAlertModal("تعذر اعتماد نسخة Android الاحتياطية",
+        _androidAutoBackupProbeMessage + " أبقينا الملف الأصلي دون تعديل؛ استخدم التصدير اليدوي وراجع النسخة قبل المتابعة.");
+    }
+    return;
+  }
+  if (_androidAutoBackupRestoreCandidate) { _offerAndroidAutoBackupRestore(); return; }
+  _queueAndroidAutoBackupSnapshotSync("startup");
+}
+
+function _probeAndroidAutoBackupSnapshot() {
+  var plugin = _androidAutoBackupPlugin();
+  if (!plugin || typeof plugin.readBackupSnapshot !== "function") {
+    _androidAutoBackupProbeComplete = true;
+    return Promise.resolve({ available: false });
+  }
+  return Promise.resolve().then(function() { return plugin.readBackupSnapshot(); }).then(function(result) {
+    if (!result || result.exists !== true) {
+      _androidAutoBackupProbeComplete = true;
+      if (_appInitCompleted) _afterAndroidAutoBackupProbe();
+      return { available: true, exists: false };
+    }
+    if (typeof result.json !== "string" || !/^[a-f0-9]{64}$/i.test(String(result.sha256 || "")))
+      throw new Error("Native backup bridge returned incomplete snapshot metadata.");
+    var parsed = JSON.parse(result.json);
+    var validation = validateBackup(parsed);
+    if (!validation || validation.valid !== true)
+      throw new Error(validation && validation.reason ? validation.reason : "Backup validation failed.");
+    var handledHash;
+    try { handledHash = localStorage.getItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY); }
+    catch (markerError) { throw new Error("تعذرت قراءة علامة معالجة نسخة Android السابقة."); }
+    _androidAutoBackupRestoreCandidate = handledHash === result.sha256 ? null
+      : { backup: parsed, sha256: result.sha256, sizeBytes: result.sizeBytes };
+    _androidAutoBackupProbeComplete = true;
+    if (_appInitCompleted) _afterAndroidAutoBackupProbe();
+    return { available: true, exists: true, pending: !!_androidAutoBackupRestoreCandidate };
+  }).catch(function(error) {
+    _androidAutoBackupProbeComplete = true;
+    _androidAutoBackupProbeBlocked = true;
+    _androidAutoBackupProbeMessage = "تعذر قراءة أو التحقق من لقطة Android: "
+      + (error && error.message ? error.message : String(error));
+    console.error("Android Auto Backup snapshot probe failed; refusing to overwrite it.", error);
+    if (_appInitCompleted) _afterAndroidAutoBackupProbe();
+    return { available: true, error: true };
+  });
+}
+
+function _finishAndroidAutoBackupRestore(snapshotHash, restored) {
+  if (!snapshotHash || !/^[a-f0-9]{64}$/i.test(String(snapshotHash))) return false;
+  try {
+    localStorage.setItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY, snapshotHash);
+    if (localStorage.getItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY) !== snapshotHash)
+      throw new Error("Restore decision marker read-back failed.");
+  } catch (error) {
+    _androidAutoBackupProbeBlocked = true;
+    _androidAutoBackupProbeMessage = "تعذر تثبيت علامة منع تكرار عرض نسخة Android الاحتياطية.";
+    _androidAutoBackupRestorePromptOpen = false;
+    console.error("Could not persist Android backup restore decision:", error);
+    return false;
+  }
+  _androidAutoBackupRestoreCandidate = null;
+  _androidAutoBackupRestorePromptOpen = false;
+  _androidAutoBackupProbeBlocked = false;
+  _androidAutoBackupProbeMessage = "";
+  if (restored) {
+    // The successful import reloads the app; its next startup checkpoint will refresh this file.
+    _androidAutoBackupSnapshotSyncPending = false;
+  } else {
+    showToast("تم الإبقاء على بيانات هذا الجهاز؛ لن تُستعاد نسخة Android القديمة.");
+    _androidAutoBackupSnapshotSyncPending = true;
+    _queueAndroidAutoBackupSnapshotSync("android-restore-dismissed");
+  }
+  return true;
+}
+
+function _offerAndroidAutoBackupRestore() {
+  if (!_androidAutoBackupRestoreCandidate || _androidAutoBackupRestorePromptOpen
+      || !_appInitCompleted || storageRecoveryRequired) return;
+  var candidate = _androidAutoBackupRestoreCandidate;
+  _androidAutoBackupRestorePromptOpen = true;
+  var sizeKb = Math.max(1, Math.ceil(Number(candidate.sizeBytes || 0) / 1024));
+  showConfirmModal("📦 وُجدت نسخة Android احتياطية",
+    "عثر Android على نسخة TimeTasks بحجم يقارب " + sizeKb
+      + " كيلوبايت. ستُعرض معاينتها أولًا، ولن تُستبدل أي بيانات إلا بعد مراجعتك وكتابة كلمة «استبدال».<br><br>"
+      + "سيُستعاد المؤقت متوقفًا عند آخر مدة موثوقة؛ لا تُستعاد مراسي الساعة أو طوابير الإشعارات أو المعاملات المعلقة.",
+    function() {
+      if (_androidAutoBackupRestoreCandidate !== candidate) return;
+      showImportPreview(candidate.backup, { androidAutoBackupHash: candidate.sha256 });
+    },
+    function() { _finishAndroidAutoBackupRestore(candidate.sha256, false); }
+  );
+}
+
+function _queueAndroidAutoBackupSnapshotSync(reason) {
+  var plugin = _androidAutoBackupPlugin();
+  if (!plugin || typeof plugin.writeBackupSnapshot !== "function") return Promise.resolve(false);
+  _androidAutoBackupSnapshotSyncPending = true;
+  if (!_androidAutoBackupProbeComplete || _androidAutoBackupProbeBlocked
+      || _androidAutoBackupRestoreCandidate || _androidAutoBackupRestorePromptOpen
+      || !_appInitCompleted || storageRecoveryRequired) return Promise.resolve(false);
+  if (_androidAutoBackupSnapshotSyncPromise) return _androidAutoBackupSnapshotSyncPromise;
+  var request = _withStopwatchTransactionLock(function() {
+    if (!_androidAutoBackupSnapshotSyncPending || !_appInitCompleted || storageRecoveryRequired
+        || _androidAutoBackupProbeBlocked || _androidAutoBackupRestoreCandidate
+        || _androidAutoBackupRestorePromptOpen) return false;
+    _androidAutoBackupSnapshotSyncPending = false;
+    var backup = buildBackupObject();
+    var json = JSON.stringify(backup);
+    return Promise.resolve(plugin.writeBackupSnapshot({ json: json })).then(function(result) {
+      if (!result || result.written !== true || !Number.isInteger(result.sizeBytes)
+          || result.sizeBytes <= 0 || result.sizeBytes > 10 * 1024 * 1024
+          || !/^[a-f0-9]{64}$/i.test(String(result.sha256 || "")))
+        throw new Error("Native Android backup writer did not confirm a verified snapshot.");
+      return true;
+    });
+  });
+  _androidAutoBackupSnapshotSyncPromise = Promise.resolve(request).catch(function(error) {
+    _androidAutoBackupSnapshotSyncPending = false;
+    console.warn("Android Auto Backup snapshot refresh failed verification; review the previous file before relying on it:", error);
+    return false;
+  }).finally(function() {
+    _androidAutoBackupSnapshotSyncPromise = null;
+    if (_androidAutoBackupSnapshotSyncPending && _androidAutoBackupProbeComplete
+        && !_androidAutoBackupProbeBlocked && !_androidAutoBackupRestoreCandidate
+        && !_androidAutoBackupRestorePromptOpen && _appInitCompleted && !storageRecoveryRequired)
+      _queueAndroidAutoBackupSnapshotSync("coalesced-" + String(reason || "save"));
+  });
+  return _androidAutoBackupSnapshotSyncPromise;
+}
+
 function buildBackupObject() {
   if (typeof _isTaskStorageLockHeld !== "function" || !_isTaskStorageLockHeld())
     throw new Error("تعذر تصدير النسخة: يجب الحصول على القفل الحصري قبل قراءة لقطة متعددة المفاتيح.");
@@ -9658,9 +9812,12 @@ function _recoverInterruptedImport() {
 }
 
 
-function showImportPreview(obj) {
+function showImportPreview(obj, options) {
+  var androidAutoBackupHash = options && typeof options.androidAutoBackupHash === "string"
+    ? options.androidAutoBackupHash : null;
   if (typeof _hasPersistedPendingFocusCommit === "function"
       && _hasPersistedPendingFocusCommit()) {
+    if (androidAutoBackupHash) _androidAutoBackupRestorePromptOpen = false;
     showAlertModal("الاستيراد محظور مؤقتًا",
       "توجد جلسة تركيز معلقة قيد التثبيت أو الاسترداد. أكمل الاسترداد قبل استبدال أي بيانات.");
     return;
@@ -9736,6 +9893,7 @@ function showImportPreview(obj) {
       function(confirmText) {
         if (String(confirmText).trim() !== "استبدال") {
           showToast("❌ تم الإلغاء");
+          if (androidAutoBackupHash) _finishAndroidAutoBackupRestore(androidAutoBackupHash, false);
           return;
         }
 
@@ -10090,6 +10248,7 @@ function showImportPreview(obj) {
             "تم التحقق من المجموعات المستوردة، لكن لم نتمكن من اعتماد النسخة الدوّارة داخل القفل. احتُفظت بنسخة التراجع ولم نعلن اكتمال العملية.");
           return;
         }
+        if (androidAutoBackupHash) _finishAndroidAutoBackupRestore(androidAutoBackupHash, true);
         try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
         _reloadAfterVerifiedOperation();
         }).catch(function(importLockError) {
@@ -10098,8 +10257,11 @@ function showImportPreview(obj) {
             "لم نبدأ استبدال البيانات لأن قفل النوافذ غير متاح أو تعذر الحصول عليه. لم نعلن نجاح الاستيراد.");
           return false;
         });
-      }
+      },
+      function() { if (androidAutoBackupHash) _finishAndroidAutoBackupRestore(androidAutoBackupHash, false); }
     );
+  }, function() {
+    if (androidAutoBackupHash) _finishAndroidAutoBackupRestore(androidAutoBackupHash, false);
   });
 }
 
@@ -18828,6 +18990,7 @@ function _completeNormalStartupInit(options) {
 
 
 _setupMainStorageConflictListener();
+var _androidAutoBackupProbePromise = _probeAndroidAutoBackupSnapshot();
 var startupStopwatchProbe = _probeStartupStopwatchRecovery();
 
 function _showLockedStartupFailure(title, detail) {
@@ -18885,6 +19048,13 @@ if (startupStopwatchProbe.error) {
     renderAll();
     _renderFocusTimer();
     return false;
+  }).then(function(startupOk) {
+    if (startupOk) {
+      Promise.resolve(_androidAutoBackupProbePromise).then(function() {
+        _afterAndroidAutoBackupProbe();
+      });
+    }
+    return startupOk;
   });
 }
 _setupTaskNotificationActionListener();

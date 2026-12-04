@@ -72,6 +72,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.AtomicFile;
 import android.provider.Settings;
 
 import com.getcapacitor.JSObject;
@@ -88,6 +89,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @CapacitorPlugin(name = "NativeStopwatchClock")
 public final class {PLUGIN} extends Plugin {{
@@ -173,6 +180,96 @@ public final class {PLUGIN} extends Plugin {{
         result.put("bootCount", bootCount);
         result.put("bootCountAvailable", bootCount >= 0);
         call.resolve(result);
+    }}
+
+    static final int MAX_AUTO_BACKUP_BYTES = 10 * 1024 * 1024;
+    static final String AUTO_BACKUP_RELATIVE_PATH = "timetasks/cloud-backup-v1.json";
+
+    private AtomicFile autoBackupSnapshotFile() {{
+        File directory = new File(getContext().getFilesDir(), "timetasks");
+        return new AtomicFile(new File(directory, "cloud-backup-v1.json"));
+    }}
+
+    private static byte[] readAutoBackupSnapshotBytes(AtomicFile snapshot) throws java.io.IOException {{
+        try (InputStream input = snapshot.openRead(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {{
+            byte[] buffer = new byte[8192]; int total = 0; int count;
+            while ((count = input.read(buffer)) != -1) {{
+                total += count;
+                if (total > MAX_AUTO_BACKUP_BYTES) throw new java.io.IOException("TimeTasks backup snapshot exceeds 10 MiB");
+                output.write(buffer, 0, count);
+            }}
+            return output.toByteArray();
+        }}
+    }}
+
+    private static String autoBackupSha256(byte[] bytes) throws Exception {{
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder value = new StringBuilder(64);
+        for (byte item : digest) value.append(String.format("%02x", item & 0xff));
+        return value.toString();
+    }}
+
+    private static void validateAutoBackupSnapshot(String json) throws JSONException {{
+        JSONObject root = new JSONObject(json); JSONObject data = root.optJSONObject("data");
+        JSONObject timer = data == null ? null : data.optJSONObject("focusTimer");
+        if (root.optInt("backupFormatVersion", -1) != 2 || root.optInt("schemaVersion", -1) != 2
+            || data == null || data.optJSONArray("tasks") == null || data.optJSONArray("dailyLogs") == null
+            || timer == null || timer.optBoolean("running", true) || !timer.has("startedAt") || !timer.isNull("startedAt")) {{
+            throw new JSONException("TimeTasks backup snapshot does not match the paused V2 data contract");
+        }}
+        String[] forbiddenTimerFields = {{
+            "pendingStopwatchTransaction", "pendingFocusCommit", "nativeClockActive", "nativeSessionToken",
+            "nativeAnchorElapsedRealtimeMs", "nativeAnchorBootCount", "nativeAnchorBaseMs", "nativeAnchorWallMs",
+            "nativeRestorePending", "nativeBootMismatch", "pendingNotificationFinish", "handledNotificationActionIds"
+        }};
+        for (String field : forbiddenTimerFields) {{
+            if (timer.has(field)) throw new JSONException("Internal timer state is not allowed in Android backup: " + field);
+        }}
+        if (data.has("notificationQueue") || data.has("pendingTransactions") || data.has("pendingTaskFocusLinkMutation")) {{
+            throw new JSONException("Device queues and pending transactions are not allowed in Android backup");
+        }}
+    }}
+
+    @PluginMethod
+    public void writeBackupSnapshot(PluginCall call) {{
+        String json = call.getString("json");
+        if (json == null || json.isEmpty()) {{ call.reject("لا توجد بيانات صالحة لنسخة Android الاحتياطية"); return; }}
+        byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+        if (payload.length == 0 || payload.length > MAX_AUTO_BACKUP_BYTES) {{
+            call.reject("حجم نسخة Android الاحتياطية غير صالح أو يتجاوز 10 ميغابايت"); return;
+        }}
+        AtomicFile snapshot = autoBackupSnapshotFile(); File parent = snapshot.getBaseFile().getParentFile();
+        if (parent == null || (!parent.isDirectory() && !parent.mkdirs())) {{
+            call.reject("تعذر إنشاء مجلد نسخة Android الاحتياطية"); return;
+        }}
+        FileOutputStream output = null;
+        try {{
+            validateAutoBackupSnapshot(json); output = snapshot.startWrite();
+            output.write(payload); output.flush(); output.getFD().sync();
+            snapshot.finishWrite(output); output = null;
+            byte[] verified = readAutoBackupSnapshotBytes(snapshot);
+            if (!MessageDigest.isEqual(payload, verified)) throw new java.io.IOException("Android backup snapshot read-back mismatch");
+            JSObject result = new JSObject(); result.put("written", true);
+            result.put("sizeBytes", verified.length); result.put("sha256", autoBackupSha256(verified));
+            call.resolve(result);
+        }} catch (Exception error) {{
+            if (output != null) snapshot.failWrite(output);
+            call.reject("تعذر حفظ نسخة Android الاحتياطية والتحقق منها", error);
+        }}
+    }}
+
+    @PluginMethod
+    public void readBackupSnapshot(PluginCall call) {{
+        AtomicFile snapshot = autoBackupSnapshotFile();
+        if (!snapshot.getBaseFile().isFile()) {{ JSObject result = new JSObject(); result.put("exists", false); call.resolve(result); return; }}
+        try {{
+            byte[] bytes = readAutoBackupSnapshotBytes(snapshot); String json = new String(bytes, StandardCharsets.UTF_8);
+            validateAutoBackupSnapshot(json);
+            JSObject result = new JSObject(); result.put("exists", true); result.put("json", json);
+            result.put("sizeBytes", bytes.length); result.put("sha256", autoBackupSha256(bytes)); call.resolve(result);
+        }} catch (Exception error) {{
+            call.reject("نسخة Android الاحتياطية مفقودة جزئيًا أو تالفة؛ لم تُعدّل", error);
+        }}
     }}
 
     @PluginMethod

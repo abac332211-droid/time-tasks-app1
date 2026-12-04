@@ -45,7 +45,7 @@ def configure(root: Path) -> None:
     write_exact(root / "android/app/src/main/res/xml/data_extraction_rules.xml", modern)
 
     java_dir = root / "android/app/src/main/java" / Path(*package.split("."))
-    agent = """package {pkg};
+    agent = """package __TIME_TASKS_ANDROID_PACKAGE__;
 
 import android.app.backup.BackupAgent;
 import android.app.backup.BackupDataInput;
@@ -58,7 +58,7 @@ import java.io.IOException;
 
 public final class TimeTasksBackupAgent extends BackupAgent {{
     private static final long MAX_SNAPSHOT_BYTES = 10L * 1024L * 1024L;
-    private static final String SNAPSHOT_PATH = "{snapshot}";
+    private static final String SNAPSHOT_PATH = "__TIME_TASKS_BACKUP_SNAPSHOT__";
 
     @Override
     public void onBackup(ParcelFileDescriptor oldState, BackupDataOutput data,
@@ -97,7 +97,11 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
         fullBackupFile(snapshot, data);
     }}
 }}
-""".format(pkg=package, snapshot=SNAPSHOT)
+"""
+    # Normalize template braces without Python format(), which interprets Java blocks as fields.
+    agent = (agent.replace("{{", "{").replace("}}", "}")
+             .replace("__TIME_TASKS_ANDROID_PACKAGE__", package)
+             .replace("__TIME_TASKS_BACKUP_SNAPSHOT__", SNAPSHOT))
     write_exact(java_dir / "TimeTasksBackupAgent.java", agent)
 
     text = manifest.read_text(encoding="utf-8")

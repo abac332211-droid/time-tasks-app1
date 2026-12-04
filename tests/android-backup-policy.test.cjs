@@ -55,6 +55,8 @@ test('policy generates deny-all legacy rules and only the snapshot for API 28+',
   assert.ok(agent.includes('MAX_SNAPSHOT_BYTES'));
   assert.ok(agent.includes('fullBackupFile(snapshot, data)'));
   assert.ok(agent.includes('TimeTasks backup snapshot is not ready'));
+  assert.ok(agent.includes('if (!snapshot.isFile() || !snapshot.canRead()) {'));
+  assert.ok(!agent.includes('{{') && !agent.includes('}}'), 'generated Java must use normal braces');
 });
 
 test('policy generation is idempotent and refuses to overwrite a modified generated agent', t => {

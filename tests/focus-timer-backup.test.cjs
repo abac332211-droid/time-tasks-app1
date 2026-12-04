@@ -2375,3 +2375,16 @@ test('backup export retains a valid durable credit ledger and only defaults when
   );
   assert.equal(JSON.stringify(legacyWithoutLedger.data.creditOperations), '[]');
 });
+
+test('Android Auto Backup uses a verified native snapshot bridge and guarded existing restore flow', () => {
+  assert.ok(html.includes('function _probeAndroidAutoBackupSnapshot()'));
+  assert.ok(html.includes('plugin.readBackupSnapshot()'));
+  assert.ok(html.includes('plugin.writeBackupSnapshot({ json: json })'));
+  assert.ok(html.includes('function _finishAndroidAutoBackupRestore(snapshotHash, restored)'));
+  assert.ok(html.includes('showImportPreview(candidate.backup, { androidAutoBackupHash: candidate.sha256 })'));
+  assert.ok(html.includes('function showImportPreview(obj, options)'));
+  assert.ok(html.includes('_creditOperationLedgerPreservesHistory'));
+  assert.ok(html.includes('_rollbackRestore(_rollback)'));
+  assert.ok(html.includes('_finishAndroidAutoBackupRestore(androidAutoBackupHash, true)'));
+  assert.ok(html.includes('nativeAnchorElapsedRealtimeMs'));
+});
