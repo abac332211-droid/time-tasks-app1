@@ -2381,6 +2381,8 @@ test('Android Auto Backup uses a verified native snapshot bridge and guarded exi
   assert.ok(html.includes('plugin.readBackupSnapshot()'));
   assert.ok(html.includes('plugin.writeBackupSnapshot({ json: json })'));
   assert.ok(html.includes('function _finishAndroidAutoBackupRestore(snapshotHash, restored)'));
+  assert.ok(html.includes('plugin.markBackupSnapshotHandled({ sha256: snapshotHash })'));
+  assert.ok(!html.includes('timeTasksApp_androidAutoBackupRestoreHash'));
   assert.ok(html.includes('showImportPreview(candidate.backup, { androidAutoBackupHash: candidate.sha256 })'));
   assert.ok(html.includes('function showImportPreview(obj, options)'));
   assert.ok(html.includes('_creditOperationLedgerPreservesHistory'));

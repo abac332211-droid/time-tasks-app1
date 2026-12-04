@@ -184,6 +184,8 @@ public final class {PLUGIN} extends Plugin {{
 
     static final int MAX_AUTO_BACKUP_BYTES = 10 * 1024 * 1024;
     static final String AUTO_BACKUP_RELATIVE_PATH = "timetasks/cloud-backup-v1.json";
+    static final String BACKUP_HANDLED_PREFS = "timetasks_auto_backup";
+    static final String BACKUP_HANDLED_HASH_KEY = "handledSnapshotSha256";
 
     private AtomicFile autoBackupSnapshotFile() {{
         File directory = new File(getContext().getFilesDir(), "timetasks");
@@ -266,9 +268,35 @@ public final class {PLUGIN} extends Plugin {{
             byte[] bytes = readAutoBackupSnapshotBytes(snapshot); String json = new String(bytes, StandardCharsets.UTF_8);
             validateAutoBackupSnapshot(json);
             JSObject result = new JSObject(); result.put("exists", true); result.put("json", json);
-            result.put("sizeBytes", bytes.length); result.put("sha256", autoBackupSha256(bytes)); call.resolve(result);
+            result.put("sizeBytes", bytes.length); result.put("sha256", autoBackupSha256(bytes));
+            SharedPreferences backupPrefs = getContext().getSharedPreferences(BACKUP_HANDLED_PREFS, Context.MODE_PRIVATE);
+            result.put("handledSha256", backupPrefs.getString(BACKUP_HANDLED_HASH_KEY, ""));
+            call.resolve(result);
         }} catch (Exception error) {{
             call.reject("نسخة Android الاحتياطية مفقودة جزئيًا أو تالفة؛ لم تُعدّل", error);
+        }}
+    }}
+
+    @PluginMethod
+    public void markBackupSnapshotHandled(PluginCall call) {{
+        String requestedHash = call.getString("sha256");
+        if (requestedHash == null || !requestedHash.matches("(?i)[0-9a-f]{{64}}")) {{
+            call.reject("بصمة نسخة Android الاحتياطية غير صالحة"); return;
+        }}
+        AtomicFile snapshot = autoBackupSnapshotFile();
+        try {{
+            byte[] bytes = readAutoBackupSnapshotBytes(snapshot);
+            String actualHash = autoBackupSha256(bytes);
+            if (!actualHash.equalsIgnoreCase(requestedHash)) {{
+                call.reject("تغيرت نسخة Android الاحتياطية منذ عرض المعاينة؛ لم نسجلها كمُعالجة"); return;
+            }}
+            SharedPreferences backupPrefs = getContext().getSharedPreferences(BACKUP_HANDLED_PREFS, Context.MODE_PRIVATE);
+            boolean committed = backupPrefs.edit().putString(BACKUP_HANDLED_HASH_KEY, actualHash).commit();
+            if (!committed) {{ call.reject("تعذر تثبيت علامة معالجة نسخة Android الاحتياطية"); return; }}
+            JSObject result = new JSObject(); result.put("marked", true); result.put("sha256", actualHash);
+            call.resolve(result);
+        }} catch (Exception error) {{
+            call.reject("تعذر التحقق من نسخة Android قبل تسجيل قرار الاستعادة", error);
         }}
     }}
 

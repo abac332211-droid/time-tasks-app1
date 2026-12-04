@@ -8886,7 +8886,6 @@ function _validateFocusTimerBackupSnapshot(timer, taskIds) {
 }
 
 /* Android Auto Backup bridge; all restore writes use the existing validated import transaction. */
-var ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY = "timeTasksApp_androidAutoBackupRestoreHash";
 var _androidAutoBackupProbeComplete = false;
 var _androidAutoBackupProbeBlocked = false;
 var _androidAutoBackupProbeMessage = "";
@@ -8934,9 +8933,7 @@ function _probeAndroidAutoBackupSnapshot() {
     var validation = validateBackup(parsed);
     if (!validation || validation.valid !== true)
       throw new Error(validation && validation.reason ? validation.reason : "Backup validation failed.");
-    var handledHash;
-    try { handledHash = localStorage.getItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY); }
-    catch (markerError) { throw new Error("تعذرت قراءة علامة معالجة نسخة Android السابقة."); }
+    var handledHash = String(result.handledSha256 || "");
     _androidAutoBackupRestoreCandidate = handledHash === result.sha256 ? null
       : { backup: parsed, sha256: result.sha256, sizeBytes: result.sizeBytes };
     _androidAutoBackupProbeComplete = true;
@@ -8955,30 +8952,36 @@ function _probeAndroidAutoBackupSnapshot() {
 
 function _finishAndroidAutoBackupRestore(snapshotHash, restored) {
   if (!snapshotHash || !/^[a-f0-9]{64}$/i.test(String(snapshotHash))) return false;
-  try {
-    localStorage.setItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY, snapshotHash);
-    if (localStorage.getItem(ANDROID_AUTO_BACKUP_RESTORE_HASH_KEY) !== snapshotHash)
-      throw new Error("Restore decision marker read-back failed.");
-  } catch (error) {
+  var plugin = _androidAutoBackupPlugin();
+  if (!plugin || typeof plugin.markBackupSnapshotHandled !== "function") {
     _androidAutoBackupProbeBlocked = true;
-    _androidAutoBackupProbeMessage = "تعذر تثبيت علامة منع تكرار عرض نسخة Android الاحتياطية.";
+    _androidAutoBackupProbeMessage = "جسر Android لا يدعم تثبيت قرار معالجة النسخة؛ أبقينا الملف دون تعديل.";
     _androidAutoBackupRestorePromptOpen = false;
-    console.error("Could not persist Android backup restore decision:", error);
-    return false;
+    return Promise.resolve(false);
   }
-  _androidAutoBackupRestoreCandidate = null;
+  return Promise.resolve(plugin.markBackupSnapshotHandled({ sha256: snapshotHash })).then(function(marked) {
+    if (!marked || marked.marked !== true || marked.sha256 !== snapshotHash)
+      throw new Error("Android did not confirm the snapshot handling marker.");
+    _androidAutoBackupRestoreCandidate = null;
   _androidAutoBackupRestorePromptOpen = false;
   _androidAutoBackupProbeBlocked = false;
   _androidAutoBackupProbeMessage = "";
-  if (restored) {
-    // The successful import reloads the app; its next startup checkpoint will refresh this file.
-    _androidAutoBackupSnapshotSyncPending = false;
-  } else {
-    showToast("تم الإبقاء على بيانات هذا الجهاز؛ لن تُستعاد نسخة Android القديمة.");
-    _androidAutoBackupSnapshotSyncPending = true;
-    _queueAndroidAutoBackupSnapshotSync("android-restore-dismissed");
-  }
-  return true;
+    if (restored) {
+      // The successful import reloads the app; its next startup checkpoint will refresh this file.
+      _androidAutoBackupSnapshotSyncPending = false;
+    } else {
+      showToast("تم الإبقاء على بيانات هذا الجهاز؛ لن تُستعاد نسخة Android القديمة.");
+      _androidAutoBackupSnapshotSyncPending = true;
+      _queueAndroidAutoBackupSnapshotSync("android-restore-dismissed");
+    }
+    return true;
+  }).catch(function(error) {
+    _androidAutoBackupProbeBlocked = true;
+    _androidAutoBackupProbeMessage = "تعذر تثبيت قرار معالجة نسخة Android الاحتياطية؛ أبقينا الملف دون تعديل.";
+    _androidAutoBackupRestorePromptOpen = false;
+    console.error("Could not persist Android backup handling marker:", error);
+    return false;
+  });
 }
 
 function _offerAndroidAutoBackupRestore() {
@@ -10248,9 +10251,17 @@ function showImportPreview(obj, options) {
             "تم التحقق من المجموعات المستوردة، لكن لم نتمكن من اعتماد النسخة الدوّارة داخل القفل. احتُفظت بنسخة التراجع ولم نعلن اكتمال العملية.");
           return;
         }
-        if (androidAutoBackupHash) _finishAndroidAutoBackupRestore(androidAutoBackupHash, true);
-        try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
-        _reloadAfterVerifiedOperation();
+        var _androidRestoreMarked = androidAutoBackupHash
+          ? _finishAndroidAutoBackupRestore(androidAutoBackupHash, true) : Promise.resolve(true);
+        return Promise.resolve(_androidRestoreMarked).then(function(marked) {
+          if (androidAutoBackupHash && marked !== true) {
+            showAlertModal("تم استيراد البيانات لكن لم يُثبت قرار نسخة Android",
+              "اكتمل الاستيراد والتحقق، لكن لم نستطع تسجيل بصمة النسخة المستعادة لمنع تكرار العرض. أبقينا ملف Android دون تعديل.");
+          }
+          try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
+          _reloadAfterVerifiedOperation();
+          return true;
+        });
         }).catch(function(importLockError) {
           console.error("Manual import could not acquire the Stopwatch lock:", importLockError);
           showAlertModal("تعذر تأمين الاستيراد",

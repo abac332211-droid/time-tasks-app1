@@ -47,6 +47,9 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.match(plugin, /SystemClock\.elapsedRealtime\(\)/);
   assert.match(plugin, /public void writeBackupSnapshot\(PluginCall call\)/);
   assert.match(plugin, /public void readBackupSnapshot\(PluginCall call\)/);
+  assert.match(plugin, /public void markBackupSnapshotHandled\(PluginCall call\)/);
+  assert.match(plugin, /BACKUP_HANDLED_PREFS = "timetasks_auto_backup"/);
+  assert.match(plugin, /SharedPreferences backupPrefs/);
   assert.match(plugin, /new AtomicFile\(/);
   assert.match(plugin, /MAX_AUTO_BACKUP_BYTES = 10 \* 1024 \* 1024/);
   assert.match(plugin, /MessageDigest\.isEqual\(payload, verified\)/);
