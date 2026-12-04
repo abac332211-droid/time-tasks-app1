@@ -86,7 +86,10 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
         if (!encryptedCloud && !localTransfer) return;
 
         final File snapshot = new File(getFilesDir(), SNAPSHOT_PATH);
-        if (!snapshot.isFile() || !snapshot.canRead()) return;
+        if (!snapshot.isFile() || !snapshot.canRead()) {
+            // Abort this pass instead of replacing a previously good remote snapshot with an empty one.
+            throw new IOException("TimeTasks backup snapshot is not ready");
+        }
         final long size = snapshot.length();
         if (size <= 0L || size > MAX_SNAPSHOT_BYTES) {{
             throw new IOException("TimeTasks backup snapshot is empty or exceeds 10 MiB");
