@@ -121,3 +121,64 @@
 - Android Developers — [Back up user data with Auto Backup](https://developer.android.com/identity/data/autobackup)
 - Android Developers — [WebView API: setDataDirectorySuffix](https://developer.android.com/reference/android/webkit/WebView#setDataDirectorySuffix(java.lang.String))
 - OWASP MASTG — [WebViews and WebView Storage](https://mas.owasp.org/MASTG/knowledge/android/MASVS-PLATFORM/MASTG-KNOW-0018/)
+
+## نتائج دورة CI/Artifacts على الرأس `ac9e66e9feec739c18469ef533261b6fea58bee6` — 4 ديسمبر 2026
+
+### ربط الأدلة بالرأس الصحيح
+- رأس المصدر الذي تحققت منه الوظائف الأربع: `ac9e66e9feec739c18469ef533261b6fea58bee6`.
+- تحقق كل سجل وظيفة من checkout عبر `Verify checked-out source SHA`، وأثبت تطابق SHA الفعلي والمتوقع في Verify وBuild وnpm Audit وAndroid SBOM/OSV.
+- هذا هو رأس كود التحقق لهذه الدورة، وليس رأس commit التوثيق اللاحق الذي يضيف هذا الملحق.
+- رأس `main` المستهدف من PR عند التحديث: `960d5286c70f8590feddfcf5cbd107de695970d5`. PR #57 ما زال Open / Draft / Not merged.
+
+### الالتزامات التي سبقت دورة التحقق
+| SHA | الرسالة | الملفات المتغيرة |
+|---|---|---|
+| `32de448f56025c5a759a0fe6156d49e8de331768` | `ci: require committed lockfile for dependency audit and clarify backup evidence` | `.github/workflows/dependency-audit.yml`; `docs/ANDROID-BACKUP-POLICY-REVIEW-2.9.1-2026-12-03.md`; `docs/DAILY-PROGRESS.md`; `package.json`; `tests/dependency-audit-workflow.test.cjs` |
+| `ac9e66e9feec739c18469ef533261b6fea58bee6` | `test: align lockfile guard contract with explicit shell check` | `.github/workflows/dependency-audit.yml`; `docs/DAILY-PROGRESS.md`; `tests/dependency-audit-workflow.test.cjs` |
+
+لا تُحذف نتيجة الفشل على `32de448...`: نجح npm Audit، لكن Verify PWA وBuild APK فشلا في اختبار عقد Lockfile؛ إذ توقع الاختبار النص الحرفي `test -s package-lock.json` بينما كان الحارس بصيغة `[[ ! -s package-lock.json ]]`. كان ذلك عدم تطابق بين صيغة shell وعقد الاختبار، لا إخفاقاً في التطبيق. صحح `ac9e66e...` الحارس إلى `if ! test -s package-lock.json` ومواءمة تأكيد الاختبار. دورة `ac9e66e...` الجديدة أدناه هي دليل إعادة التحقق بعد الإصلاح، ولا تمحو سجل الفشل.
+
+### نتائج CI على SHA `ac9e66e...` فقط
+| البوابة | التشغيل | النتيجة |
+|---|---:|---|
+| Verify PWA | [47268869251](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869251) | **681/681 ناجحة، صفر فشل، صفر تخطٍّ**؛ تحقق checkout من SHA المصدر. |
+| Build APK | [47268869323](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869323) | **نجاح**؛ `assembleDebug` و`assembleRelease` غير الموقع، وفحصا Merged Manifest للنسختين PASS، و`BUILD SUCCESSFUL`. |
+| npm Dependency Audit | [47268869328](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869328) | **نجاح**؛ Lockfile المتتبع، `npm ci`، و`npm audit exit code: 0`، و98 اعتماداً، و0 ثغرات. تخطي `Enforce audit result` شرطي ومتوقع لأن شرطه لا يُفعّل إلا إذا كان exit code غير صفري؛ لم يتم تخطي فحص npm audit نفسه. |
+| Android SBOM / OSV | [47268869507](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869507) | **نجاح**؛ CycloneDX all-configurations: 180 مكوناً؛ release-runtime: 54 مكوناً؛ تقريرا OSV يعيدان `results=[]`. |
+
+### Lockfile وnpm Audit
+- بصمة `package-lock.json` من Artifact التدقيق: SHA-256 `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`؛ وتطابقت مع `package_lock_sha256` في provenance الخاص بـAudit وSBOM.
+- `npm-audit.json` يثبت 98 اعتماداً إجمالياً و0 vulnerabilities (0 info / low / moderate / high / critical).
+- Workflow يفرض وجود Lockfile غير فارغ ومتتبعاً في Git، ويستخدم `npm ci` بدلاً من توليد Lockfile مؤقت.
+
+### Artifacts وبصمات ZIP
+البصمات التالية لأرشيف ZIP وليست للـAPK الخام:
+| Artifact | Run | Artifact ID | SHA-256 لأرشيف ZIP |
+|---|---:|---:|---|
+| Build APK | 47268869323 | [15810920099](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869323/artifacts/15810920099) | `6571d4d363b8152987e0f13fa5cfff1ba8119c0690608a8dc719fc33fc9bb279` |
+| npm Audit | 47268869328 | [15810770512](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869328/artifacts/15810770512) | `e2ef0bb9322dedb4b776876994e86a99a761603c51c0936f7f448b7ba691ae6f` |
+| Android SBOM/OSV | 47268869507 | [15810605808](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869507/artifacts/15810605808) | `51259e3582d7744b73a9bcf71aee073f27e2daeb57b9fd6f4105e2e3a502ff33` |
+
+تم تنزيل أرشيفات Artifacts الثلاثة وفحص سلامة ZIP، واستخراج APK الخام وحساب البصمات التالية مباشرة:
+
+| نوع APK | المسار داخل Artifact | الحجم | SHA-256 |
+|---|---|---:|---|
+| Debug APK | `android/app/build/outputs/apk/debug/app-debug.apk` | 6,613,895 bytes | `02733be3a1e7e855a9cc384367b637ee5be0919a7ae4d592c624feaf0905d9cb` |
+| Release APK غير موقع | `android/app/build/outputs/apk/release/app-release-unsigned.apk` | 4,256,388 bytes | `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97` |
+
+طابقت بصمتا APK الخام الملفات داخل الأرشيف وملفي checksum المرفقين، كما ربط `build-provenance.json` كلّاً من `source_sha` و`pull_request_head_sha` بالرأس `ac9e66e...` وRun ID `47268869323`. Debug وRelease غير الموقع ملفان مختلفان؛ لا يثبت اختبار أحدهما صلاحية الآخر، وRelease APK هنا ليس إنتاجياً موقعاً.
+
+### Merged Manifest
+- Debug validator: **PASS**؛ package `com.abac332211.timetasks.debug`، version `2.9.1-debug`، versionCode `2009001`، minSdk 24، targetSdk 36، compileSdk 36.
+- Release unsigned validator: **PASS**؛ package `com.abac332211.timetasks`، version `2.9.1`، versionCode `2009001`، minSdk 24، targetSdk 36.
+- Release Manifest الفعلي يسجل `allowBackup=true`، ولا يحدد `fullBackupContent` أو `dataExtractionRules`. نجاح validator لا يغلق سياسة Backup/Restore.
+
+### البوابات المتبقية والقرار
+- CI وLockfile وnpm Audit وSBOM/OSV: **Done على SHA ac9e66e فقط**.
+- اعتماد قرار Cloud Backup مقابل Device-to-Device transfer: **Blocked**؛ لا قرار منتج/خصوصية نهائي.
+- إثبات مسارات WebView وLocalStorage على جهاز اختبار: **Not done**.
+- اختبار Android Backup/Restore الفعلي للمهام والمشاريع والجلسات والسجلات والإعدادات، والتحقق من عدم استعادة مؤقت قديم أو معاملات غير مكتملة: **Not done**.
+- اختبار الجهاز المرتبط بـArtifact `15810920099`: **Not done**؛ لا دليل جهاز أو Android API أو WebView أو نتائج التخزين والمؤقت والإشعارات وDoze وForce Stop وإعادة التشغيل مرتبط بهذا الرأس.
+- المراجعة المستقلة: **Not done**؛ سجل PR لا يعرض APPROVED مستقلة على الرأس النهائي. التعليقات السابقة COMMENTED ولا تُعد موافقة.
+- التوقيع والإصدار الإنتاجي: **Not done**؛ لم تستخدم أسرار التوقيع، ولم يُشغّل Release محمي، ولم يُنشر إصدار.
+- القرار النهائي: **HOLD مستمر**؛ لا موافقة، ولا دمج، ولا نشر، ولا تحويل PR #57 من Draft إلى Ready.

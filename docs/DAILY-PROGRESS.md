@@ -2029,3 +2029,44 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - لا نخفي هذا الفشل ولا نعده نجاحاً: تم تعديل صيغة الحارس إلى `if ! test -s package-lock.json` وتعديل تأكيد العقد لمطابقة الصيغة الصريحة، دون تغيير منطق التطبيق أو Lockfile. يلزم CI جديد على SHA التصحيح.
 - عند آخر قراءة لهذا الملحق، Android SBOM/OSV [47268567770](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268567770) كان لا يزال قيد التنفيذ؛ لا تُسجل له نتيجة قبل اكتماله.
 
+## دورة تسليم TimeTasks 2.9.1 على الرأس ac9e66e — 4 ديسمبر 2026
+
+### حالة Git قبل التوثيق
+- الفرع: `codex/2.9.1-release-candidate-2026-12-01`.
+- رأس الفرع عند بدء العمل: `ac9e66e9feec739c18469ef533261b6fea58bee6`، وتم التحقق منه مباشرة قبل كتابة تحديث التوثيق.
+- رأس `main`: `960d5286c70f8590feddfcf5cbd107de695970d5`؛ لم يُعدّل.
+- PR #57: Open / Draft / Not merged.
+- الالتزامان السابقان:
+  - `32de448f56025c5a759a0fe6156d49e8de331768` — `ci: require committed lockfile for dependency audit and clarify backup evidence`.
+  - `ac9e66e9feec739c18469ef533261b6fea58bee6` — `test: align lockfile guard contract with explicit shell check`.
+
+### الملفات التي غيّرها الالتزامان
+- `32de448...`: `.github/workflows/dependency-audit.yml`, `docs/ANDROID-BACKUP-POLICY-REVIEW-2.9.1-2026-12-03.md`, `docs/DAILY-PROGRESS.md`, `package.json`, `tests/dependency-audit-workflow.test.cjs`.
+- `ac9e66e...`: `.github/workflows/dependency-audit.yml`, `docs/DAILY-PROGRESS.md`, `tests/dependency-audit-workflow.test.cjs`.
+
+### سجل الفشل على SHA 32de448...
+نجح npm Audit على `32de448...`، لكن Verify PWA وBuild APK فشلا عند اختبار عقد Lockfile لأن الاختبار توقّع النص الحرفي `test -s package-lock.json` بينما صيغة الحارس كانت `[[ ! -s package-lock.json ]]`. كان هذا عدم تطابق بين shell assertion وعقد الاختبار، لا فشلاً في كود التطبيق. انتهت مجموعة الاختبارات بـ681 اختباراً و1 فشل في اختبار العقد. صحح `ac9e66e...` الحارس إلى `if ! test -s package-lock.json` ومواءمة تأكيد الاختبار. لا تُحذف نتيجة الفشل السابقة ولا تُنسب نتائج الرأس الجديد إليها.
+
+### CI المرتبط حصراً بالرأس ac9e66e...
+- Verify PWA [47268869251](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869251): **681/681 ناجحة، صفر فشل، صفر تخطٍّ**.
+- Build APK [47268869323](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869323): **نجاح**؛ `assembleDebug` و`assembleRelease` غير الموقع، وفحوص Merged Manifest للنسختين PASS.
+- npm Audit [47268869328](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869328): **نجاح**؛ 98 اعتماداً، صفر ثغرات، `npm audit exit code: 0`. خطوة `Enforce audit result` تخطّت بشرطها لأن رمز الخروج صفر؛ لم يُتخط تشغيل التدقيق نفسه.
+- Android SBOM/OSV [47268869507](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869507): **نجاح**؛ 180 مكوناً all-configurations، و54 مكوناً release-runtime، و`results=[]` في تقريري OSV.
+- سجلات الوظائف الأربع تثبت أن checkout وSHA المتوقع يطابقان `ac9e66e9feec739c18469ef533261b6fea58bee6`.
+
+### Artifact IDs والبصمات
+- Build APK Artifact [15810920099](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869323/artifacts/15810920099)، ZIP SHA-256: `6571d4d363b8152987e0f13fa5cfff1ba8119c0690608a8dc719fc33fc9bb279`.
+- npm Audit Artifact [15810770512](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869328/artifacts/15810770512)، ZIP SHA-256: `e2ef0bb9322dedb4b776876994e86a99a761603c51c0936f7f448b7ba691ae6f`.
+- Android SBOM/OSV Artifact [15810605808](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268869507/artifacts/15810605808)، ZIP SHA-256: `51259e3582d7744b73a9bcf71aee073f27e2daeb57b9fd6f4105e2e3a502ff33`.
+- Lockfile SHA-256: `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`.
+- Debug APK الخام `android/app/build/outputs/apk/debug/app-debug.apk`: SHA-256 `02733be3a1e7e855a9cc384367b637ee5be0919a7ae4d592c624feaf0905d9cb`.
+- Release APK غير الموقع `android/app/build/outputs/apk/release/app-release-unsigned.apk`: SHA-256 `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
+- بصمات ZIP تخص الأرشيفات، أما بصمات APK فتخص الملفات الخام بعد فك Artifact. تم تنزيل الأرشيفات الثلاثة، فحص سلامة ZIP، واستخراج APK ومطابقة بصماته مع تقارير البناء وprovenance.
+
+### البوابات والقرار
+- CI / Lockfile / npm Audit / Android SBOM-OSV: **Done على SHA ac9e66e فقط**.
+- Backup/Restore وقرار Cloud مقابل D2D ومسارات WebView الفعلية: **Blocked / Not done**؛ لا XML جديد ولا استعادة فعلية.
+- اختبار الهاتف المرتبط بـArtifact 15810920099: **Not done**؛ لا بيانات جهاز أو Android API أو WebView أو أدلة تخزين/مؤقت/إشعارات/Doze/Force Stop/إعادة تشغيل.
+- المراجعة المستقلة: **Not done**؛ مراجعات PR المرصودة COMMENTED من حساب صاحب PR، ولا توجد APPROVED مستقلة أو مراجعة مستقلة مطلوبة على الرأس النهائي.
+- توقيع Release والإصدار الإنتاجي: **Not done**؛ لم تُستخدم أسرار التوقيع، والـRelease APK غير موقع، ولم يُنشر إصدار.
+- القرار الملزم: **HOLD مستمر** — لا موافقة، لا دمج، لا نشر، ولا تحويل PR #57 من Draft إلى Ready.
