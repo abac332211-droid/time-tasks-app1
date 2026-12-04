@@ -185,7 +185,7 @@ test('merged-manifest validator rejects compiled backup XML that broadens API 24
   });
   const { result } = runValidator(t, xml, fixture);
   assert.equal(result.status, 1);
-  assert.match(result.result.stderr, /API 24-27 backup_rules must exclude every app-data domain/);
+  assert.match(result.stderr, /API 24-27 backup_rules must exclude every app-data domain/);
 });
 
 test('merged-manifest validator rejects missing required permissions', (t) => {
