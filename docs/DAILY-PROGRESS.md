@@ -2097,3 +2097,58 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - المراجعة المستقلة: **Not done**؛ المراجعات المرصودة لا تزال تعليقات من حساب صاحب PR.
 - توقيع Release والنشر: **Not done**؛ Release APK غير موقع ولم تُستخدم أسرار التوقيع.
 - القرار: **HOLD مستمر**.
+
+
+---
+
+## استكمال تسليم TimeTasks 2.9.1 والتحقق على رأس الفرع f229280 — 4 ديسمبر 2026
+
+### نقطة الانطلاق وتاريخ الفرع
+- رأس PR #57 قبل هذه الجولة: `f229280a9ebc67b7ec9bd159e3e79756bc4b3c12`.
+- PR #57 ما زال Open / Draft / Not merged، وقاعدته `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- تم فحص PR head مباشرة قبل إنشاء هذا التحديث. لا يُسمح بالكتابة إذا تغيّر الرأس؛ التحديث يُطبّق بشرط تطابق الرأس المتوقع.
+- منذ `ac9e66e9feec739c18469ef533261b6fea58bee6` وصلت ثلاثة التزامات توثيقية:
+  - `e20e74433ea6f1f95edc423de0b5635124a76147` — `docs: record 2.9.1 CI and artifact verification on ac9e66e`؛ غيّر تقرير Backup وسجل التقدم.
+  - `35f825a301cf67e2408dc804e77dcd87df2ddbbd` — `docs(android): prepare field test record for 2.9.1 head e20e744`؛ أضاف سجل الاختبار الميداني.
+  - `f229280a9ebc67b7ec9bd159e3e79756bc4b3c12` — `docs: record current-head Android field test preparation`؛ غيّر سجل التقدم فقط.
+- جميع هذه الالتزامات الثلاثة وثائقية فقط؛ لا تغيير في التطبيق أو Manifest أو Workflow أو Lockfile أو إعدادات التوقيع.
+
+### CI على SHA `f229280...` فقط
+| البوابة | Run | النتيجة |
+|---|---:|---|
+| Verify PWA | [47274751021](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751021) | Success؛ سجل الوظيفة يثبت Verified SHA = Expected SHA = `f229280...`؛ 681 اختباراً ناجحاً، صفر فشل وصفر تخطٍ. |
+| npm Audit | [47274751138](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751138) | Success؛ Checkout SHA = `f229280...`؛ `npm ci` أضاف 98 حزمة؛ Lockfile SHA-256 = `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`؛ npm audit exit code 0؛ JSON يبين 98 اعتماداً و0 vulnerabilities. Artifact [15813095746](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751138/artifacts/15813095746)، ZIP SHA-256 `af17c8e37bd30116f3cc5a7fdc7fa983e0ddcd836a743c11aba14fade4d213f2`. |
+| Android SBOM/OSV | [47274751000](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751000) | Success؛ Checkout SHA = `f229280...`؛ 180 all-configurations و54 release-runtime؛ صفر سجلات OSV ذات ثغرات في النطاقين. Artifact [15811938898](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751000/artifacts/15811938898)، ZIP SHA-256 `0c605ce00964a0f239d66e93494206dda889a78eef086e3aa375e13f574f1fd9`. |
+| Build APK | [47274751033](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47274751033) | كان في خطوة Build APK عند آخر تسجيل؛ لم تثبت نتيجته أو Artifact في هذا الملحق. |
+
+تنبيه: تشغيلات `472747...` لا تعيد كتابة أو استبدال الأدلة التاريخية على `38847ae...` ولا دورة النجاح السابقة على `ac9e66e...`. لكل SHA تشغيلاته وArtifacts الخاصة به. وبصمات ZIP هي بصمات الأرشيف، لا بصمات APK الخام.
+
+### ملف الاختبار الميداني
+- السجل `docs/ANDROID-FIELD-TEST-2.9.1-E20E744-2026-12-04.md` يربط الاختبار المقترح ببناء الرأس `e20e74433ea6f1f95edc423de0b5635124a76147`، Build run `47271278593`، Artifact `15810962736`.
+- ZIP SHA-256: `09b96c10f58e47debd1c25415647d0d659c18554e348bb3b3c7da8d0a6af9d85`.
+- Debug APK الخام المخصص للاختبار: `2c70eba268ef8864e24dd645004730311087f01097b7b96b633a699112bf4880`، package `com.abac332211.timetasks.debug`.
+- Release APK الخام غير الموقع: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`، package `com.abac332211.timetasks`.
+- يجب عدم الخلط بين Debug وRelease؛ السجل يطلب تثبيت Debug فقط، ولا يجعل اختبار Debug دليلاً على Release. Build `e20e744...` سابق لالتزامات التوثيق `35f825a...` و`f229280...`، ولا تُنسب مخرجاته إلى Run آخر أو إلى Artifact آخر.
+- تعريف الجهاز وWebView ونتائج التخزين والمهام والإشعارات وDoze وForce Stop وإعادة التشغيل وBackup/Restore لا تزال خانات غير منفذة؛ وجود سجل الاختبار لا يعني أن جهازاً فعلياً اختُبر.
+
+### تحسينات قبول الاختبار والحوكمة
+- قبل كل كتابة جديدة: أعد قراءة PR head/base/state، ولا تكتب فوق SHA قديم. عند تحرك الفرع أعد المقارنة أولاً. لا تُغيّر main أو PR state.
+- التوثيق فقط في هذه الجولة؛ أي تغيير في كود التطبيق أو Manifest/XML أو Workflow أو Lockfile خارج النطاق ويتطلب تكليفاً منفصلاً.
+- اختبار Backup/Restore يجب أن يثبت حفظ المهام ومعرّفاتها، روابط المشاريع، Focus Sessions والسجلات والأرصدة، الخواطر والإعدادات والإشعارات، وألا يكرر جلسة أو معاملة بعد الاستعادة.
+- اختبر مؤقتاً متوقفاً ومؤقتاً نشطاً وPomodoro بانتظار التأكيد ومعاملة غير مكتملة؛ لا تستعد مؤقتاً قديماً ليعمل تلقائياً ولا تُكمل معاملة نصف مكتملة أو تحتسب رصيداً مرتين.
+- سجّل مسارات WebView profile وLocalStorage الفعلية على الجهاز مع provider/version، ولا تستبعد أو تضمّن مجلداً على أساس التخمين.
+- اختبر Cloud وD2D بشكل منفصل بعد قرار المنتج/الخصوصية، على API 30 وما دون وAPI 31+ وفق نوع قواعد كل إصدار. لا تكتب XML قبل اعتماد البيانات المشمولة والمستبعدة.
+- أضف حالات reboot، وForce Stop بعد الحفظ الدائم، وDoze، والخلفية، وأذونات الإشعار والقنوات وجدولة/تسليم الإشعارات ومنع تكرار الإجراء.
+- المراجعة المستقلة يجب أن تأتي من مستخدم غير صاحب PR، على SHA النهائي، وبحالة APPROVED رسمية. التعليقات السابقة COMMENTED ليست موافقة.
+
+### حالة البوابات
+- CI Verify / npm Audit / Android SBOM-OSV على `f229280...`: **Done**.
+- Build APK على `f229280...`: **Pending وقت آخر قراءة موثقة**.
+- إعداد سجل اختبار ميداني وربط APK: **Done**.
+- تنفيذ اختبار جهاز فعلي: **Not done**.
+- إثبات مسارات WebView/LocalStorage: **Not done**.
+- حسم سياسة Cloud مقابل D2D: **Blocked**.
+- اختبار Backup/Restore على أجهزة/إصدارات فعلية: **Not done**.
+- مراجعة مستقلة APPROVED على الرأس النهائي: **Not done**.
+- توقيع إنتاجي وبصمة شهادة وفحص APK موقع وAAB/16 KB عند الانطباق ونشر: **Not done**؛ لم تستخدم أسرار التوقيع ولم يصدر إنتاج.
+- القرار: **HOLD مستمر**. لا موافقة، لا تحويل Ready، لا دمج، ولا إصدار إنتاجي.
