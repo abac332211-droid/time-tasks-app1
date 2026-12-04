@@ -2006,7 +2006,7 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - سجل وظيفة Audit الفعلي على SHA `38847ae…` يثبت SHA Checkout، ثم يظهر تثبيت 98 حزمة و`npm audit exit code: 0`.
 - رغم احتواء Workflow القديم على fallback لإنشاء Lockfile مؤقت، لا تظهر في سجل التشغيل رسالة `No package-lock.json exists...`؛ ولا يظهر أن الفرع الاحتياطي نُفذ. تم التحقق من وجود `package-lock.json` في شجرة SHA `38847ae…`، ومن تطابق الاسم والإصدار والاعتماديات المباشرة وdevDependencies في جذر Lockfile مع `package.json`.
 - لذلك لا يُوصف ذلك التشغيل بأنه audit مؤقت. البصمة التي كتبها provenance للـLockfile هي `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`.
-- تعديل Workflow في هذا التغيير يلغي fallback ويشترط ملفاً غير فارغ وملتفاً في Git، ثم `npm ci` حصراً، مع رفض أي تغيّر في `package.json` أو `package-lock.json` بعد التثبيت. أُضيف اختبار عقد ضمن `npm test` لفرض ذلك ومطابقة حقول Lockfile الجذرية مع package.json.
+- تعديل Workflow في هذا التغيير يلغي fallback ويشترط ملفاً غير فارغ ومتتبعاً في Git، ثم `npm ci` حصراً، مع رفض أي تغيّر في `package.json` أو `package-lock.json` بعد التثبيت. أُضيف اختبار عقد ضمن `npm test` لفرض ذلك ومطابقة حقول Lockfile الجذرية مع package.json.
 
 ### نتائج هذا التغيير — قبل CI اللاحق
 - التغيير التوثيقي/Workflow/اختبار عقد فقط؛ لا تعديل على منطق التطبيق أو Manifest أو سياسة Backup XML.
@@ -2020,3 +2020,12 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - المراجعة المستقلة: **Not done**؛ لا توجد موافقة مستقلة.
 - التوقيع والإصدار الإنتاجي: **Not done**؛ لم تستخدم أسرار التوقيع ولم يُنشر إصدار.
 - القرار النهائي: **HOLD**؛ لا دمج ولا إصدار، ولا تعتبر نجاحات CI إغلاقاً لبوابات الجهاز أو الخصوصية أو الإنتاج.
+
+
+### نتائج دورة CI الأولى على SHA `32de448f56025c5a759a0fe6156d49e8de331768` — 4 ديسمبر 2026
+
+- npm Audit [47268567863](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268567863): **نجاح**؛ سجل الوظيفة تحقق من SHA `32de448f56025c5a759a0fe6156d49e8de331768`، ونجح فحص Lockfile غير الفارغ والمتتبع في Git، ونجح `npm ci` مع 98 حزمة، ثم `npm audit exit code: 0`. provenance: `package_lock_sha256=59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`. Artifact [15810250737](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268567863/artifacts/15810250737)، archive SHA-256: `8dd699d4a27574af73fa92f7c94bc075b3c97366d60dbc45b27326da9f712bad`. تقرير JSON: 98 dependency، 0 vulnerability.
+- Verify PWA [47268569060](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268569060) وBuild APK [47268567778](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268567778): فشلت خطوة `Run regression tests` بسبب اختبار العقد الجديد نفسه، لا بسبب كود التطبيق. الفشل الوحيد كان اختبار `dependency audit requires a non-empty lockfile tracked by Git and fails closed when it is missing`؛ توقّع وجود نص `test -s package-lock.json` حرفياً بينما صيغة الحارس كانت `[[ ! -s package-lock.json ]]` المكافئة دلالياً. انتهت مجموعة الاختبارات بـ681 اختباراً و1 فشل؛ توقفت خطوات Gradle وبناء APK نتيجة فشل خطوة الاختبارات.
+- لا نخفي هذا الفشل ولا نعده نجاحاً: تم تعديل صيغة الحارس إلى `if ! test -s package-lock.json` وتعديل تأكيد العقد لمطابقة الصيغة الصريحة، دون تغيير منطق التطبيق أو Lockfile. يلزم CI جديد على SHA التصحيح.
+- عند آخر قراءة لهذا الملحق، Android SBOM/OSV [47268567770](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47268567770) كان لا يزال قيد التنفيذ؛ لا تُسجل له نتيجة قبل اكتماله.
+

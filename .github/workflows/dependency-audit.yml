@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s package.json
-          if [[ ! -s package-lock.json ]]; then
+          if ! test -s package-lock.json; then
             echo "::error::package-lock.json is required for a reproducible dependency audit; do not generate a temporary lockfile in CI."
             exit 1
           fi

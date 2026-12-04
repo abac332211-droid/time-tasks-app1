@@ -20,7 +20,7 @@ test('dependency audit requires a non-empty lockfile tracked by Git and fails cl
   assert.ok(guardAt >= 0 && installAt > guardAt, 'lockfile validation must precede npm ci');
   const guard = workflow.slice(guardAt, installAt);
   assert.match(guard, /test -s package\.json/);
-  assert.match(guard, /test -s package-lock\.json/);
+  assert.match(guard, /if ! test -s package-lock\.json/);
   assert.match(guard, /git ls-files --error-unmatch package-lock\.json/);
   assert.match(guard, /git diff --quiet HEAD -- package\.json package-lock\.json/);
   assert.match(workflow.slice(installAt), /npm ci --no-audit --no-fund/);
