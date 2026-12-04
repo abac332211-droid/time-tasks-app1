@@ -51,18 +51,27 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
-      - name: Resolve and install dependency tree for audit
+      - name: Require committed npm lockfile
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f package-lock.json ]]; then
-            npm ci --no-audit --no-fund
-          else
-            echo "::notice::No package-lock.json exists on this legacy branch; generating an ephemeral lockfile from package.json before audit."
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            test -s package-lock.json
-            npm ci --no-audit --no-fund
+          test -s package.json
+          if [[ ! -s package-lock.json ]]; then
+            echo "::error::package-lock.json is required for a reproducible dependency audit; do not generate a temporary lockfile in CI."
+            exit 1
           fi
+          git ls-files --error-unmatch package-lock.json >/dev/null
+          if ! git diff --quiet HEAD -- package.json package-lock.json; then
+            echo "::error::package.json or package-lock.json differs from the checked-out commit."
+            exit 1
+          fi
+
+      - name: Install dependencies from committed lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
 
       - name: Record dependency audit provenance
         shell: bash
@@ -102,7 +111,7 @@ jobs:
             npm-audit.json
             package-lock.json
             dependency-audit-provenance.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
 
       - name: Enforce audit result

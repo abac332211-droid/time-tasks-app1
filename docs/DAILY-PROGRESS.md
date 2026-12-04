@@ -1981,3 +1981,42 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - Artifact Release APK: `15584963313`؛ SHA-256 للـRelease unsigned `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`. لا توقيع أو نشر.
 - ملاحظة التدقيق: مراجعة PR الأخيرة على الرأس `663a6c8…` حالة COMMENTED لا APPROVED؛ GitHub رفض REQUEST_CHANGES لأن صاحب الـPR لا يستطيع طلب تغييرات على PR نفسه. لا توجد مراجعة مستقلة معتمدة.
 - القرار: HOLD؛ PR #57 يبقى Draft، `main` لم يتغير. بوابات الاستكمال: اعتماد سياسة Backup/Restore واختبارها فعلياً على Android، مراجعة مستقلة على SHA نهائي، ثم التحقق من Release الموقع في مسار الإصدار المحمي.
+
+
+---
+
+## تصحيح مرجعية أدلة Backup وتحصين npm Audit — 4 ديسمبر 2026
+
+### حدود SHA والرؤوس
+- فرع العمل: `codex/2.9.1-release-candidate-2026-12-01`؛ PR #57 إلى `main` ما زال Open / Draft / Not merged.
+- رأس التطبيق الذي فُحصت عليه سياسة Backup وManifest: `663a6c8f116bd740fe10298d672acae13aededfe`؛ Build [46842279307](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46842279307)، Artifact [15584963313](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/46842279307/artifacts/15584963313)، Release APK غير موقّع، SHA-256 الموثق `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`. هذه نتائج ذلك الرأس فقط.
+- commit إضافة تقرير المراجعة: `38847ae251c827b13a95af199f2399ffccb6e6a4`. مقارنة `663a6c8…38847ae` تُظهر وثيقتين فقط، دون تغيير كود التطبيق.
+- رأس CI الذي فحصته التشغيلات الأربع: `38847ae251c827b13a95af199f2399ffccb6e6a4`؛ لا تُنسب تشغيلات `470234…` إلى `663a6c8…` أو إلى رأس أحدث.
+- رأس الفرع قبل هذا التحديث: `ad74b30beeebaa12155dc1794b59f65310e1d4e9`، والفرق عن `38847ae…` يقتصر على وثيقة مراجعة Backup. لا توجد في هذا السجل أي نتيجة CI على `ad74b30…` قبل التعديل الحالي.
+
+### التشغيلات وArtifacts المرتبطة بـ38847ae…
+- Verify PWA [47023416398](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416398): 678/678، صفر فشل، صفر تخطٍ.
+- Build APK [47023416419](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416419): Debug وRelease غير موقع وفحوص Manifest ناجحة؛ Artifact [15679474289](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416419/artifacts/15679474289)، SHA-256 لأرشيف ZIP `00c75bcdea0eb776d141b707f494a1067cff2705dc36160cf953035f90555c6c`.
+- تم تنزيل ZIP أعلاه وفكّه وحساب SHA-256 للملف الخام `android/app/build/outputs/apk/release/app-release-unsigned.apk`: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`. وللملف الخام `android/app/build/outputs/apk/debug/app-debug.apk`: `02e8d2b7b703c449b9fc635f5d8cf30f08334241a5ecb4769825fb7fb9392499`. تختلف بصمات الملفات الخام عن بصمة ZIP.
+- npm Audit [47023416408](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416408): `npm audit exit code: 0`؛ Artifact [15680810856](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416408/artifacts/15680810856)، ZIP SHA-256 `a8da50ccbbaea9a04492dd7c0728652ab2ed6665ec0ac4b35a8bb8fdd309d198`.
+- Android SBOM/OSV [47023416496](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416496): نجاح؛ Artifact [15680087281](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416496/artifacts/15680087281)، ZIP SHA-256 `04d1516c6e20a6e5a36fb0c4ac55aa44d6dadad49bed8e8261b37b6084f795d1`.
+- بصمات ZIP الثلاث أعلاه هي بصمات أرشيفات Artifacts، لا بصمات APK الخام.
+
+### فحص Lockfile وسجل Audit
+- سجل وظيفة Audit الفعلي على SHA `38847ae…` يثبت SHA Checkout، ثم يظهر تثبيت 98 حزمة و`npm audit exit code: 0`.
+- رغم احتواء Workflow القديم على fallback لإنشاء Lockfile مؤقت، لا تظهر في سجل التشغيل رسالة `No package-lock.json exists...`؛ ولا يظهر أن الفرع الاحتياطي نُفذ. تم التحقق من وجود `package-lock.json` في شجرة SHA `38847ae…`، ومن تطابق الاسم والإصدار والاعتماديات المباشرة وdevDependencies في جذر Lockfile مع `package.json`.
+- لذلك لا يُوصف ذلك التشغيل بأنه audit مؤقت. البصمة التي كتبها provenance للـLockfile هي `59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`.
+- تعديل Workflow في هذا التغيير يلغي fallback ويشترط ملفاً غير فارغ وملتفاً في Git، ثم `npm ci` حصراً، مع رفض أي تغيّر في `package.json` أو `package-lock.json` بعد التثبيت. أُضيف اختبار عقد ضمن `npm test` لفرض ذلك ومطابقة حقول Lockfile الجذرية مع package.json.
+
+### نتائج هذا التغيير — قبل CI اللاحق
+- التغيير التوثيقي/Workflow/اختبار عقد فقط؛ لا تعديل على منطق التطبيق أو Manifest أو سياسة Backup XML.
+- الملفات المعدلة في هذا التغيير: `docs/ANDROID-BACKUP-POLICY-REVIEW-2.9.1-2026-12-03.md`، `docs/DAILY-PROGRESS.md`، `.github/workflows/dependency-audit.yml`، `package.json`، وملف الاختبار الجديد `tests/dependency-audit-workflow.test.cjs`.
+- تشغيلات CI على SHA الناتج مطلوبة قبل قبول تحصين Audit؛ لا تسجل هذه الفقرة نجاحاً مسبقاً.
+
+### البوابات والقرار
+- Backup/Restore وسياسة Cloud مقابل D2D: **Blocked** — لا قرار منتج/خصوصية، ولا إثبات مسارات WebView على جهاز، ولا اختبار استعادة فعلي.
+- npm Audit على الرأس القديم `38847ae…`: **Done** بالنسبة للتشغيل المرصود فقط؛ جعل المسار fail-closed والتحقق على SHA الجديد: **Pending CI**.
+- اختبار Android الميداني وBackup/Restore: **Not done**؛ لا توجد أدلة جهاز مرتبطة بـSHA الحالي.
+- المراجعة المستقلة: **Not done**؛ لا توجد موافقة مستقلة.
+- التوقيع والإصدار الإنتاجي: **Not done**؛ لم تستخدم أسرار التوقيع ولم يُنشر إصدار.
+- القرار النهائي: **HOLD**؛ لا دمج ولا إصدار، ولا تعتبر نجاحات CI إغلاقاً لبوابات الجهاز أو الخصوصية أو الإنتاج.
