@@ -1,9 +1,12 @@
 # مراجعة سياسة Android Auto Backup — TimeTasks 2.9.1
 
-- تاريخ الفحص: 3 ديسمبر 2026
+- تاريخ الفحص الأصلي: 3 ديسمبر 2026؛ تاريخ تصحيح الربط: 4 ديسمبر 2026
 - المستودع: `abac332211-droid/time-tasks-app1`
 - الفرع: `codex/2.9.1-release-candidate-2026-12-01`
-- الرأس البرمجي/مرجع الأدلة: `663a6c8f116bd740fe10298d672acae13aededfe`
+- رأس المصدر الذي بُني منه APK النسخ الاحتياطي الأصلي محل الفحص: [`663a6c8f116bd740fe10298d672acae13aededfe`](https://github.com/abac332211-droid/time-tasks-app1/commit/663a6c8f116bd740fe10298d672acae13aededfe) — وهو مصدر Artifact `15584963313` فقط.
+- commit إضافة التقرير الأصلي: [`38847ae251c827b13a95af199f2399ffccb6e6a4`](https://github.com/abac332211-droid/time-tasks-app1/commit/38847ae251c827b13a95af199f2399ffccb6e6a4). المقارنة [`663a6c8...38847ae`](https://github.com/abac332211-droid/time-tasks-app1/compare/663a6c8f116bd740fe10298d672acae13aededfe...38847ae251c827b13a95af199f2399ffccb6e6a4) تثبت أن الفرق commit واحدة توثيقية، في هذا التقرير و`docs/DAILY-PROGRESS.md` فقط؛ لا تغييرات تطبيقية.
+- رأس PR الذي فُحصت عليه CI لاحقة وأُنتجت له Artifacts متابعة: [`38847ae251c827b13a95af199f2399ffccb6e6a4`](https://github.com/abac332211-droid/time-tasks-app1/commit/38847ae251c827b13a95af199f2399ffccb6e6a4). لا تُنسب نتائج هذه التشغيلات إلى `663a6c8...`.
+- قاعدة PR / `main`: `960d5286c70f8590feddfcf5cbd107de695970d5`
 - PR: #57 — Open / Draft / Not merged
 - القرار: **HOLD — لم تتغير إعدادات النسخ في التطبيق**
 
@@ -16,6 +19,26 @@
 - Release Manifest المفكوك من `app-release-unsigned.apk` يثبت: package `com.abac332211.timetasks`، version `2.9.1`، versionCode `2009001`، minSdk 24، targetSdk 36، `allowBackup=true`، ولا يوجد `fullBackupContent` أو `dataExtractionRules`.
 - validator أعاد PASS، لكن هذا النجاح يعني مطابقة السياسة المتوقعة حالياً، ولا يعني أن سياسة النسخ الاحتياطي مكتملة أو آمنة أو جرى اختبار الاستعادة.
 - SHA-256 للـRelease APK غير الموقع: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`.
+
+### إعادة تحقق مستقلة على رأس PR الحالي `38847ae251c827b13a95af199f2399ffccb6e6a4` — 3 ديسمبر 2026
+
+هذه مجموعة أدلة جديدة منفصلة عن Artifact النسخ الاحتياطي الأصلي أعلاه. سجلات Checkout وخطوات `Verify checked-out source SHA` تثبت أن وظائف CI الأربع تحققت من `38847ae251c827b13a95af199f2399ffccb6e6a4` نفسه، لا من `663a6c8...`.
+
+| الفحص | التشغيل والوظيفة | النتيجة على SHA `38847ae...` | Artifact / البصمة |
+|---|---|---|---|
+| Verify PWA | [47023416398](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416398) — `verify` | **678/678 ناجحة، 0 فشل، 0 تخطٍ** | لا Artifact في هذا التشغيل |
+| Build APK | [47023416419](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416419) — `build` | **نجاح**؛ 678/678 اختبارات؛ Debug APK وRelease APK غير موقع؛ فحصا Merged Manifest ناجحان | [Artifact 15679474289](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416419/artifacts/15679474289)، بصمة ZIP SHA-256: `00c75bcdea0eb776d141b707f494a1067cff2705dc36160cf953035f90555c6c` |
+| npm Dependency Audit | [47023416408](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416408) — `audit` | **نجاح**؛ `npm audit exit code 0`؛ 98 اعتماداً، 0 vulnerabilities (0 Critical/High/Moderate/Low) | [Artifact 15680810856](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416408/artifacts/15680810856)، بصمة ZIP SHA-256: `a8da50ccbbaea9a04492dd7c0728652ab2ed6665ec0ac4b35a8bb8fdd309d198` |
+| Android SBOM / OSV | [47023416496](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416496) — `android-supply-chain` | **نجاح**؛ CycloneDX 1.6: 180 مكوّناً لكل التكوينات و54 مكوّناً في release-runtime؛ تقريري OSV يحتويان `results=[]` | [Artifact 15680087281](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47023416496/artifacts/15680087281)، بصمة ZIP SHA-256: `04d1516c6e20a6e5a36fb0c4ac55aa44d6dadad49bed8e8261b37b6084f795d1` |
+
+**هوية APK وManifest في Artifact 15679474289:**
+- ملف `build-provenance.json` يسجل `source_sha` و`pull_request_head_sha` = `38847ae251c827b13a95af199f2399ffccb6e6a4`، و`pull_request_base_sha` = `960d5286c70f8590feddfcf5cbd107de695970d5`، و`integration_sha` = `9f1879ca8d7e2bce74ab6373afa24e87f0e61b39`، وRun ID = `47023416419`. قيمة integration SHA هي مرجع تكامل PR في provenance، ولا تستبدل source/head SHA.
+- SHA-256 للـRelease APK غير الموقع في هذا Artifact: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97` (4,256,388 بايت). SHA-256 للـDebug APK: `02e8d2b7b703c449b9fc635f5d8cf30f08334241a5ecb4769825fb7fb9392499` (6,613,895 بايت).
+- تقرير Release merged-manifest-validation يثبت على هذا الرأس: package `com.abac332211.timetasks`، version `2.9.1`، versionCode `2009001`، minSdk 24، targetSdk 36، و`allowBackup=true` مع `fullBackupContent` و`dataExtractionRules` غير مضبوطين. نتيجة validator هي PASS بمعنى اجتياز القواعد الحالية، ولا تعني إغلاق سياسة النسخ.
+- بصمتا ملفي SBOM داخل Artifact 15680087281: all-configurations `cd1c606776bb6ac89acc89048a012a14a3f3d87d80b7e5a3a0192a1db1f2e09d`، وrelease-runtime `69df124d263296f60ae092be4cad7632cc1af370a5ec38424128ea675816f6e0`.
+- Provenance لتقرير npm audit يثبت `source_sha=38847ae...` و`package_lock_sha256=59c5deae51bb73f59caaa7c901ec82ddaedd1ea1fbfa36ac52474853809fd6ae`.
+
+لا تخلط مجموعة CI هذه مع أدلة الرأس `663a6c8...` السابقة: Artifact `15584963313` يظل دليلاً على APK ذلك الرأس فقط، أما Artifact `15679474289` وتقارير Audit/SBOM أعلاه فمرتبطة بالرأس `38847ae...` وفق provenance داخل كل Artifact.
 
 ### نموذج تخزين بيانات التطبيق
 - `capacitor.config.json` يحدد `webDir: web`، والتطبيق يستخدم WebView.
