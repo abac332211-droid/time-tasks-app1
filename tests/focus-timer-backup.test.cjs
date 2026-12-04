@@ -1193,6 +1193,7 @@ function runImportPreviewIntegration(backup, existingTimerRaw, faults = {}, exis
   const confirmations = [];
   const rollingCheckpoints = [];
   let reloads = 0;
+  let completion = Promise.resolve(true);
   let sandbox;
   sandbox = {
     STORAGE_KEY: STORAGE_KEYS.MAIN,
@@ -1245,7 +1246,10 @@ function runImportPreviewIntegration(backup, existingTimerRaw, faults = {}, exis
       return true;
     },
     showConfirmModal: (title, body, accept) => { confirmations.push({ title, body }); accept(); },
-    showPromptModal: (_title, _body, _initial, _placeholder, submit) => submit('استبدال'),
+    showPromptModal: (_title, _body, _initial, _placeholder, submit) => {
+      completion = Promise.resolve(submit('استبدال'));
+      return completion;
+    },
     showAlertModal: (...args) => alerts.push(args),
     showToast: () => {},
     escapeHTML: (value) => String(value)
@@ -1265,7 +1269,7 @@ function runImportPreviewIntegration(backup, existingTimerRaw, faults = {}, exis
   ].join('\n');
   vm.runInNewContext(source, sandbox);
   const recover = vm.runInNewContext('_recoverInterruptedImport', sandbox);
-  return { values, sessionValues, alerts, confirmations, rollingCheckpoints, reloads: () => reloads, recover, faults };
+  return { values, sessionValues, alerts, confirmations, rollingCheckpoints, reloads: () => reloads, completion, recover, faults };
 }
 
 function integrationBackup(data) {
@@ -1443,7 +1447,7 @@ test('backup preview discloses the legacy partial-to-pending conversion before f
   assert.match(harness.confirmations[0].body, /يمكنك إلغاء العملية/);
 });
 
-test('full import preview restores the focus timer and the system theme preference', () => {
+test('full import preview restores the focus timer and the system theme preference', async () => {
   const timerSnapshot = {
     mode: 'pomodoro', phase: 'work', running: false, baseElapsed: 420,
     startedAt: null, cyclePosition: 1, taskId: null, sessionStartAt: 1000,
@@ -1454,6 +1458,7 @@ test('full import preview restores the focus timer and the system theme preferen
     tasks: [], dailyLogs: [], focusTimer: timerSnapshot
   });
   const harness = runImportPreviewIntegration(backup, 'previous-timer');
+  await harness.completion;
 
   const restored = JSON.parse(harness.values.get(STORAGE_KEYS.MAIN));
   assert.equal(restored.settings.themeMode, 'system');
@@ -1468,12 +1473,13 @@ test('full import preview restores the focus timer and the system theme preferen
   assert.deepEqual(harness.alerts, []);
 });
 
-test('legacy V1 import without focusTimer preserves the device timer and maps legacy darkMode', () => {
+test('legacy V1 import without focusTimer preserves the device timer and maps legacy darkMode', async () => {
   const backup = integrationBackup({
     settings: { operationalDayStart: 4, firstUseDate: '2026-11-20', darkMode: true },
     tasks: [validationTask({ id: 91, projectId: 42 })], dailyLogs: []
   });
   const harness = runImportPreviewIntegration(backup, 'keep-existing-timer');
+  await harness.completion;
 
   const restored = JSON.parse(harness.values.get(STORAGE_KEYS.MAIN));
   assert.equal(restored.settings.themeMode, 'dark');
@@ -2184,7 +2190,7 @@ test('import rejects a valid-looking rewrite of an existing operation identity',
   assert.match(harness.alerts[0][0], /الاستيراد يتراجع عن سجل الاعتمادات/);
 });
 
-test('import permits a valid append-only extension while retaining every accepted credit identity', () => {
+test('import permits a valid append-only extension while retaining every accepted credit identity', async () => {
   const fixture = creditLedgerImportFixture();
   const secondId = '223e4567-e89b-42d3-a456-426614174001';
   const secondOperation = {
@@ -2223,6 +2229,7 @@ test('import permits a valid append-only extension while retaining every accepte
     creditOperations: [fixture.operation, secondOperation]
   });
   const harness = runImportPreviewIntegration(backup, 'previous-timer', {}, existingMain);
+  await harness.completion;
 
   const restored = JSON.parse(harness.values.get(STORAGE_KEYS.MAIN));
   assert.equal(restored.tasks[0].actualSeconds, 180);
