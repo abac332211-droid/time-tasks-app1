@@ -2070,3 +2070,30 @@ PR #52 يخلط حاليًا CSS مع `package.json` و`package-lock.json` وث�
 - المراجعة المستقلة: **Not done**؛ مراجعات PR المرصودة COMMENTED من حساب صاحب PR، ولا توجد APPROVED مستقلة أو مراجعة مستقلة مطلوبة على الرأس النهائي.
 - توقيع Release والإصدار الإنتاجي: **Not done**؛ لم تُستخدم أسرار التوقيع، والـRelease APK غير موقع، ولم يُنشر إصدار.
 - القرار الملزم: **HOLD مستمر** — لا موافقة، لا دمج، لا نشر، ولا تحويل PR #57 من Draft إلى Ready.
+
+
+## تجهيز الاختبار الميداني لبناء الرأس e20e744 — 4 ديسمبر 2026
+
+### ما تم التحقق منه فعلياً
+- PR #57 بقي Open / Draft / Not merged، ورأسه عند بدء هذا العمل `e20e74433ea6f1f95edc423de0b5635124a76147`، وقاعدة main هي `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- تشغيلات Pull Request على رأس `e20e744...`: Verify [47271278549]، Build APK [47271278593]، npm Audit [47271278492]، Android SBOM/OSV [47271278570] — جميعها conclusion=success. يوجد تشغيل SBOM إضافي على حدث push [47271271254] conclusion=success.
+- تم تنزيل Artifact Build رقم [15810962736] من التشغيل [47271278593] وفحص الأرشيف فعلياً. بصمة ZIP SHA-256: `09b96c10f58e47debd1c25415647d0d659c18554e348bb3b3c7da8d0a6af9d85`.
+- بصمة Debug APK الخام بعد الاستخراج: `2c70eba268ef8864e24dd645004730311087f01097b7b96b633a699112bf4880`؛ package `com.abac332211.timetasks.debug`، version `2.9.1-debug`، versionCode `2009001`، minSdk 24، targetSdk 36.
+- بصمة Release APK الخام غير الموقع: `a87696e88ef987ca4ca394dca05a8be1393979389dc03c7ddf7a31314eb85a97`؛ package `com.abac332211.timetasks`، version `2.9.1`، versionCode `2009001`، minSdk 24، targetSdk 36.
+- فحص Merged Manifest للنسختين: `allowBackup=true` و`fullBackupContent` غير مضبوط و`dataExtractionRules` غير مضبوط. PASS في validator الحالي لا يعني اكتمال سياسة النسخ.
+- وثائق Android الرسمية تؤكد ضرورة قواعد `dataExtractionRules` عند target API 31+ وقواعد `fullBackupContent` لدعم Android 11/API 30 وما دون، كما تفصل إعدادات Cloud Backup عن Device-to-Device transfer: [Auto Backup](https://developer.android.com/identity/data/autobackup) و[Backup/Restore testing](https://developer.android.com/identity/data/testingbackup).
+
+### التغيير التوثيقي
+- أضيف `docs/ANDROID-FIELD-TEST-2.9.1-E20E744-2026-12-04.md` بسجل اختبار ميداني مربوط ببصمات Artifact/APK الفعلية أعلاه، مع خطوات WebView/Locks، ومعاملات Stopwatch، وForce Stop/Doze، ومسار Cloud/D2D، ومصفوفة نتائج فارغة لا تُملأ إلا بعد تنفيذ الاختبار.
+- الالتزام الذي أضاف سجل الاختبار: `35f825a301cf67e2408dc804e77dcd87df2ddbbd`.
+- هذا الالتزام توثيقي فقط؛ لا يغيّر منطق التطبيق أو Manifest أو سياسة النسخ، ولا يدعي اختبار هاتف أو Restore فعلي.
+- لا تُنسب نتائج CI على `e20e744...` تلقائياً إلى الالتزام التوثيقي الجديد؛ يلزم التحقق من تشغيلات الرأس الجديد بعد مزامنة PR.
+
+### البوابات بعد هذا العمل
+- إعداد سجل الجهاز وربط APK محدد: **Done**.
+- اختبار Android فعلي على جهاز: **Not done**؛ لا يوجد وصول إلى جهاز Android في هذه الدورة.
+- قرار Cloud Backup مقابل D2D وقواعد XML: **Blocked**؛ لم يُتخذ قرار سياسة المنتج/الخصوصية، ولذلك لم تُنشأ قواعد تخمينية.
+- اختبار Android Backup/Restore الفعلي: **Not done**.
+- المراجعة المستقلة: **Not done**؛ المراجعات المرصودة لا تزال تعليقات من حساب صاحب PR.
+- توقيع Release والنشر: **Not done**؛ Release APK غير موقع ولم تُستخدم أسرار التوقيع.
+- القرار: **HOLD مستمر**.
