@@ -125,3 +125,8 @@ Artifact البناء هو Debug فقط، وليس Release. بصمة `10c371cd53
 أثر APK التجريبي: [artifact 16000000500](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806859/artifacts/16000000500)، SHA-256 لأرشيف الأثر `3f781e4df0c5cfe46067656954d6e846e087c25214c3067b8affa37cb50d8191`.
 
 هذه النتائج تثبت إصلاحاً جزئياً وبناء Debug ناجحاً، لكنها لا تجعل المرشح جاهزاً للإصدار: PR #61 ما زال Draft وغير مدمج، وDependency Audit لم ينجح، وتنفيذ Backup/Restore الفعلي (payload/native bridge) واختبار الجهاز لم يكتملَا. لا يوجد signed Release APK، ولم تُستخدم أسرار الإصدار أو يُشغّل مسار Release.
+
+
+## قرار المسار التالي
+
+لا تُرقِّ `@capacitor/cli` وحده إلى 8.x فوق Core/Android 6.x. خيار الإغلاق المحتمل هو ترقية منسقة إلى Capacitor 8 في فرع منفصل، لأن ترحيل 6→7→8 يرفع متطلبات JDK إلى 21، وAndroid SDK إلى 36، وAGP إلى 8.13، وGradle إلى 8.14.3؛ بينما خط CI الحالي يستخدم JDK 17. التفاصيل ومراجع وثائق Ionic الرسمية في [تحليل التبعيات الفني، القسم 8](DEPENDENCY-AUDIT-REMEDIATION.md#8-المسار-التالي-لمعالجة-بقية-الثغرات-دون-كسر-توافق-capacitor-6). هذا المسار لم يبدأ بعد، ونتيجة Audit الحالية تظل HOLD.
