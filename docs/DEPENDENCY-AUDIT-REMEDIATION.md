@@ -188,3 +188,19 @@ Artifact بناء Debug: [time-tasks-app-apk](https://github.com/abac332211-droi
 - لم يُنفذ اختبار جهاز حقيقي. كما أن XML لا يثبت وجود payload أو Native restore bridge؛ بوابة Backup/Restore الفعلية ما زالت محجوبة. اختبار الهاتف يظل آخر إجراء بعد إغلاق بوابات الشيفرة والتبعيات والاستعادة.
 
 **القرار المحدث:** يمكن اعتماد `cross-spawn@7.1.2` كإصلاح جزئي مثبت عند إعداد خطة ترقية أوسع، مع إبقاء PR #61 Draft وغير مدمج. لا يزال قرار معالجة مسارات Capacitor CLI 6 المتبقية يتطلب ترقية متوافقة منسقة أو حلاً upstream موثقاً؛ لا تُفرض `overrides` عابرة للـMajor.
+
+
+## 8. المسار التالي لمعالجة بقية الثغرات دون كسر توافق Capacitor 6
+
+تقرير `npm audit` في PR #61 يشير إلى `@capacitor/cli@8.6.3` كإصلاح متاح، مع `isSemVerMajor: true`. لذلك لا يصح إدخال CLI 8 وحده فوق `@capacitor/core/android 6.x`. بيانات الحزمة الرسمية تُظهر أن CLI 8.6.3 يحتاج Node `>=22` ويتحول إلى `@ionic/utils-subprocess ^3.0.1` و`rimraf ^6.0.1` و`tar ^7.5.3`، بينما `@capacitor/android@8.6.3` يطلب peer `@capacitor/core ^8.6.0`. كما أن قناة `latest-8` لإضافة Local Notifications هي `8.3.1` وفق سجل npm الحالي.
+
+مراجع التوافق:
+- [Capacitor CLI 8.6.3 package metadata](https://github.com/ionic-team/capacitor/blob/8.6.3/cli/package.json)
+- [Capacitor Android 8.6.3 package metadata](https://github.com/ionic-team/capacitor/blob/8.6.3/android/package.json)
+- [Capacitor 6 → 7 migration guide](https://capacitorjs.com/docs/v8/updating/7-0)
+- [Capacitor 7 → 8 migration guide](https://capacitorjs.com/docs/v8/updating/8-0)
+- [Local Notifications npm version channels](https://www.npmjs.com/package/@capacitor/local-notifications?activeTab=versions)
+
+هذه ليست ترقية اعتماديات بسيطة: دليل 6→7 يفرض Node 20+ وJDK 21، ويرفع Android compile/target SDK إلى 35 مع AGP 8.7.2 وGradle 8.11.1. ودليل 7→8 يرفع الحد الأدنى إلى Node 22+ وAndroid compile/target SDK 36 وAGP 8.13.0 وGradle 8.14.3، إضافة إلى Android Studio Otter أو أحدث. لذلك إعداد CI الحالي على JDK 17 وتهيئة Android الناتجة عن Capacitor 6 لا تكفي لاعتماد v8 دون تهيئة واختبارات migration منسقة.
+
+**التوصية العملية:** إبقاء PR #61 كدليل إصلاح جزئي فقط، وعدم دمجه أو دفعه إلى الإصدار ما دام Audit يفشل. إذا تقرر إكمال Audit عبر ترقية Capacitor، فيجب أن يكون ذلك مسار ترقية منفصلاً متناسق الإصدارات (CLI/Core/Android/Local Notifications على v8)، مع تعديل متطلبات Java/Gradle/SDK وخطوط CI اللازمة، ثم إعادة `npm ci` و`npm audit` واختبارات PWA وAndroid من البداية. يجب أن يؤكد تقرير audit الجديد أن جميع سجلات tar/rimraf/glob/minimatch أُغلقت فعلاً؛ لا يُفترض ذلك من رقم الإصدار وحده. ولم يُبدأ هذا المسار بعد.
