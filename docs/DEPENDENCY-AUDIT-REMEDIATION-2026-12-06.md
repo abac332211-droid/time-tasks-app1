@@ -111,3 +111,17 @@ Artifact البناء هو Debug فقط، وليس Release. بصمة `10c371cd53
 6. بناء وتثبيت Release موقّع من المصدر المعتمد بعد المراجعة المستقلة، مع التحقق من شهادة الإنتاج وبصمة APK الخام.
 
 **القرار النهائي الحالي: HOLD. لا توجد موافقة على الدمج أو إعلان جاهزية TimeTasks 2.9.1.**
+
+
+## تحديث التحقق التنفيذي — 2026-12-06 (بعد التحليل الأصلي)
+
+أُجري اختبار فعلي مستقل لـ`cross-spawn@7.1.2` في [PR #61 Draft](https://github.com/abac332211-droid/time-tasks-app1/pull/61)، على رأس PR #59 `004a92b4dccaa06ed262ea2c421e95feae9cf603`. مقارنة GitHub تؤكد أن الفرق الإضافي عن ذلك الرأس هو commit واحد وملف واحد: `package-lock.json` فقط؛ لا تغيير في `package.json` أو الشيفرة أو إصدارات Capacitor.
+
+**نتائج SHA `e8b3cf7c6fd09e8faaaeeb09ceb9d510d187ef0b`:**
+- [Verify PWA / regression — run 47677806898](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806898): **PASS، 563/563**.
+- [Android Debug build — run 47677806859](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806859): **PASS**؛ شملت الخطوات `npm ci` و`npx cap add android` و`npx cap sync android` و`assembleDebug` والتحقق من الأذونات.
+- [Dependency audit — run 47677806760](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806760): **FAIL / HOLD**؛ بقي 5 سجلات حزم (1 Critical و1 High و3 Moderate). اختفت ثغرات `cross-spawn`، وما زالت عائلة `tar`/`rimraf`/`glob`/`minimatch` تعيق الإغلاق.
+
+أثر APK التجريبي: [artifact 16000000500](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806859/artifacts/16000000500)، SHA-256 لأرشيف الأثر `3f781e4df0c5cfe46067656954d6e846e087c25214c3067b8affa37cb50d8191`.
+
+هذه النتائج تثبت إصلاحاً جزئياً وبناء Debug ناجحاً، لكنها لا تجعل المرشح جاهزاً للإصدار: PR #61 ما زال Draft وغير مدمج، وDependency Audit لم ينجح، وتنفيذ Backup/Restore الفعلي (payload/native bridge) واختبار الجهاز لم يكتملَا. لا يوجد signed Release APK، ولم تُستخدم أسرار الإصدار أو يُشغّل مسار Release.
