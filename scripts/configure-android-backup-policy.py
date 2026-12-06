@@ -52,7 +52,7 @@ def configure(root: Path) -> None:
     if not manifest_path.is_file() or not gradle_path.is_file():
         raise ValueError("Generated Android app files are missing; run npx cap add android first.")
     gradle = gradle_path.read_text(encoding="utf-8")
-    ns = re.findall(r'(?m)^\s*namespace\s+["\']([^"\']+)["\']', gradle)
+    ns = re.findall(r'(?m)^\s*namespace\s*(?:=\s*)?["\']([^"\']+)["\']', gradle)
     if len(ns) != 1 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+", ns[0]):
         raise ValueError("Expected exactly one valid Android namespace in app/build.gradle")
 
