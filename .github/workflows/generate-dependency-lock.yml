@@ -1,0 +1,68 @@
+name: Temporary npm lockfile generation
+
+on:
+  push:
+    branches:
+      - codex/2026-12-06-cap8-dependency-remediation
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lock-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-lock:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout branch head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Record toolchain
+        run: |
+          node --version
+          npm --version
+          git rev-parse HEAD
+
+      - name: Regenerate lockfile using npm
+        run: npm update --package-lock-only --include=dev --ignore-scripts --no-audit --no-fund
+
+      - name: Validate exact installation
+        run: npm ci --no-audit --no-fund
+
+      - name: Commit generated lockfile
+        run: |
+          set -euo pipefail
+          git diff --check
+          if git diff --quiet -- package-lock.json; then
+            echo "Expected npm to update package-lock.json, but it did not."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build(deps): regenerate npm lockfile"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+
+      - name: Confirm installed dependency versions
+        run: |
+          npm ls @capacitor/cli @capacitor/core @capacitor/android @capacitor/local-notifications tar rimraf glob minimatch --all
+
+      - name: Capture npm audit report
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          audit_exit=$?
+          set -e
+          echo "npm audit exit code: $audit_exit"
+          node -e 'const r=require("./npm-audit.json"); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, vulnerabilities:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,via:v.via,range:v.range,fixAvailable:v.fixAvailable}))}, null, 2))'
