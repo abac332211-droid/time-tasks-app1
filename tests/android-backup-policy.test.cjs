@@ -42,7 +42,9 @@ function xml(file) {
   return JSON.parse(result.stdout);
 }
 function attr(node, name) {
-  return node.attrs['{' + ANDROID + '}' + name];
+  assert.equal(Object.prototype.hasOwnProperty.call(node.attrs, '{' + ANDROID + '}' + name), false,
+    name + ' must be unqualified in Android backup XML');
+  return node.attrs[name];
 }
 
 test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
