@@ -29,8 +29,14 @@ function run(root) {
   return spawnSync('python3', [script, '--root', root], { encoding: 'utf8' });
 }
 function xml(file) {
-  const code = 'import json,sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); '
-    + 'print(json.dumps({"root":r.tag,"attrs":r.attrib,"children":[{"tag":x.tag,"attrs":x.attrib} for x in r]}))';
+  const code = [
+    'import json,sys',
+    'import xml.etree.ElementTree as E',
+    'def node(element):',
+    '    return {"tag":element.tag,"attrs":element.attrib,"children":[node(x) for x in element]}',
+    'r=E.parse(sys.argv[1]).getroot()',
+    'print(json.dumps({"root":r.tag,"attrs":r.attrib,"children":[node(x) for x in r]}))'
+  ].join('\\n');
   const result = spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
