@@ -7,6 +7,8 @@
 > `codex/2026-12-06-dependency-audit-remediation` دون تغيير `main` أو فرع الاستقرار.
 > لم يُعدّل `package.json` أو `package-lock.json`، ولم تُضف `overrides`.
 
+> **تقسيم الوثائق:** هذه الوثيقة موجز تنفيذي لنتيجة التدقيق وبوابات Backup/Restore وAndroid وRelease. قائمة جميع الـGHSA وحقول النطاقات وإصدارات الإصلاح وتحليل توافق API/Node مفصّلة في [تحليل التبعيات الفني](DEPENDENCY-AUDIT-REMEDIATION.md)، وهو المرجع المعتمد لتفاصيل قرار التبعيات. لا تُعد أي من الوثيقتين إثباتاً لإصلاح Audit أو نجاح CI جديد.
+
 ## 1. مصدر الدليل ونتيجة التدقيق الأصلية
 
 - GitHub Actions: [Dependency audit — run 47644333971](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47644333971)
