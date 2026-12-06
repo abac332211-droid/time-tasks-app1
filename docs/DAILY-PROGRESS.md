@@ -1477,3 +1477,20 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - **حالة PRs:** PR #6 ما يزال Draft وغير مدمج؛ PR #4 مرجع بصري Draft وغير مدمج. لا توجد موافقة مستقلة جديدة مثبتة في GitHub.
 - **الخطوة التالية:** تنفيذ تحديث تبعيات محدود ومتحقق منه على نفس الفرع بعد توفر تشغيل npm/CI يعيد بناء `package-lock.json`، ثم إعادة تشغيل بوابة Dependency Audit وVerify قبل أي قرار مراجعة أو دمج.
 - **العوائق:** لا اختبار جهاز Android فعلي، لا Release موقّع، ولا صلاحية لدمج PR أو تغيير أسرار التوقيع؛ تبقى هذه البنود HOLD.
+
+## 2026-12-06 — إصلاح اختبار XML لسياسة Android Backup ومتابعة CI
+
+- **الخطوة المنفذة:** عزلت إصلاح مساعد XML في اختبار سياسة Android Backup على فرع عمل مشتق من `codex/v2.9.1-stability` عند الرأس `3f9d76c62f83721883db5f893691b4447e43f626`. أصبح المساعد يبني شجرة أبناء متداخلة recursively حتى يتمكن الاختبار من فحص عناصر `cloud-backup` و`device-transfer` و`cross-platform-transfer` الفعلية. لم أغير assertions أو سياسة النسخ أو كود التطبيق.
+- **الفرع وطلب المراجعة:** `codex/2026-12-06-backup-xml-recursive-test` — [PR #59](https://github.com/abac332211-droid/time-tasks-app1/pull/59)، مفتوح كمسودة باتجاه فرع الاستقرار، وليس إلى `main`.
+- **الالتزامات:** `a3070cbb9791da13a7044f9d5e8873731d62387d` (محاولة وسيطة صُحح فيها escaping مباشرة)؛ والرأس النهائي لاختبار XML هو [`aecce5a789f70b8f29ca7fddf8335ae2ada0ccf0`](https://github.com/abac332211-droid/time-tasks-app1/commit/aecce5a789f70b8f29ca7fddf8335ae2ada0ccf0).
+- **الملفات المتغيرة في إصلاح الكود:** `tests/android-backup-policy.test.cjs` فقط. أُبقيت كل assertions للتحقق من نطاقات النسخ والتشفير ورفض النقل كما هي.
+- **نتائج CI على SHA `aecce5a789f70b8f29ca7fddf8335ae2ada0ccf0`:**
+  - [Verify PWA / regression — run 47642492477](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47642492477): **563/563 ناجحة، 0 فشل، 0 تخطٍ**؛ اختبار بنية XML المتداخلة أصبح ناجحاً.
+  - [Build APK — run 47642492578](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47642492578): فشل بعد نجاح اختبارات الانحدار 563/563، في ` :app:processDebugResources `. رفض AAPT خصائص XML المولّدة `android:domain` و`android:disableIfNoEncryptionCapabilities`؛ لم يُنتج APK ولم يُرفع Artifact. هذا عيب مستقل في أسماء خصائص XML في `scripts/configure-android-backup-policy.py`، وليس سبب فشل مساعد الاختبار.
+  - [Dependency audit — run 47642492418](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47642492418): **فشل** في بوابة Enforce audit result بعد توليد التقرير ورفعه؛ لم تتغير التبعيات في هذه الخطوة.
+- **ملاحظات مستقلة لم تُعالج في هذا التشغيل:** فشل Checklist متعدد النوافذ الذي ظهر على الرأس السابق `3f9d76c...` لم يكن ضمن التغيير، ويجب إعادة تقييمه بعد هذا الرأس. كما بقيت ثغرات npm Audit بلا تحديث أو `--force`.
+- **الحالة والحوكمة:** PR #6 مغلق دون دمج، PR #4 مفتوح Draft، PR #57 مغلق دون دمج، وPR #59 مفتوح Draft. لم يتغير `main` (يبقى عند `960d5286c70f8590feddfcf5cbd107de695970d5`). لا توجد مراجعة مستقلة `APPROVED` مثبتة؛ الملاحظة المسماة مراجعة على PR #48 منشورة من حساب مالك المستودع نفسه، وPR #59 لم يتلق مراجعة بعد.
+- **حدود هذا الإنجاز:** هذا إصلاح لمحلّل الاختبار فقط. لا ينشئ `cloud-backup-v1.json`، ولا يضيف native snapshot/restore bridge أو startup restore gate، ولا يثبت Backup/Restore فعلياً على جهاز Android.
+- **الخطوة التالية:** إصلاح أسماء خصائص XML في مولّد سياسة النسخ مع اختبار يثبت الأسماء الصحيحة ثم إعادة Verify وBuild على SHA واحد. بعده تُعالج Checklist وDependency Audit في خطوات منفصلة. تبقى سياسة البيانات، اختبار الجهاز، التوقيع والموافقة البشرية بوابات HOLD.
+- **العوائق:** لا قرار مكتوب مكتمل من مالك المنتج لسياسة Cloud Backup مقابل Device-to-Device Transfer، ولا اختبار جهاز فعلي أو Release موقع أو مراجعة بشرية مستقلة مثبتة.
+
