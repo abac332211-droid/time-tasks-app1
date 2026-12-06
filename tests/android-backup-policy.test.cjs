@@ -109,3 +109,15 @@ test('rejects missing or ambiguous Android namespace without changing manifest',
   assert.match(result.stderr, /exactly one valid Android namespace/);
   assert.equal(fs.readFileSync(manifest, 'utf8'), before);
 });
+
+test('supports Capacitor 8 namespace assignment syntax', (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(
+    path.join(f.root, 'android', 'app', 'build.gradle'),
+    'android {\\n namespace = "com.abac332211.timetasks"\\n}\\n'
+  );
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.existsSync(path.join(f.root, 'android/app/src/main/res/xml/backup_rules.xml')), true);
+  assert.equal(fs.existsSync(path.join(f.root, 'android/app/src/main/res/xml/data_extraction_rules.xml')), true);
+});
