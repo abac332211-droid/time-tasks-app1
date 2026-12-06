@@ -114,7 +114,7 @@ test('supports Capacitor 8 namespace assignment syntax', (t) => {
   const f = fixture(t);
   fs.writeFileSync(
     path.join(f.root, 'android', 'app', 'build.gradle'),
-    'android {\\n namespace = "com.abac332211.timetasks"\\n}\\n'
+    'android {\n namespace = "com.abac332211.timetasks"\n}\n'
   );
   const result = run(f.root);
   assert.equal(result.status, 0, result.stderr);
