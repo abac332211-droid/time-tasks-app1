@@ -157,3 +157,34 @@
 - [tar 8.0.2 exports](https://github.com/isaacs/node-tar/blob/v8.0.2/src/index.ts)
 - [rimraf 6.1.4 package.json](https://github.com/isaacs/rimraf/blob/v6.1.4/package.json)
 - [rimraf 6.1.4 glob API use](https://github.com/isaacs/rimraf/blob/v6.1.4/src/index.ts)
+
+
+## 7. تحقق مستقل من إصلاح cross-spawn — 2026-12-06
+
+بعد التحليل الأصلي أُجري اختبار محدود لتحديث `cross-spawn` داخل النطاق المعلن من `@ionic/utils-subprocess@2.1.11` (`^7.0.3`). اختير الإصدار `7.1.2` بدلاً من الاكتفاء بـ7.1.1 لأنه يتضمن أيضاً إصلاح البحث عن ملفات batch الموجودة في PATH على Windows. لم تتغير `package.json` أو إصدارات Capacitor أو أي شيفرة تطبيق.
+
+**فرع الاختبار:** `codex/2026-12-06-cross-spawn-7.1.2-pr59-base`  
+**PR Draft:** [#61](https://github.com/abac332211-droid/time-tasks-app1/pull/61)  
+**SHA الاختبار:** `e8b3cf7c6fd09e8faaaeeb09ceb9d510d187ef0b`  
+**المقارنة مع رأس PR #59:** `004a92b4dccaa06ed262ea2c421e95feae9cf603`؛ تؤكد GitHub مقارنة commit واحد وملفاً واحداً معدلاً هو `package-lock.json`، بثلاثة أسطر مستبدلة فقط (version/resolved/integrity).
+
+### النتائج الفعلية على SHA الاختبار
+
+| البوابة | Run | النتيجة |
+|---|---|---|
+| Verify PWA / regression | [47677806898](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806898) | **PASS** — 563/563 اختباراً ناجحاً، صفر إخفاق |
+| Android Debug build | [47677806859](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806859) | **PASS** — `npm ci`، `npx cap add android`، `npx cap sync android`، `assembleDebug`، فحوص Manifest/permissions ورفع Debug APK |
+| Dependency audit | [47677806760](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806760) | **FAIL / HOLD** — `npm ci` نجح لكن `npm audit` عاد بالرمز 1 |
+
+Artifact التدقيق: [npm-audit JSON](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806760/artifacts/15998979354)، digest `sha256:87faffee843cd3f8effd96bd636b8e1f3fe172093c0a171f5cb51afa3e8fb0f0`. النتيجة بعد تحديث الحزمة: **5 سجلات حزم متأثرة**، منها 1 Critical و1 High و3 Moderate و0 Low. اختفت سجلات `cross-spawn` الثلاثة من تقرير audit. بقيت سجلات `tar` و`rimraf` و`glob` و`minimatch`، إضافة إلى سجل `@capacitor/cli` التجميعي الذي يمر عبر `tar` و`rimraf`.
+
+Artifact بناء Debug: [time-tasks-app-apk](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47677806859/artifacts/16000000500)، digest أرشيف الأثر `sha256:3f781e4df0c5cfe46067656954d6e846e087c25214c3067b8affa37cb50d8191`. بصمة الأرشيف ليست بصمة APK الخام.
+
+### الاستنتاج وحدود الإثبات
+
+- ثبت أن تحديث `cross-spawn@7.1.2` ضمن النطاق الحالي لا يكسر تثبيت npm أو اختبارات 563 حالة أو أوامر إضافة/مزامنة Android أو بناء Debug على Node 22.
+- أُغلق PR #60 (الاختبار الأول) دون دمج لأنه استند إلى فرع الاستقرار قبل إصلاح XML الموجود في PR #59؛ اختبار سياسة النسخ فيه فشل على خط الأساس. PR #61 أعاد الاختبار على رأس PR #59 واجتاز جميع الاختبارات.
+- هذا إصلاح جزئي قابل للإبقاء على فرع مرشح منفصل فقط؛ **لا يحقق بوابة Dependency Audit** ولا يبرر دمج PR #61 أو إطلاق النسخة.
+- لم يُنفذ اختبار جهاز حقيقي. كما أن XML لا يثبت وجود payload أو Native restore bridge؛ بوابة Backup/Restore الفعلية ما زالت محجوبة. اختبار الهاتف يظل آخر إجراء بعد إغلاق بوابات الشيفرة والتبعيات والاستعادة.
+
+**القرار المحدث:** يمكن اعتماد `cross-spawn@7.1.2` كإصلاح جزئي مثبت عند إعداد خطة ترقية أوسع، مع إبقاء PR #61 Draft وغير مدمج. لا يزال قرار معالجة مسارات Capacitor CLI 6 المتبقية يتطلب ترقية متوافقة منسقة أو حلاً upstream موثقاً؛ لا تُفرض `overrides` عابرة للـMajor.
