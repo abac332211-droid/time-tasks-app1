@@ -91,6 +91,34 @@ if [ -n "$NON_DOC_FILES" ]; then
   exit 1
 fi
 git diff --name-status "$EXPECTED_BASE..$HEAD_SHA"
+git checkout --detach "$HEAD_SHA"
+test -z "$(git status --porcelain)"
+python - "$HEAD_SHA" "$EXPECTED_BASE" <<'PY'
+import pathlib, re, subprocess, sys
+head, base = sys.argv[1:]
+manifest_path = "docs/BACKUP-RESTORE-GATE-1A-MANIFEST-2.9.1.md"
+manifest = pathlib.Path(manifest_path).read_text(encoding="utf-8")
+rows = re.findall(r"^\\| (docs/[^|]+) \\| ([0-9a-f]{40}) \\|$", manifest, re.M)
+assert len(rows) == 12, f"expected 12 sibling blob rows, got {len(rows)}"
+listed = set()
+for path, expected_blob in rows:
+    actual_blob = subprocess.check_output(
+        ["git", "rev-parse", f"{head}:{path}"], text=True
+    ).strip()
+    assert actual_blob == expected_blob, (path, expected_blob, actual_blob)
+    listed.add(path)
+changed = set(subprocess.check_output(
+    ["git", "diff", "--name-only", f"{base}..{head}"], text=True
+).splitlines())
+assert changed == listed | {manifest_path}, (sorted(changed - listed), sorted(listed - changed))
+assert len(changed) == 13, f"expected 13 docs-only package files, got {len(changed)}"
+manifest_blob = subprocess.check_output(
+    ["git", "rev-parse", f"{head}:{manifest_path}"], text=True
+).strip()
+print(f"MANIFEST_SIBLING_BLOBS=PASS ({len(rows)})")
+print(f"PACKAGE_FILES=PASS ({len(changed)})")
+print(f"MANIFEST_BLOB_SHA1={manifest_blob}")
+PY
 git ls-tree -r "$HEAD_SHA" docs/ | awk '{print $3, $4}'
 python -m pip install argon2-cffi==25.1.0 cryptography==46.0.4
 python docs/restore-lab/gate1a_reference.py --scenario all
