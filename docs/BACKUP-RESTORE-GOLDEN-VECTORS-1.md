@@ -165,7 +165,7 @@ Exact AAD UTF-8 text (JCS):
 ~~~text
 {"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"passes":2,"version":19}}
 ~~~
-- AAD length: 216 UTF-8 bytes.
+- AAD length: 219 UTF-8 bytes.
 - Nonce / GCM IV hex: 101112131415161718191a1b (12 bytes).
 - Tag length: 128 bits (16 bytes).
 
