@@ -1,202 +1,103 @@
-# Golden Vectors — Cloud Envelope v1 (Gate 1A Draft)
+# Golden Vectors — Cloud Envelope v1 / Gate 1A Revised Draft
 
-- الحالة: ثابتة للمراجعة؛ لم تعتمد بعد.
-- مبدأ: expected bytes تكتب مستقلة عن التنفيذين، ولا تستخرج من Node أو Kotlin runtime أثناء الاختبار.
-- الأرقام أدناه مواد اختبار اصطناعية فقط وليست مفاتيح إنتاج.
+All fixtures are synthetic. Independent expected bytes do not come from Node/Kotlin implementation runs.
 
-## GV-JCS-001
-Input JSON:
-{"b":"x","a":1}
-Expected JCS UTF-8:
-{"a":1,"b":"x"}
-Expected hex:
-7b2261223a312c2262223a2278227d
-Expected SHA-256:
-ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667
+## GV-ARGON2ID-PROFILE-001 — actual v1 profile
+Argon2id version=19; memoryKiB=19456; timeCost=2; parallelism=1; output=32 bytes.
+Input text: `RestoreLab-Café-2026` (e + U+0301).
+NFC: `RestoreLab-Café-2026`; scalar count 21 before / 20 after; UTF-8 length 21.
+UTF-8 hex: `526573746f72654c61622d436166c3a92d32303236`.
+Salt exactly 16 bytes: `000102030405060708090a0b0c0d0e0f`.
+Expected derived key:
+`b95ba8e9b81dd08037d8441ba89e373296f5ebd58be6c6a517c0b2b8258b45d1`.
+Independent Python 3.13.5 / argon2-cffi 25.1.0 Type.ID, version19. Node/Kotlin match NOT RUN (Gate 1B).
 
-Reject vectors:
-- {"a":1,"a":2}: duplicate key reject before object materialization.
-- UTF-8 BOM: reject.
-- invalid UTF-8 / unpaired surrogate: reject.
-- NaN, Infinity, -Infinity: reject.
-- non-safe ledger integer: reject.
+## GV-ARGON2ID-RFC9106-001
+RFC 9106 section 5.3: Argon2id v19, m=32 KiB, timeCost=3, p=4, out=32; password=01×32, salt=02×16, secret=03×8, AD=04×12.
+Expected tag: `0d640df58d78676c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659`.
+RFC algorithm KAT only, not product profile.
 
-## GV-AEAD-001 — AES-256-GCM primitive
-Key hex (00..1f):
-000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
-Nonce hex (00..0b):
-000102030405060708090a0b
-AAD UTF-8 is the exact JSON text below (not pretty-printed):
-{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"passes":2,"version":19}}
-Plaintext UTF-8:
-TimeTasks Cloud Backup v1
-Expected ciphertext hex:
-136bbb7e9184b170fe61d4e7de9c1c4dc1b7e45f850b7f0a09
-Expected tag hex:
-ec4640f081467cefe54675a249a95f4f
-Expected Base64(ciphertext || tag):
-E2u7fpGEsXD+YdTn3pwcTcG35F+FC38KCexGQPCBRnzv5UZ1okmpX08=
-Expected SHA-256(ciphertext || tag):
-f282acf8220f94080e5644cfecff0951cd845461be2a34ce503ebfd522be0f01
+## JCS vectors (RFC 8785)
 
-Negative tests: flip one bit of ciphertext, tag, nonce, or AAD; truncate ciphertext; append bytes; use wrong key. Every case must fail authentication and expose no plaintext.
+### GV-JCS-BASE-001
+Input `{"b":"x","a":1}`; expected `{"a":1,"b":"x"}`.
+UTF-8 hex `7b2261223a312c2262223a2278227d`.
+SHA-256 `ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667`.
 
-## GV-ARGON2ID-RFC9106-001 — independent algorithm KAT
-RFC 9106 section 5.3:
-- variant Argon2id, version 19
-- memory 32 KiB, passes 3, parallelism 4, output tag 32 bytes
-- password: byte 01 repeated 32
-- salt: byte 02 repeated 16
-- secret: byte 03 repeated 8
-- associated data: byte 04 repeated 12
-Expected tag:
-0d640df58d78676c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659
+### GV-JCS-NUM-001 — numeric and scientific notation
+Input:
+```json
+{"a":333333333.33333329,"b":1E30,"c":4.50,"d":2e-3,"e":0.000000000000000000000000001,"f":1e-6,"g":1e-7}
+```
+Expected:
+```json
+{"a":333333333.3333333,"b":1e+30,"c":4.5,"d":0.002,"e":1e-27,"f":0.000001,"g":1e-7}
+```
+SHA-256 `a442fc3e5f32af5af3ff1bd9b5729862d9e1401af6078210ae162131e33b7353`.
 
-هذا Known-Answer Test للـalgorithm؛ ليس profile الإنتاج 19 MiB/2/1.
+### GV-JCS-INT-002 — safe integer and negative zero
+Input `{"safe":9007199254740991,"overSafe":9007199254740992,"minusZero":-0}`.
+Expected `{"minusZero":0,"overSafe":9007199254740992,"safe":9007199254740991}`.
+SHA-256 `f08cb7036ed467952365bc5b6acf318241f8f6c8f9fd6af2161b085e7a7ca0ee`.
+JCS canonicalizes -0 to 0 and serializes 9007199254740992. Domain Validator separately rejects negative zero and unsafe integer values in safe-int fields. This is not a JCS rejection.
 
-## GV-PBKDF2-001 — comparison KAT
-- password UTF-8: "password"
-- salt UTF-8: "salt"
-- PBKDF2-HMAC-SHA-256, iterations 2, dkLen 32 bytes
-Expected hex:
-ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43
+### GV-JCS-UTF16-001 — non-ASCII key sorting
+Input `{"\ue000":"bmp","\ud800\udc00":"astral"}`.
+Expected `{"𐀀":"astral","":"bmp"}`.
+UTF-8 hex `7b22f0908080223a2261737472616c222c22ee8080223a22626d70227d`.
+SHA-256 `5e72745dd500f8b8d997ef851679707b89099da29d2aca4b93dfd85810ebaa20`.
+Sorting is UTF-16 code units, not scalar/code-point order.
+
+### GV-JCS-UNICODE-001 — no JSON content normalization
+Input `{"nfd":"e\u0301","nfc":"\u00e9"}`.
+Expected `{"nfc":"é","nfd":"é"}`.
+UTF-8 hex `7b226e6663223a22c3a9222c226e6664223a2265cc81227d`.
+SHA-256 `79eae438d105e852f86ea598ffdda91643386fad0b4f336b941528d30fbf1558`.
+NFC applies only to passphrase bytes, not JSON strings.
+
+### GV-JCS-ESCAPE-001
+Input JSON: `{"s":"quote\" slash\\ newline\n tab\t control\u0001"}`.
+Expected same escaped JCS string.
+UTF-8 hex `7b2273223a2271756f74655c2220736c6173685c5c206e65776c696e655c6e207461625c7420636f6e74726f6c5c7530303031227d`.
+SHA-256 `dfcc6dd17777e1bde04513a51aadfc260336c0a1cc3fb398de328fd6ed7c92e3`.
+
+### GV-JCS-NESTED-001
+Input `{"z":[{"b":2,"a":1},[3,{"d":"x","c":true}]],"a":null}`.
+Expected `{"a":null,"z":[{"a":1,"b":2},[3,{"c":true,"d":"x"}]]}`.
+SHA-256 `908f6758472ed92741846aa5ac7fa395a2c9da6d45e8b1529afdb320ec01887d`.
+
+## Parser and Validator rejection layers
+- Duplicate raw JSON keys `{"a":1,"a":2}`: parser rejects before object/map materialization. JCS operates on the object model; it does not resolve duplicate raw members.
+- Malformed UTF-8 `7b2261223a22c328227d`: strict UTF-8 decoder rejects.
+- Lone surrogate escape `\ud800`: reject invalid Unicode scalar sequence.
+- BOM `EF BB BF`: envelope parser policy rejects.
+- NaN/Infinity/-Infinity: invalid JSON tokens, parser rejects.
+- Unknown nested member: schema Validator rejects allowlist; not a JCS rule.
+- -0 and unsafe integers: JCS can canonicalize/serialize; Validator rejects in domain fields with nonnegative safe-integer rule.
+
+## GV-AEAD-001 — AES-256-GCM primitive + exact AAD
+Key 32 bytes: `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f`.
+Nonce 12 bytes: `000102030405060708090a0b`.
+AAD exact compact JCS UTF-8 (no BOM/whitespace/trailing newline):
+```json
+{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"compression":{"algorithm":"GZIP","level":6,"maxExpansionRatio":64,"maxUncompressedBytes":10485760},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"saltLengthBytes":16,"timeCost":2,"version":19}}
+```
+AAD length=342 bytes; SHA-256 `d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce`.
+Plaintext UTF-8: `TimeTasks Cloud Backup v1`.
+Expected ciphertext hex `136bbb7e9184b170fe61d4e7de9c1c4dc1b7e45f850b7f0a09`.
+Expected tag hex `a200b606eca9f07e311c964606df966a`.
+Base64(ciphertext||tag) `E2u7fpGEsXD+YdTn3pwcTcG35F+FC38KCaIAtgbsqfB+MRyWRgbflmo=`.
+SHA-256(ciphertext||tag) `45a9b5fa6c49bb02added7aad0a798b96824e524cd8dba45164fc15aeeb000d7`.
+This tests the primitive and fixed AAD, not the app pipeline.
 
 ## GV-LEDGER-001
-Synthetic task opening balance:
-- taskId=7, actualSeconds=90, creditRevision=0, lastCreditOperationId=null
-First session operation:
-- operationId/sessionId=123e4567-e89b-42d3-a456-426614174000
-- taskId=7, revision=1, previousSeconds=90, measuredSeconds=15, creditedSeconds=15, targetSeconds=105
-Expected rebuilt balance=105, revision=1, lastCreditOperationId equals that operationId.
-- Repeat exact record => duplicate/no-op.
-- Same operationId with creditedSeconds=16 or targetSeconds=106 => conflict.
-- Revision 3 before revision 2, gap, duplicated revision, overflow, or previousSeconds != last target => reject.
-- createdAt ties or changes do not affect ordering.
-- Legacy opening balance produces no synthetic operation.
+TaskId=7, opening actualSeconds=90, revision=0, last op=null. Operation/sessionId `123e4567-e89b-42d3-a456-426614174000`, revision1, previous=90, measured=credited=15, target=105. Rebuilt balance=105 and last ID equals operation. Exact row replay=no-op; same identity with any differing field=conflict; gaps/duplicate revisions/broken chain/overflow reject. createdAt is audit-only.
 
-## Freeze rule
-Vectors are versioned immutable artifacts. Any changed byte, KDF profile, AAD, canonicalization rule, schema, or envelope creates a new protocol/vector version and a new exact SHA. Every Node and Kotlin implementation must consume the same frozen bytes.
-
-
-## Independent calculation note
-GV-AEAD-001 was recalculated from the exact AAD, key, nonce and plaintext above using Node.js crypto and Python cryptography; both independently returned the same ciphertext, tag, Base64 and SHA-256 values. This verifies the primitive vector only; it does not test the application implementations or the Argon2 profile.
-
-
-## GV-JCS-UNICODE-002 — Unicode, ordering, numeric representation and escaping
-
-Input JSON bytes (the two forms of e-acute are intentionally distinct; no Unicode normalization is applied by JCS):
-~~~json
-{"z":"é|é|😀","n":1000,"ratio":1.5,"s":"line\nquote\"slash/","a":"العربية"}
-~~~
-
-Expected JCS UTF-8 text:
-~~~json
-{"a":"العربية","n":1000,"ratio":1.5,"s":"line\nquote\"slash/","z":"é|é|😀"}
-~~~
-Expected UTF-8 hex:
-~~~text
-7b2261223a22d8a7d984d8b9d8b1d8a8d98ad8a9222c226e223a313030302c22726174696f223a312e352c2273223a226c696e655c6e71756f74655c22736c6173682f222c227a223a2265cc817cc3a97cf09f9880227d
-~~~
-Expected SHA-256:
-~~~text
-193f551b433f597f417671f0c287923be4ee11e312a314375941a25396e4e436
-~~~
-
-## GV-JCS-REJECT-001 — raw parser rejection bytes
-
-| Case | Exact raw bytes / token | Expected |
-|---|---|---|
-| Duplicate property | UTF-8 bytes of {"a":1,"a":2} | reject before map/object materialization; never first-wins or last-wins |
-| UTF-8 BOM | EF BB BF 7B 7D | reject before JSON parse |
-| Invalid UTF-8 | 7b2278223a22c328227d | reject strict UTF-8 decoder |
-| Lone surrogate escape | UTF-8 bytes of {"x":"\uD800"} | reject invalid Unicode scalar sequence before JCS |
-| Non-JSON numeric token | {"x":NaN}, {"x":Infinity}, {"x":-Infinity} | reject JSON syntax |
-| Integer above JS safe range | {"actualSeconds":9007199254740992} | reject schema integer |
-| Negative zero in integer domain | {"actualSeconds":-0} | reject domain value before accepting canonicalized 0 |
-| Unknown object property | valid record + unlisted property | reject closed-schema allowlist |
-| null in required collection | {"tasks":null} | reject; empty [] is distinct and valid only when genuinely empty |
-
-The duplicate-key fixture must use raw JSON bytes; constructing a JavaScript/Kotlin map first loses the evidence that a key was duplicated. Invalid UTF-8 fixture bytes are not a String and must be tested at the byte decoder boundary.
-
-## Argon2id parameter naming lock
-
-For Argon2id the protocol and wire/AAD property name is **passes**. Do not use iterations as the protocol field name.
-- Argon2id v1.3 / version=19; memoryKiB=19456; passes=2; parallelism=1; outputBytes=32.
-- Node's native Argon2 API parameter is passes.
-- Bouncy Castle's historical method name is withIterations(int), whose documented meaning is time cost / number of passes; pass the protocol value 2 to that method only after confirming the exact 1.87 API.
-- PBKDF2-HMAC-SHA-256 continues to use iterations because that is its standard parameter name. The PBKDF2 vector below is unchanged.
-- AAD uses passes=2, not iterations=2:
-~~~text
-{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"passes":2,"version":19}}
-~~~
-
-## GV-ARGON2ID-PROFILE-001 — protocol-profile independent KAT
-
-Independent input calculation with argon2-cffi 25.1.0:
-- Raw passphrase before normalization: Unicode string TimeTasks Café 🔐 (the e is followed by U+0301).
-- NFC passphrase: TimeTasks Café 🔐.
-- UTF-8 password bytes hex: 54696d655461736b7320436166c3a920f09f9490
-- Salt bytes hex: 000102030405060708090a0b0c0d0e0f
-- Argon2id version=19, memoryKiB=19456, passes=2, parallelism=1, outputBytes=32.
-- Expected derived key hex:
-~~~text
-f5b1291656fe7bdc81735fc7de7435c07364b4acad9fc430275bb11dd10abf08
-~~~
-- This KAT is calculated independently of the Node app and Kotlin/Android library. Both implementation workstreams must reproduce these exact input bytes and 32 output bytes; the implementations must not generate their own expected value.
-- RFC 9106 section 5.3 vector GV-ARGON2ID-RFC9106-001 remains as a separate algorithm sanity KAT; its low-cost parameters are not the Cloud v1 profile.
-
-## GV-E2E-ARGON2ID-GCM-001 — NFC passphrase through final authenticated ciphertext
-
-This fixed vector connects the passphrase, NFC, salt, Argon2id key, AAD, AES-GCM ciphertext, tag and hashes. Expected bytes were independently calculated using argon2-cffi 25.1.0 and Python cryptography 46.0.4, not by either app implementation.
-
-### KDF inputs and key
-- Raw password: TimeTasks Café 🔐
-- NFC password: TimeTasks Café 🔐
-- Password UTF-8 hex: 54696d655461736b7320436166c3a920f09f9490
-- Salt hex: 000102030405060708090a0b0c0d0e0f
-- Argon2id: version=19, memoryKiB=19456, passes=2, parallelism=1, outputBytes=32
-- Expected key hex:
-~~~text
-f5b1291656fe7bdc81735fc7de7435c07364b4acad9fc430275bb11dd10abf08
-~~~
-
-### AAD and nonce
-Exact AAD UTF-8 text (JCS):
-~~~text
-{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"passes":2,"version":19}}
-~~~
-- AAD length: 219 UTF-8 bytes.
-- Nonce / GCM IV hex: 101112131415161718191a1b (12 bytes).
-- Tag length: 128 bits (16 bytes).
-
-### Payload input and expected plaintext
-
-The payload object is the following compact JCS object after payloadSha256 has been computed over the same object without that member:
-~~~json
-{"appVersion":"2.9.1","backup":{"appVersion":"2.9.1","backupFormatVersion":2,"data":{"creditOperations":[],"dailyLogs":[],"focusSessions":[],"focusSettings":{"longMin":15,"shortMin":5,"workMin":25},"focusTimer":{"awaitingConfirmation":false,"baseElapsed":0,"clockAdjusted":false,"cyclePosition":0,"elapsedRemainderMs":0,"mode":"pomodoro","pendingPhaseEndedAt":null,"phase":"work","running":false,"sessionStartAt":null,"startedAt":null,"taskId":null},"mentalInbox":[],"notifications":{"enabled":true},"projects":[],"settings":{"darkMode":false,"firstUseDate":"2026-12-07","lastRecurringDates":{},"operationalDayStart":4,"themeMode":"system"},"tasks":[{"actual":null,"actualSeconds":null,"completedAt":null,"createdAt":1796644800000,"creditRevision":0,"creditSchemaVersion":1,"expected":30,"id":7,"lastCreditOperationId":null,"name":"Synthetic study","plannedDate":"2026-12-07","plannedTime":"","status":"pending","type":"معرفية"}],"thoughts":[]},"exportedAt":"2026-12-07T12:00:00.000Z","schemaVersion":2},"backupId":"123e4567-e89b-42d3-a456-426614174000","createdAt":"2026-12-07T12:00:00.000Z","payloadSchemaVersion":1,"payloadSha256":"fdc856d76014e346dd2d48845e3ce1e6cac67bf5ca709978958bbb3260983ccf","source":"android-cloud-backup","storageSchemaVersion":2}
-~~~
-- payload JCS bytes: 1,264.
-- payloadSha256 (JCS payload before adding payloadSha256): fdc856d76014e346dd2d48845e3ce1e6cac67bf5ca709978958bbb3260983ccf.
-- Plaintext passed to AES-GCM is exactly those 1,264 UTF-8 bytes.
-
-### Expected AEAD output
-- Ciphertext length: 1,264 bytes.
-- Ciphertext SHA-256 (ciphertext bytes only): d6b89b6fba171341fcadb55785adc13b076db607f7e7edfec2deff2ab86c4cac
-- Ciphertext Base64 (without tag):
-~~~text
-Bj873nbm5GvJ085hhAY3YtoN2mhVfzE8YhSyEVlwy15Ham8pX8DmfDAJ50iCymEcfDPT/5SlK0PUz73dgnz3b8w38LQk2PWma0AJJhTaQTNd+VL+lhZnY6SJxFPYr+PA4x6Sma3jIliXgDbI2Sq+J6ljQTJmPOHs2t6eW2NEnQOe45plUCzerSlayd2XNeJSZMu5mU0QrttCYS8sg1L4VvKJymMgxl3NTk/mCpRQ7HUnQqa7MZgBI2dfQMACV/NczoPnMLASWmblZfQ7oVhBKPgeP93rjCAL2e8g53ooT6rdrs0TDxSaB10JLhL2P3ZPW+U8YtiT7cy6rpfB8+p6ip2+MrHmy6MJ0kbMa9IpJFoGZewrkXzjQj+kZVzO4hoGxqB22gRWeHIYaaOGccNpmGigMUGOnfp2r8q6jWawh7pGIosIZoAH+YKhx6aZfdo7EWTofnLeVSgh9YeNmcapx+NqNuRoUgSfS11DlzH7NBnE47CIgHzhQIqi0iKcMCganu5MjBPQWuc5Ej2l8T9SC29uaqFXlyO1u7YN+XyEuFVvkKVdlrPStYNi7P4+i3FenGfWmNenizdc0xLd6UEH4aeB4YnXnAIB0J0bkDed5J4Erth5gM1Lxi24Vg3Orarkpnh8l4pxR0zImQUrgeyPFj6CmqOsv1REdmq/EO0AL+/riz+Qiex67MwUWkmYuIYUSusIZub/S8rvOYo3CBlRNaeOy0nmhB9nU9A0GsbRsuvqQjTWYsuCl2F+6y1K7HMeUvWUJOAj4LxOpgp550py1FJ5a0cwShn+0d26Q6odm1ZsrrIR5S4rQ1a4hj0ugUoVC65GzDa5ddU0/JfVYEJAGhve7KjyY7t+uWpRk+I5q2H8DuzXfS/lAasyrQs/drD+Cm7HuQSrQLCcYxa3u4wbOjeEr24J2GDAiig9i89tCyt9p2LDuEFv8eZ1Tbpz7la6ziyt5+FkO9wh2npFbiOWer23OZt21gzNrEklMH2GT5yczjRxvZ0+vq8nF+7jtvbf/h04VC7Qu9+vQLFkxIJbXXV5Q2OgP9szF6LHgLBU53fZc31rIbDY/RIM63BkGPdkWPg5FYl877yie9CdSWp0Zlk4501SHGPHdTVSw64Syql9qYUrVPt5SIhspOW5B88CYV/WuRgfvlsSydE3qKEgbLP2Ogqhv3x4GY3mNEUfb19fsTJvqw38yvmGAaWfhzSV/DJuHcypI9XGq0246980OFUY4QxBHOKqXQGmlUpZsbjHWhz4lYJL2JfFMAKPYNMpFshrotIg2Kb69MOHHSUyUOt2RsiKOcYHgDbpEgCZ/BkRKhs/ZDDocPXgxX+REGzMjoRZcOHWACX822d3vX9B54T6rX3a8wa19mai6q4cSm/tJm64P9lzp27+cufdQbzmSgIS9JQuW2VJgY76K9pQwml4WKMMKqQwIDahbmOavLAksaghpprv2LtkL290jsLXrHu7UECe0+AxEI6JE9I19HX/VjIKsrMrWUx2gOJiqFDzSisxTtdj0UmRrxOR+sxsBwRSxkgJ1tYcbS66nDvYrU0/PXZlVcLCjUh78mWGedYK9127Hq5kzwvCJcL7RUD7v/ucZzXrXQ+9Ddb0wveIqe9c/m7FYsDrdeLvF3jZkKPfLd8mESmX9AKJjirXNrN10CF2kU2RZ0/ngLDv/bWX+Q==
-~~~
-- GCM tag hex: f91d97a58adb0bd9ddbcaa4006c7384b
-- GCM tag Base64: +R2XpYrbC9ndvKpABsc4Sw==
-- SHA-256(ciphertextBytes || tagBytes), which is envelope.ciphertextSha256:
-~~~text
-a4b4ca97e1f3f1b0f2df09f26f9e18e9fb7917b207cc02d823f5eccd7d08bb30
-~~~
-
-An implementation must reproduce the exact 32-byte key, payload hash, ciphertext bytes, tag and combined hash. Changing the normalization, passphrase bytes, salt, profile, AAD, nonce, plaintext bytes or tag length must not be accepted as this vector. No Node or Kotlin implementation has run this test in Gate 1A.
-
-## Reverification metadata
-
-- JCS and size values above were independently calculated in Python with exact UTF-8 byte inputs. Argon2 profile key: argon2-cffi 25.1.0; AES-GCM: cryptography 46.0.4.
-- GV-AEAD-001 primitive vector was previously recomputed independently using Node crypto and Python cryptography. That vector is a primitive cross-check only, not an application interoperability test.
-- Node 24.7+ profile KAT, Bouncy Castle 1.87 KAT, Kotlin/Android KAT, end-to-end round-trip and Node↔Kotlin cross-verification remain NOT RUN.
+## GV-LEDGER-10000-SIZE-001
+Reference: `docs/restore-lab/gate1a_reference.py`. 10,000 contiguous session-operation rows, one task, unique UUID and revision 1..10000, no synthetic opening operation; all required groups included; unused arrays empty; all 10,000 rows retained.
+- Payload JCS incl payloadSha256: 3,107,886 bytes.
+- payloadSha256 before adding itself: `f2fae196f2c57d80f7a3764c027c3d9076117e295b37a95267a5651233068ec3`.
+- GZIP level6: 187,756 bytes; SHA-256 `bf5fa378d348b3cd64af55039667d15f76b1fcb78d033e31382e3d46de4b356f`.
+- Ciphertext+tag: 187,772 bytes; Base64 chars 250,364.
+- Full canonical encrypted envelope: 250,869 bytes; SHA-256 `bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02`.
+This measurement is Python reference, not app/Node/Kotlin/Cloud roundtrip. No truncation/drop/split.

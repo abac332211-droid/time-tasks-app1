@@ -1,108 +1,57 @@
-# Gate 1A — سجل القرارات المفتوحة والتوصيات
+# Gate 1A / Gate 1B Decision Register — Restore Lab 2.9.1
 
-- الحالة: DRAFT / NOT APPROVED؛ بانتظار مراجعة المستخدم والمنسق على SHA واحد
-- لا يمثل هذا الملف موافقة Gate 1A أو إذناً بإنشاء فروع تنفيذ.
-- مختبر المصدر المرشح: 38cf30d97056f667ebc2e9d7b64fb2934ad74044.
-- فرع PR #64 توثيقي فقط؛ لا يعد فرع تنفيذ.
+Status: REVISED DRAFT / NOT APPROVED. Exact baseline for source mapping: `38cf30d97056f667ebc2e9d7b64fb2934ad74044`. Coordinator alone owns Gate decisions.
 
-## القرارات التي حُسمت في المسودة
+## Resolved in this revision (design decisions, not implementation evidence)
 
-| المجال | القرار المسودة | المبرر / القيد |
-|---|---|---|
-| Ledger | اعتمادات زمنية بالثواني الصحيحة | يطابق actualSeconds وcreditedSeconds، لا عملة |
-| الأعداد | حد Number.MAX_SAFE_INTEGER في Node وKotlin | Kotlin Long مع رفض القيمة الأعلى |
-| الترتيب | taskId ثم revision تصاعدياً | createdAt للتدقيق لا للترتيب |
-| التاريخ القديم | أرصدة opening بلا عمليات مصطنعة | أول revision=1 يبدأ من الرصيد الافتتاحي |
-| replay | التطابق الكامل للهوية والحقول = no-op؛ اختلافها = conflict | يمنع تكرار الاعتماد أو إعادة استعمال ID |
-| retention | append-only، حد 10,000؛ لا trim | عملية جديدة عند الامتلاء ترفض |
-| KDF | Argon2id v19، 19456 KiB، passes=2، p=1، output 32B كتوصية أولى غير معتمدة حتى إغلاق تحقق المكتبة | أداء الأجهزة والتوافق الفعلي NOT RUN؛ لا fallback آلي |
-| Cipher | AES-256-GCM، nonce 12B، tag 128-bit | تغيير المفتاح/الغلاف يتطلب إصداراً جديداً |
-| Canonicalization | RFC 8785 JCS، UTF-8 بلا BOM، رفض duplicate keys | يحسم byte-for-byte |
-| AAD/Hashes | بايتات JCS ثابتة؛ ciphertextSha256 على ciphertext||tag؛ payloadSha256 على JCS دون حقل البصمة | SHA فحص سلامة لا مصادقة |
-| ضغط | معطل في v1 | يقلل التعقيد ومخاطر decompression bomb |
-| الحجم | 1,887,436 bytes حد منتج مقترح، لكن ثبت أنه يتعارض مع 10,000 عملية Ledger | مانع Gate 1A مفتوح؛ لا حذف/قص/تقسيم |
-| Timer | pendingNotificationFinish غير null يرفض؛ taskId null صريح؛ missing/invalid taskId يرفض | يمنع إسقاط الحالة الصامت |
-| Journal | Keystore محلي + Journal دائم + target hashes + startup gate + rollback موثق | لا ادعاء ذرية مادية لـlocalStorage |
-
-## قرارات ما زالت تحتاج إغلاقاً قبل Gate 1A
-
-1. **Field-to-Source Mapping:** أضيفت الوثيقة docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md، وفيها جرد من index.html عند baseline مع الأنواع وmissing/null وlegacy/V2 وportable/native وfixture IDs. هذا يغلق إعداد خريطة المصدر كوثيقة، لكنه لا يثبت أن validators الحالية كاملة. حدود task.name/checklist وبعض الحقول القديمة، والسجلات ذات unknown fields أو _healed، تبقى مراجعة Gate 1A مفتوحة. السياسة الآمنة: reject + preserve raw source، لا opaque pass-through ولا إسقاط.
-2. **Golden Vectors:** أضيف JCS Unicode/escaping، حالات رفض raw bytes، profile KAT لـArgon2id، ومتجه E2E من NFC إلى AES-GCM/hash مع قيم متوقعة ثابتة من Python argon2-cffi 25.1.0 وcryptography 46.0.4. تسميات Argon wire/AAD موحدة على passes. التحقق في Node/Kotlin لم يجر بعد.
-3. **Bouncy Castle 1.87:** التوثيق يثبت coordinate/POM/license ومصدر التوزيع ومرجع checksum/signing key، لكنه لا يدّعي تحقق الباينري. SHA-256 وPGP fingerprint/signature وAPI الدقيقة لإصدار 1.87 وAndroid API/minSdk dependency compatibility غير متحققة. يظل candidate فقط؛ التحقق من المصدر والـAPI شرط سابق لإضافته فعلياً في Gate 1B.
-4. **حجم 10,000 Ledger مقابل السقف:** قياس اصطناعي موثق في BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md. 10,000 عملية وحدها = 4,144,398 bytes، أكبر من 1,887,436 بمقدار 2,256,962 bytes. الحد الحالي يدعم 4,557 عملية فقط في نموذج السجل الاصطناعي نفسه قبل أن تتجاوز العملية 4,558 السقف. لا يمكن إبقاء الوعدين معاً. **هذا مانع Gate 1A حاسم**: يجب أن يختار المنسق سياسة منتج صريحة (رفع الحد، أو خفض ضمان export count دون حذف history، أو تعديل إصدار/تمثيل الغلاف). لا نغير أي رقم هنا نيابة عن المنسق.
-5. **حد byte-exact:** مع JCS outer JSON وBase64 padded، أطوال الغلاف canonical تتقدم بمضاعفات 4. الطول 1,887,436 (mod 4 = 0) غير قابل للتمثيل في هذه الصيغة المحددة؛ أعلى طول canonical تحت الحد 1,887,434. القرار في size-budget doc: الإبقاء كحد bytes خام واختبار raw byte guard، أو محاذاة cap إلى 1,887,434، أو تغيير encoding بإصدار جديد. هذا يحتاج قراراً قبل تجميد العقد.
-6. **Journal:** توسعت وثيقة Restore Design لتحدد الدوام قبل أول كتابة، التحقق بعد process-death بالـprevious/target hashes، gate قبل hydrating UI/writers/timers/notifications، تراجعاً شاملاً، وRECOVERY_REQUIRED مع بقاء الدليل عند الفشل. لم نضف Marker مستقلاً. التصميم قابل للمراجعة؛ جميع process-death/fault proof يبقى Gate 1B.
-7. **هوية المختبر:** حدد Android round-trip plan القيمة المستقلة applicationId = com.abac332211.timetasks.restorelab. لم تُنشأ فروع أو مشروع Android ولم يُبن APK. التحقق من applicationId والتوقيع والـmanifest يتم على APK في Gate 1B.
-8. **Node lab runtime:** baseline package.json يبقى Node >=22. واجهة Node crypto.argon2 تبدأ من v24.7.0؛ pin المختبر فقط >=24.7.0 ولا يغير runtime المنتج.
-9. **معيار الأداء وقائمة الأجهزة:** ما زالا OPEN لاعتماد المنسق. لا نضع target latency أو minSdk افتراضياً، ولا نخفض KDF تلقائياً.
-10. **فقد Journal/Keystore:** القرار التصميمي: RECOVERY_REQUIRED ولا salvage تلقائي فوق حالة محلية غير محسومة. يبقى مسار الدعم/الاسترداد خارج نطاق Gate 1A ويحتاج موافقة مستقلة قبل المنتج.
-
-
-## فجوات معروفة بين العقد والمصدر/الاختبارات عند خط الأساس
-
-هذه ملاحظات على المصدر عند 38cf30d97056f667ebc2e9d7b64fb2934ad74044، وليست تغييرات منفذة:
-
-1. التصدير الحالي يمنع pendingStopwatchTransaction وpendingFocusCommit، لكنه لا يرفض pendingNotificationFinish صراحةً. بناء Snapshot الحالي يختار مجموعة حقول محددة، ولذلك قد يسقط pendingNotificationFinish من غير رفض.
-2. دالة إنشاء Snapshot الحالية تحول taskId الذي لا يشير إلى مهمة موجودة إلى null. هذا يتعارض مع عقد Cloud v1 الجديد الذي يطلب رفض المرجع dangling بدلاً من تطبيعه.
-3. اختبار focus-timer-backup الحالي يتوقع غياب pendingNotificationFinish/native fields من JSON الناتج. هذا يختبر سلوك الإسقاط القديم، وليس شرط الرفض الجديد.
-4. هذه الفجوات لم تُعدّل في Gate 1A لأن هذه المرحلة توثيق وعقد فقط. يجب في Gate 1B تعديل builder والـvalidator والاختبارات بحيث:
-   - تصدير نسخة مع pendingNotificationFinish غير null يفشل قبل إنتاج الملف.
-   - missing/undefined/dangling taskId يرفض قبل التصدير؛ null الصريح فقط يعني unlinked.
-   - internal pending transactions تبقى مستبعدة، وتمنع التصدير إن كانت غير محسومة.
-   - يبقى الاختبار السالب مستقلاً عن Android runtime ويستخدم synthetic fixtures.
-5. إلى أن ينفذ هذا الإصلاح، لا يجوز الادعاء بأن المصدر الحالي مطابق للعقد الجديد. Existing baseline tests لم تُعدّل أو تُشغّل لهذا التغيير، ونتيجة الاختبار المطلوبة في Gate 1B NOT RUN.
-
-
-## مصفوفة الأدلة الحالية
-
-| الدليل | الحالة |
+| ID | Decision |
 |---|---|
-| Baseline CI عند 38cf30d… | PASS سابقاً فقط: Verify run 47680135423؛ Audit 47680135442؛ Android Debug Build 47680135435. لم تُعد على SHA docs ولا تثبت المتطلبات الجديدة |
-| Golden vectors الحالية | ثُبتت JCS Unicode وArgon profile KAT وE2E expected bytes مستقلة؛ AES-GCM primitive سبق إعادة حسابه بـNode وPython. جميعها لم تختبر داخل تطبيق Node/Kotlin بعد |
-| Argon2id Node↔Kotlin KAT على profile الإنتاج | NOT RUN |
-| Kotlin compile / isolated APK للمختبر | NOT RUN |
-| Node↔Kotlin protocol interoperability | NOT RUN |
-| 10,000 Ledger end-to-end round-trip | NOT RUN |
-| Android Emulator Journal tests | NOT RUN |
-| Physical Android KDF benchmark | NOT RUN |
-| Physical process-death/reboot | NOT RUN |
-| Device A→B restore | NOT RUN |
-| Android Cloud transport round-trip | NOT RUN |
-| Human independent review | لا يُدعى؛ مراجعة المسارين ستكون AI-assisted cross-review |
+| D-01 | Argon2id v19, memoryKiB=19456, timeCost=2, parallelism=1, output32 |
+| D-02 | Salt exactly 16 bytes |
+| D-03 | Only wire/AAD name is timeCost; Node passes and BC withIterations are adapter method names |
+| D-04 | Restore Lab Node pin v24.23.0 exactly; production engine unchanged |
+| D-05 | Independent profile KAT calculated separately using Python argon2-cffi 25.1.0 |
+| D-06 | AES-256-GCM; nonce12; tag128; exact JCS AAD includes KDF and compression parameters |
+| D-07 | JCS vectors cover numeric/scientific form, safe-integer/-0 boundaries, UTF-16 ordering, Unicode non-normalization, escaping and nested objects/arrays |
+| D-08 | Raw parser rejects duplicate keys, malformed UTF-8, lone surrogate and BOM; JCS rules are distinguished from schema Validator rules |
+| D-09 | GZIP RFC1952 level6 required; one member; inflate <=10MiB and ratio<=64:1; project envelope cap=1,900,000 bytes |
+| D-10 | Full synthetic 10,000-op Ledger kept; Python reference envelope=250,869 bytes; no pruning/truncation/splitting |
+| D-11 | Journal is sole transaction truth; no Marker |
+| D-12 | Lab package literal is com.abac332211.timetasks.restorelab.debug; production and implied Debug IDs are separately documented |
+| D-13 | Closed Field-to-Source allowlist; unknowns reject; missing and null are distinct |
+| D-14 | STORAGE_KEY-last is logical order only, not physical multi-key atomicity |
+| D-15 | AI-assisted cross-review permitted, disclosed as AI-assisted, never represented as independent human review |
 
-## بوابتا العمل
+## Open items and gate placement
 
-### Gate 1A — Design/Contract Approval
-يتطلب SHA واحداً يضم ADR، العقد، Field Map، Golden Vectors، Size Budget، Journal، وهوية Restore Lab. يجب حسم تعارض Ledger/الحجم قبل الموافقة. قرار المنسق يجب أن يقول صراحةً APPROVE GATE 1A ويذكر SHA كاملاً. لا تبدأ فروع #67/#68 ولا التنفيذ قبل ذلك.
+1. **BC 1.87 artifact integrity:** coordinate and official POM/metadata, Bouncy Castle Licence and official 1.87 distribution/Javadoc listing are identified. The exact JAR SHA-256/checksum row and detached PGP signature/key fingerprint were not downloaded or verified in this revision. Do not invent values. Before dependency adoption, capture official JAR SHA-256, checksum match and trusted signature result. Gate 1A coordinator may keep BC as a *candidate only*; Gate 1B cannot lock/use it until this supply-chain check succeeds.
+2. **BC Android compatibility:** exact 1.87 Argon2 class/member compile, Gradle resolution, dependency graph, minSdk, D8/R8, dex/method count, desugaring and runtime memory behaviour are NOT RUN; Gate 1B.
+3. **Lab application identity:** literal package ID is fixed in design; no Android Gradle project/APK was built at source baseline. APK manifest and sandbox inspection are NOT RUN; Gate 1B.
+4. **Durability boundary:** WebView localStorage has no documented JS fsync. Journal fsync/rename is specified, but power-loss durability of app data is unproven; prove on device or add isolated native storage adapter before claiming recovery reliability; Gate 1B.
+5. **Unknown legacy fields:** mapping is the known closed-field set from the inspected baseline. Any field found during final source review that is not listed must remain a fail-closed blocker and be explicitly mapped before freeze; never discard silently.
+6. **Transport cap:** 1,900,000 is project policy, not an Android universal quota. Android test-backup and Auto Backup docs describe different transport contexts; choose and test exact transport/version in Gate 1B.
+7. **Performance and lifecycle:** Node24.23 KAT, Kotlin KAT, physical KDF benchmark, rollback/process-death/reboot, A→B and real GMS Cloud transport are NOT RUN.
 
-### Gate 1B — Implementation Evidence
-بعد Gate 1A فقط: إنشاء branch مستقل من baseline المتفق عليه، تنفيذ Node/Kotlin، تحقق BC 1.87 وختم الباينري، KATs، interoperability ثنائي الاتجاه، قياس حجم فعلي، اختبارات الحد و+1، adversarial/fault tests، builds والتحقق من APK package ID، وإجراء AI-assisted adversarial cross-review. الأدلة الميدانية غير المنفذة تسجل NOT RUN.
+## Gate 1A deliverables (design only)
+The exact package SHA must contain:
+- KDF ADR and fixed independent Argon2id profile KAT;
+- Golden Vectors and exact AAD;
+- unified contract and Field-to-Source map including source location, type/bounds, required/optional, missing/null, legacy/V2 and test ID;
+- Journal-only state machine and rollback/cleanup/durability design;
+- exact Lab applicationId;
+- GZIP/size rule and quota-context distinction;
+- reproducibility record and Gate 1B plan.
 
-### Production Approval
-تبقى HOLD حتى وجود أدلة أجهزة فعلية، واستعادة A→B/Cloud transport المطلوبة، ومراجعة كل قيود الإنتاج لاحقاً. لا يسمح هذا المستند بتغيير main/stability أو بيانات المستخدم.
+If coordinator records `APPROVE GATE 1A` against the exact new full SHA, only isolated-lab execution branches and lab implementation may begin. That approval is not Production Approval.
 
-## قيد التغيير
-أي تغيير في KDF أو canonicalization أو AAD أو schema أو Ledger أو Journal أو Golden Vectors يغيّر الإصدار/الـSHA ويعيد فتح Gate 1A. لا fallback أو parameter downgrade تلقائي.
+## Gate 1B evidence only after Gate 1A
+Verify BC artifact and Android compatibility; Node/Kotlin byte KAT and cross-direction envelope; JCS/parser/schema/FieldMap tests; 10k application Ledger roundtrip and boundary; APK package sandbox; Journal fsync/rollback/cleanup and process-kill/reboot; startup writer gate; physical-device KDF performance; A→B and actual Cloud transport. All records identify command, version, SHA, expected/actual and logs.
 
+## Production
+Production Approval remains HOLD and separate. No production source/index.html/real storage/keys/secrets/signing/release changes.
 
-## مراجعة المستخدم الثانية — 2026-12-07
-
-| طلب المراجعة | ما سُلّم توثيقياً | قرار Gate |
-|---|---|---|
-| خريطة الحقول | FIELD-MAP موجودة مع المصدر والحقول والقيود وfixtures | الاستكمال النصي منجز؛ موافقة حدود legacy/unknown fields ما زالت Gate 1A review |
-| Golden Vectors | JCS Unicode/rejections، Argon profile KAT، E2E KDF+GCM+hash | expected values ثابتة؛ التنفيذ الثنائي Gate 1B |
-| المكتبة | سجل تحقق BC 1.87 مع POM/license/coordinate وروابط checksum/signature وأوامر التحقق | library adoption غير معتمد؛ artifact hash/signature/API/Android ما زالت غير متحققة |
-| Ledger/file-size | قياسات 10k + representative + large | تعارض مثبت؛ **BLOCKER قبل APPROVE GATE 1A** |
-| Journal | durability/process-death/rollback/startup gate/STORAGE_KEY-last موثق | تصميم للمراجعة؛ إثبات التنفيذ Gate 1B |
-| lab identity | applicationId مستقل مثبت في الوثيقة | APK validation Gate 1B؛ branch NOT CREATED |
-| حدود العمل | لا source/test/config/main/stability/real data changes | مستمرة؛ لا Gate 1B ولا branch قبل قرار صريح |
-
-## بوابة الحالة الحالية
-
-- Gate 1A: **NOT APPROVED**.
-- Gate 1B: **BLOCKED / NOT STARTED**.
-- Production: **HOLD**.
-- Restore Lab branch: **NOT CREATED**.
-- No app source/tests/production config/main/stability changes were made in this review.
-- Open blockers before coordinator's approval: (a) resolve the incompatible 10,000-operation and 1,887,436-byte promises; (b) settle the remaining field bounds/legacy unknown-property policy; (c) review the BC candidate record including the explicit unverified checks.
-- Gate 1B evidence remains separate and must be clearly marked NOT RUN until actually executed.
+## Current state
+- Gate 1A: revised package awaiting coordinator review; NOT APPROVED.
+- Gate 1B: BLOCKED / NOT STARTED.
+- Production: HOLD.
+- No execution branches or implementations are authorized or started.

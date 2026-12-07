@@ -1,68 +1,55 @@
-# خطة إثبات Android/Cloud Round-trip — Gate 1B
+# Android / Cloud Round-trip Plan — Gate 1B
 
-- الحالة: PLAN ONLY / NOT RUN
-- baseline candidate للمختبر: 38cf30d97056f667ebc2e9d7b64fb2934ad74044
-- لا تنفيذ قبل موافقة المنسق الصريحة على Gate 1A وSHA كامل موحد.
+State: PLAN ONLY / NOT RUN. Source baseline: 38cf30d97056f667ebc2e9d7b64fb2934ad74044. Exact proposed Lab applicationId: **com.abac332211.timetasks.restorelab.debug**. No implementation before coordinator APPROVE GATE 1A on one exact full SHA.
 
-## ترتيب العمل
-1. بعد موافقة المستخدم الصريحة على Gate 1A فقط: إنشاء branch lab مستقل من baseline candidate المحدد أدناه؛ لم يُنشأ أي branch تنفيذ في Gate 1A.
-2. بيانات synthetic فقط، وعدم قراءة أو كتابة أي بيانات إنتاج أو storage keys حقيقية. لا تُنسخ بيانات LocalStorage من جهاز مستخدم ولا تُستورد نسخ احتياطية حقيقية.
-3. Node/JVM KAT وGolden Vectors، ثم Node↔Kotlin byte-for-byte، ثم APK/Emulator.
-4. بعد ذلك physical device KDF benchmark وJournal lifecycle وcloud transport.
-5. اختبار A→B يتطلب Keystore مستقل على B ويثبت أن portable passphrase وحدها تكفي؛ لا تنقل Keystore A أو Journal.
+## Package isolation
+- Production `capacitor.config.json` appId at baseline: `com.abac332211.timetasks`.
+- Existing `tests/android-debug-variant.test.cjs` asserts Gradle applicationIdSuffix `.debug`, implying `com.abac332211.timetasks.debug`; actual APK/Manifest was not available at baseline, so this ID is not build-verified.
+- Lab ID `com.abac332211.timetasks.restorelab.debug` is literally distinct from both. Android package sandbox and noBackupFilesDir are Lab-owned.
+- The baseline contains no `android/app/build.gradle`, `build.gradle.kts` or generated AndroidManifest.xml. No APK exists to inspect in Gate 1A.
+- Synthetic fixtures only. Lab must not read/import production app sandbox, real LocalStorage, SharedPreferences, databases, files, providers, content URIs, secrets or tokens. No shared files or cross-package URI access.
 
-## الاختبارات الإلزامية
-- Node and Kotlin consume GV-JCS-001, GV-AEAD-001, GV-ARGON2ID-RFC9106-001, GV-LEDGER-001.
-- Node→Kotlin and Kotlin→Node compare canonical plaintext bytes, AAD bytes, KDF output, nonce/tag/ciphertext/hash and exact validation results.
-- Wrong passphrase, tampered/truncated nonce/tag/ciphertext/AAD, bad hashes, unsupported version, invalid KDF bounds, duplicate JSON keys, malformed UTF-8, oversized file and decompression bombs (compression is disabled in v1).
-- Ledger: 10,000 operations, tie timestamps, stable task revisions, exact retry/no-op, conflicting duplicate reject, missing/duplicated/reordered rows, opening balances, safe integer and overflow. Report serialized and encrypted size; never trim.
-- Timer: pendingNotificationFinish nonnull refuses export; pendingStopwatchTransaction/pendingFocusCommit refuse export; invalid taskId rejects; null taskId is explicit unlinked state; missing taskId rejects.
-- Journal fault injection: fail every key write/readback, ENOSPC before/during apply, corrupt/truncated Journal, Keystore unavailable/invalidated, process death after PREPARED/each write/VERIFYING/COMMITTED, rollback failure, repeated recovery.
-- lifecycle split: same-install process death, reboot, uninstall/reinstall, device A→B, and Android Cloud transport. Do not conflate them.
-- file size cap 1,887,436 bytes; boundary and +1 test. v1 compression disabled.
+## Toolchain/dependency pins
+- Node lab exactly v24.23.0 (production engine untouched).
+- Record exact Kotlin/JDK/Gradle/AGP/compileSdk/targetSdk/minSdk before build.
+- Candidate BC `org.bouncycastle:bcprov-jdk18on:1.87`; official jar SHA/signature, license text and dependency resolution must be verified before adoption. D8/R8, duplicate classes, minSdk, desugaring, DEX, memory and Argon2 APIs need actual checks.
+- Independent Argon2 profile KAT is Gate 1A reference evidence; Node↔Kotlin exact byte matching belongs in Gate 1B.
 
-## Evidence format
-Each record gives test type (UNIT/JVM/INSTRUMENTED/EMULATOR/DEVICE/CLOUD-TRANSPORT), command, pinned tool versions, source SHA, fixture/vector SHA, machine-readable output, counts, pass/fail and exact blocker. Failure logs remain intact.
-- Android physical KDF benchmark: NOT RUN.
-- physical process-death/reboot tests: NOT RUN.
-- Device A→B restore: NOT RUN.
-- Android Cloud Backup transport round-trip: NOT RUN.
+## Required JVM and vector tests
+- Every JCS numeric/scientific/UTF16/Unicode/escape/nested vector and raw duplicate/UTF8/surrogate/BOM case.
+- GV-ARGON2ID-PROFILE-001 in Node v24.23.0 and Kotlin/BC 1.87, exact 32-byte match and both-direction KAT.
+- GZIP single member, corruption/truncation/CRC/ISIZE/trailing/concatenated member, 10 MiB output and 64:1 ratio bounds.
+- AES-AAD primitive and tamper tests for ciphertext/tag/nonce/AAD/key.
+- Full Argon→GZIP→AES-GCM→Base64 envelope roundtrip.
+- All FM-* source mapping fixtures.
+- Ledger 10,000 rows full chain/roundtrip; exact replay; conflict; 10,001 reject; overflow; no row loss; final envelope <=1,900,000 bytes and boundary/+1 previous-file preservation.
 
+## Android / Journal
+- Build Lab APK and inspect exact applicationId, manifest, sandbox, noBackupFilesDir and references; prove no production provider/data access.
+- Journal file + parent directory fsync, atomic rename/readback, orphan/corruption tests.
+- Failure injection after every Journal state and each storage write; ENOSPC; process kill.
+- Rollback idempotency for absent/previous/target/third-party values; interruption during rollback and cleanup; terminal Journal retention.
+- Startup writer gate blocks timer/recurrence/notifications/UI writes until transaction is terminal.
+- Prove WebView localStorage persistence after force-stop/process kill/reboot. If not established, add a Lab-only native storage adapter or block restore reliability claim. Do not treat STORAGE_KEY-last as physical atomicity.
 
-## هوية Restore Lab المستقلة — package ID مثبت للمختبر
+## Cloud and lifecycle
+Select and record actual GMS/Auto Backup transport and version. Keep the Android test-backup guidance 2 MB Cloud/2 GB D2D (Android 12+) distinct from the general Auto Backup 25 MB quota. Test actual transport; docs do not establish target transport quota.
+Test same install, process death, reboot, uninstall/reinstall, device A→B and Cloud transport as distinct evidence. B needs only portable passphrase/backup, not A's Journal or Keystore.
 
-- التطبيق الحالي في baseline يعرّف appId في capacitor.config.json على أنه com.abac332211.timetasks.
-- قيمة applicationId النهائية المخصصة للمختبر في Gate 1B هي:
-~~~text
-com.abac332211.timetasks.restorelab
-~~~
-- هذه هوية مستقلة وليست مجرد debug suffix؛ لا تستخدم applicationId الحالي مع .debug ولا تعتمد على configure-android-debug.py وحده.
-- على فرع المختبر فقط، يجب أن يكون Gradle applicationId النهائي مطابقاً حرفياً لهذه القيمة. يمكن أن يختلف namespace الداخلي إذا لزم، لكنه لا يغيّر applicationId الفعلي في APK.
-- لا يجري Gate 1A أي تغيير على capacitor.config.json أو Gradle أو AndroidManifest أو production config أو app source.
-- قبل تثبيت أي APK، تحقق من الحزمة من artifact نفسه:
-~~~sh
-apkanalyzer manifest application-id path/to/restore-lab.apk
-aapt dump badging path/to/restore-lab.apk | grep '^package:'
-apksigner verify --print-certs path/to/restore-lab.apk
-~~~
-Pass شرطه أن يعرض أول أمر وثاني أمر applicationId = com.abac332211.timetasks.restorelab. يجب كذلك إثبات أن توقيع المختبر منفصل عن مفتاح الإنتاج، وأن التثبيت لا يحدث فوق com.abac332211.timetasks. تحفظ نتائج هذه الأوامر مع SHA-256 للـAPK، source commit، build variant، Gradle/AGP/JDK/SDK versions وminSdk/targetSdk.
-- applicationId decision: محدد توثيقياً؛ APK verification: NOT RUN؛ لا APK للمختبر مبني في هذه البوابة.
+## Physical performance method
+Per supported physical profile/device: 5 warmups, 10 measured runs. Record model, API/security patch, SoC, RAM, library and runtime versions; median/p95 time, peak heap/RSS, GC, thermal throttling, OOM/ANR. Emulator != physical device. Do not automatically weaken KDF on slow devices.
 
-## حدود إنشاء المختبر والعمل
-- لا يبدأ إنشاء branch أو مجلد Android أو ملفات build أو test fixtures executable إلا بعد قرار Gate 1A صريح من المستخدم والمنسق.
-- بعد الإذن، يكون أول commit للمختبر من baseline candidate SHA 38cf30d97056f667ebc2e9d7b64fb2934ad74044 فقط، لا من PR base ولا main ولا stability.
-- يمنع إدخال app source أو production configuration أو storage من تثبيت حقيقي. يثبت ملف synthetic dataset generator وfixture hashes في سجل المختبر.
-- يجب أن يكون كل test key وpassphrase وsalt وnonce وtask/session/project ID اصطناعياً. لا تستورد سجلاً حقيقياً حتى لو طُمست أسماءه.
-
-## بوابة حجم الملف
-- الحد الوارد في الخطة 1,887,436 بايت غير معتمد على أنه متوافق مع حد 10,000 عملية.
-- راجع BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md: 10,000 عملية Ledger وحدها تعطي غلافاً مقداره 4,144,398 بايت في القياس الاصطناعي؛ لذلك يظل حد الملف/ضمان التصدير OPEN ومانع Gate 1A.
-- لا تعدّل الرقم أو Ledger limit ولا تقص/تضغط البيانات قبل قرار المنتج الصريح. عند اختيار السقف، اختبر الحجم المختار و+1 في Node وKotlin وأثبت عدم استبدال آخر ملف سليم عند الرفض.
-
-## الحالة الحالية
-- Restore Lab applicationId: محدد أعلاه توثيقياً.
-- Restore Lab branch: NOT CREATED (لم يؤذن به).
-- APK/package ID check: NOT RUN (لا APK).
-- Synthetic test dataset: NOT CREATED في ملفات التطبيق؛ fixtures الوثائقية فقط.
-- App source, tests, production config, main and stability: لم تُعدّل في Gate 1A.
-- Gate 1B: BLOCKED حتى يصدر قرار موافقة منفصل على Gate 1A.
+## Current results / NOT RUN
+- Independent Argon2id profile KAT calculation: PASS as a Python independent calculation only.
+- Python 10k synthetic Ledger + compressed/encrypted envelope size: PASS at 250,869 bytes; not application roundtrip.
+- Node v24.23.0 execution: NOT RUN (available environment Node 22.16.0).
+- JCS test suite Node/JVM: NOT RUN.
+- BC1.87 JAR checksum/signature/Gradle dependency graph: NOT RUN.
+- Kotlin/Android compile, Lab APK/applicationId/sandbox inspection: NOT RUN.
+- D8/R8/minSdk compatibility: NOT RUN.
+- Journal fsync/parent-directory fsync/localStorage durable write: NOT RUN.
+- Android Emulator / physical device / KDF benchmark: NOT RUN.
+- process death/reboot/rollback/cleanup: NOT RUN.
+- A→B restore: NOT RUN.
+- GMS Android Cloud backup/restore transport: NOT RUN.
+- Production approval: HOLD.
