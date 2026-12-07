@@ -144,6 +144,157 @@
 - creditOperations.operationId فريد ولا يحذف من الدفتر. تتسلسل revisions لكل مهمة، ويطابق آخر target رصيد المهمة الحالي وlastCreditOperationId.
 - يحتفظ المستورد بالخصائص الإضافية غير المعروفة في حقول السجلات المعروفة. لا يزيلها لمجرد أن الواجهة الحالية لا تعرضها.
 
+## 6.2 الحقول الإلزامية والاختيارية بالتفصيل
+
+هذا الجدول يميز بين ما يتحقق منه validator الحالي وما يجب أن يفرضه عقد cloud v1 عند تنفيذه. لا يعني وجود حقل اختياري أنه يجوز حذفه من نسخة cloud منشأة حديثاً؛ يجب أن ينتج المصدر الجديد كل المجموعات المطلوبة صراحةً. خصائص السجلات الإضافية تحفظ كما هي إذا لم تتعارض مع قواعد المخطط.
+
+### A. الغلاف والحمولة
+
+| الحقل | الحالة | القاعدة |
+|---|---|---|
+| format | إلزامي | القيمة الثابتة الواردة في مثال الغلاف |
+| envelopeVersion | إلزامي | العدد 1 فقط في هذا التنفيذ |
+| kdf.name / iterations / salt | إلزامية | PBKDF2-HMAC-SHA-256، 600000، Salt صالح بطول 16 بايت على الأقل |
+| cipher.name / nonce / tagLengthBits | إلزامية | AES-256-GCM، nonce 12 بايت، tag 128-bit |
+| ciphertext / ciphertextSha256 | إلزاميان | Base64 صالح وبصمة hex بطول 64 |
+| payloadSchemaVersion | إلزامي | العدد 1 فقط |
+| backupId | إلزامي | UUID عشوائي صالح وفريد للنسخة |
+| createdAt | إلزامي | UTC ISO-8601 |
+| appVersion / storageSchemaVersion / source | إلزامية | نص إصدار التطبيق الحقيقي، schema معروف، والمصدر android-cloud-backup |
+| payloadSha256 | إلزامي | SHA-256 على canonical payload وفق القاعدة المثبتة |
+| backup.backupFormatVersion | إلزامي | 2 لنسخة cloud المنشأة حالياً |
+| backup.schemaVersion | إلزامي | 2 لنسخة cloud المنشأة عند خط الأساس الحالي |
+| backup.exportedAt / backup.appVersion | إلزاميان في cloud v1 | وقت التصدير وقيمة APP_VERSION الفعلية |
+
+### B. settings
+
+- مجموعة settings إلزامية في Cloud v1 ككائن JSON؛ في النسخ اليدوية القديمة يتسامح المصدر مع غيابها أو null.
+- operationalDayStart اختياري في السجل التاريخي؛ إن وجد فهو عدد صحيح 0–23.
+- firstUseDate اختياري أو null؛ إن وجد كنص فيجب أن يكون تاريخاً تقويمياً صالحاً.
+- darkMode اختياري؛ إن وجد boolean.
+- themeMode اختياري؛ إن وجد إحدى system/light/dark.
+- lastTaskId اختياري؛ إن وجد عدد صحيح غير سالب ولا يقل عن أعلى ID مستخدم.
+- lastRecurringDates اختياري؛ إن وجد كائن محدود العدد، مفاتيحه ليست __proto__/constructor/prototype وقيمه تواريخ تقويمية صالحة.
+- أي خصائص إعدادات أخرى يستخدمها التطبيق تحفظ دون حذف، ويجب جردها من منشئات/مستهلكات الإعدادات قبل تثبيت عقد مغلق.
+
+### C. tasks
+
+كل عنصر مهمة إلزامي أن يكون كائناً، والحقول التي يفرضها validator الحالي:
+
+| الحقل | القاعدة |
+|---|---|
+| id | عدد صحيح موجب وفريد داخل tasks |
+| name | نص غير فارغ |
+| status | partial أو قيمة ضمن VALID_STATUS في المصدر |
+| type | نص ضمن VALID_TYPES في المصدر |
+| expected | رقم finite غير سالب |
+| actual | null أو رقم finite غير سالب |
+| plannedDate | تاريخ تقويمي صالح |
+| plannedTime | وقت محلي صالح |
+| completedAt | null أو تاريخ/وقت محلي صالح؛ ويكون غير null فقط عندما status=done |
+| projectId | اختياري؛ null أو عدد صحيح موجب، ويجب أن يوجد في projects عندما تكون المجموعة حاضرة |
+| priority | اختياري؛ urgent/high/low |
+| recurrence | اختياري؛ daily/weekdays/weekly/monthly |
+| checklist | اختياري؛ مصفوفة عناصر، كل عنصر له text نص وdone boolean |
+| lastStopwatchTransactionId | اختياري؛ نص بطول 8–160 |
+| _recurringGenerated | اختياري؛ boolean |
+| _sourceTaskId | اختياري؛ null أو عدد صحيح موجب؛ قد يكون أصل المهمة محذوفاً تاريخياً |
+
+مجموعة حقول الاعتماد إما غائبة كلها في سجل قديم قبل migration، أو حاضرة كلها:
+- actualSeconds: null إذا actual=null، أو عدد صحيح آمن غير سالب، مع actual=floor(actualSeconds/60).
+- creditRevision: عدد صحيح آمن غير سالب.
+- creditSchemaVersion: القيمة 1.
+- lastCreditOperationId: null أو UUID صالح.
+- creditRevision=0 إذا وفقط إذا كان lastCreditOperationId=null.
+
+أي سجل يملك واحداً من حقول الاعتماد دون الثلاثة الأخرى يرفض. تحفظ خصائص المهمة الأخرى غير المعروفة كما هي؛ يجب ألا يستخدم restore whitelist تمحو حقولاً لم تعرضها الواجهة الحالية.
+
+### D. dailyLogs
+
+- dailyLogs مجموعة إلزامية كمصفوفة؛ كل عنصر كائن، date إلزامي وصالح وفريد.
+- control وexecution وwellbeing اختيارية أو null؛ عند وجودها أعداد صحيحة من 1 إلى 5.
+- energy اختياري أو null؛ إن وجد نص ضمن VALID_ENERGY.
+- distractions اختياري أو null؛ إن وجد عدد صحيح غير سالب.
+- bufferUsed اختياري أو null بنص.
+- mentalTask وmentalNext اختياريان كنص.
+- createdAt وupdatedAt اختياريان كأرقام finite.
+- أي خصائص أخرى تحفظ ولا تسقط.
+
+### E. creditOperations
+
+المصفوفة إلزامية في Cloud v1، وحتى 10000 سجل وفق حد validator الحالي. كل سجل لا يسمح بمفاتيح خارج قائمة المفاتيح المحددة لنوع العملية:
+
+- الحقول الأساسية الإلزامية: recordVersion=1، operationId UUID، kind، taskId عدد صحيح آمن موجب، revision عدد صحيح موجب، previousSeconds وtargetSeconds null أو أعداد صحيحة آمنة غير سالبة، source، sessionId، createdAt بصيغة UTC ISO-8601.
+- kind=session: يضاف measuredSeconds وcreditedSeconds كأعداد صحيحة آمنة غير سالبة؛ sessionId UUID ويساوي operationId؛ source measured أو user_adjusted؛ إن كان measured فيجب أن يساوي creditedSeconds measuredSeconds؛ targetSeconds يساوي previousSeconds أو الصفر الابتدائي زائد creditedSeconds وفق قاعدة الدفتر.
+- kind=manual_adjustment: sessionId=null، source=manual_adjustment، ويجب أن تختلف قيمة previousSeconds عن targetSeconds.
+- لا operationId مكرر؛ revisions متسلسلة لكل taskId؛ previousSeconds في كل عملية لاحقة يساوي targetSeconds للعملية السابقة.
+- يجب أن يساوي creditRevision في المهمة عدد عملياتها، وأن يطابق lastCreditOperationId وactualSeconds آخر سجل. لا يختصر الدفتر ولا يحذف تاريخه عند بلوغ السقف؛ يرفض إنشاء أرصدة جديدة قبل إسقاط أي هوية.
+
+### F. focusSessions
+
+المصفوفة إلزامية، بحد FOCUS_MAX_SESSIONS الحالي. يدعم العقد نوعين مختلفين؛ لا يخلط بين حقول legacy وV2:
+
+**Legacy session**
+- durationSec إلزامي: finite وغير سالب.
+- startedAt وendedAt إلزاميان بطابعين زمنيين يمكن تحليلهما؛ end لا يسبق start، والفارق يتفق مع durationSec ضمن tolerance الحالي 2000 ms.
+- mode إلزامي: pomodoro أو stopwatch.
+- phase إلزامي: work أو short-break أو long-break.
+- id اختياري إذا وجد فهو عدد صحيح آمن موجب وفريد.
+- transactionId اختياري إذا وجد نص 8–160 وفريد.
+- taskId اختياري؛ null أو عدد صحيح آمن موجب. قد يشير إلى مهمة تاريخية حذفت لاحقاً.
+- taskName اختياري أو null كنص، وcompleted وclockAdjusted اختياريان كـboolean.
+
+**V2 session**
+- recordVersion=2 وid عدد صحيح آمن موجب وsessionId UUID كلها إلزامية.
+- mode وphase إلزاميان؛ Stopwatch لا يقبل إلا phase=work.
+- taskId حقل إلزامي، null أو عدد صحيح آمن موجب؛ taskName اختياري أو null.
+- activeDurationMs عدد صحيح آمن غير سالب؛ plannedDurationMs حقل إلزامي null أو عدد صحيح آمن موجب.
+- Pomodoro يتطلب plannedDurationMs غير null؛ Stopwatch يتطلبه null.
+- durationSec عدد صحيح آمن ويساوي floor(activeDurationMs/1000).
+- creditedSeconds عدد صحيح آمن غير سالب؛ creditSource إحدى measured/user_adjusted/none.
+- outcome إحدى completed/ended_early/stopped/skipped/discarded/interrupted.
+- clockSource إحدى android_elapsed_realtime/performance_now/mixed؛ clockTrust إحدى trusted/partial/untrusted.
+- clockAdjusted وcompleted boolean إلزاميان.
+- startedAt وendedAt خاصيتان إلزاميتان، كل منهما null أو timestamp صارم صالح.
+- transactionId اختياري إذا وجد نص 8–160 وفريد.
+- كل القيود الدلالية بين mode/outcome/clockTrust/creditedSeconds تطبق كما في validator الحالي. sessionId وtransactionId وid لا تتكرر.
+
+### G. focusTimer
+
+في Cloud v1 يجب وجود كائن focusTimer صالح. الحقول التالية إلزامية لأن اللقطة تصدرها الدالة الحالية:
+
+- mode: pomodoro أو stopwatch.
+- phase: work أو short-break أو long-break.
+- running=false وstartedAt=null دائماً في الملف.
+- baseElapsed عدد صحيح غير سالب.
+- cyclePosition عدد صحيح من 0 إلى 3.
+- taskId: null أو معرف مهمة موجود فعلاً في النسخة.
+- sessionStartAt: null أو رقم finite.
+- awaitingConfirmation: boolean.
+- pendingPhaseEndedAt: null أو رقم finite.
+- elapsedRemainderMs اختياري في validator الحالي، وإذا وجد عدد صحيح 0–999.
+- clockAdjusted اختياري؛ إذا وجد boolean.
+- عند awaitingConfirmation=true يجب أن يكون المؤقت Pomodoro وsessionStartAt وpendingPhaseEndedAt غير null، ووقت النهاية لا يسبق بدء الجلسة.
+- لا يسمح بوجود pendingFocusCommit أو pendingStopwatchTransaction أو أي تفاصيل معاملة داخلية في الحمولة.
+
+### H. projects / thoughts / mentalInbox
+
+- projects مجموعة إلزامية كمصفوفة؛ كل عنصر كائن وله id عدد صحيح موجب وفريد. Validator الحالي لا يفرض أسماء/وصفاً بعينهما؛ لذلك تحفظ كل الحقول الأخرى كما هي ويجب جردها من منشئات المشاريع قبل تثبيت schema business rules إضافية.
+- thoughts مجموعة إلزامية كمصفوفة؛ كل عنصر كائن وله id عدد صحيح موجب وفريد. الحقول الأخرى تبقى opaque/pass-through حتى يثبت جرد المصدر حقولها الإلزامية.
+- mentalInbox مجموعة إلزامية كمصفوفة؛ كل عنصر كائن وله id عدد صحيح موجب وفريد، text نص غير فارغ، createdAt نص. convertedTaskId اختياري أو null، وإذا وجد عدد صحيح آمن موجب؛ قد يشير إلى مهمة محذوفة تاريخياً، لذلك لا يفرض وجودها في tasks.
+- لا يعاد توليد IDs ولا يعاد ربط convertedTaskId تلقائياً.
+
+### I. focusSettings / notifications
+
+- focusSettings كائن إلزامي: workMin عدد صحيح 1–180، shortMin عدد صحيح 1–60، longMin عدد صحيح 1–120.
+- notifications كائن إلزامي؛ enabled boolean إلزامي. أي platform notification IDs أو أذونات نظام خارج العقد.
+
+## 6.3 قواعد الرفض بدلاً من الإصلاح الصامت
+
+يجب رفض النسخة قبل أي تعديل إذا وجد: عنصر ليس كائناً، ID مكرر، تاريخ غير صالح، قيمة خارج مجالها، سجل credit ledger غير متسلسل، task.projectId يتيم، focusTimer مربوط بمهمة غير موجودة، معاملة داخلية معلقة، نسخة مستقبلية، مجموعة cloud إلزامية مفقودة، أو حقل معروف متعارض مع مخططه.
+
+لا يحوّل التنفيذ null إلى [] ولا يعيد تعيين معرفات ولا يقص سجل العمليات ولا يبدل حالة المهمة أو المؤقت بصمت. أي migration موثق ينفذ على نسخة staged فقط ويختبر قبل commit.
+
 ## 7. بيانات مستبعدة وسبب الاستبعاد
 
 | المستبعد | السبب |
