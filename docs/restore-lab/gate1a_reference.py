@@ -558,6 +558,7 @@ def run_scenario(name: str, sizes: tuple[int, ...]) -> dict:
         "gzipSha256": hashlib.sha256(compressed).hexdigest(),
         "gzipExpansionRatio": round(expansion_ratio, 6),
         "ciphertextPlusTagBytes": len(ciphertext_and_tag),
+        "ciphertextPlusTagSha256": hashlib.sha256(ciphertext_and_tag).hexdigest(),
         "ciphertextBase64Chars": len(envelope["ciphertext"]),
         "finalEnvelopeBytes": len(final_file),
         "finalEnvelopeSha256": hashlib.sha256(final_file).hexdigest(),
