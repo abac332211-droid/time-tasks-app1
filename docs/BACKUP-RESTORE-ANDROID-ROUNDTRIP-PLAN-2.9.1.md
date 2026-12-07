@@ -18,11 +18,11 @@ State: PLAN ONLY / NOT RUN. Source baseline: 38cf30d97056f667ebc2e9d7b64fb2934ad
 ## Required JVM and vector tests
 - Every JCS numeric/scientific/UTF16/Unicode/escape/nested vector and raw duplicate/UTF8/surrogate/BOM case.
 - GV-ARGON2ID-PROFILE-001 in Node v24.23.0 and Kotlin/BC 1.87, exact 32-byte match and both-direction KAT.
-- GZIP single member, corruption/truncation/CRC/ISIZE/trailing/concatenated member, 10 MiB output and 64:1 ratio bounds.
+- GZIP RFC1952 single member; corrupt/truncated header, DEFLATE and trailer; CRC32/ISIZE mismatch; trailing bytes; concatenated/empty second member; invalid DEFLATE; output exactly 10 MiB and +1; ratio exactly 64:1 and >64:1. All malformed/over-limit cases reject without partial plaintext or fallback.
 - AES-AAD primitive and tamper tests for ciphertext/tag/nonce/AAD/key.
 - Full Argon→GZIP→AES-GCM→Base64 envelope roundtrip.
 - All FM-* source mapping fixtures.
-- Ledger 10,000 rows full chain/roundtrip; exact replay; conflict; 10,001 reject; overflow; no row loss; final envelope <=1,900,000 bytes and boundary/+1 previous-file preservation.
+- Ledger 10,000 rows distributed across multiple tasks with mixed session/manual_adjustment kinds and measured/user_adjusted sources; full chain/roundtrip; exact replay; conflict; 10,001 reject; overflow; no row loss. Run small/representative/large synthetic size scenarios from gate1a_reference.py, compare JCS/GZIP/AES-GCM/Base64/envelope byte lengths and hashes, cap/next-representable-over-cap behavior, and prove prior-file preservation on reject.
 
 ## Android / Journal
 - Build Lab APK and inspect exact applicationId, manifest, sandbox, noBackupFilesDir and references; prove no production provider/data access.
@@ -41,7 +41,7 @@ Per supported physical profile/device: 5 warmups, 10 measured runs. Record model
 
 ## Current results / NOT RUN
 - Independent Argon2id profile KAT calculation: PASS as a Python independent calculation only.
-- Python 10k synthetic Ledger + compressed/encrypted envelope size: PASS at 250,869 bytes; not application roundtrip.
+- Python synthetic GZIP size reference: small 12,925 bytes; representative 141,069 bytes; large 419,585 bytes with 10,000 operations across 40 tasks and populated groups. The earlier sparse one-task 10k control remains 250,869 bytes. These are Python reference calculations, not application roundtrips.
 - Node v24.23.0 execution: NOT RUN (available environment Node 22.16.0).
 - JCS test suite Node/JVM: NOT RUN.
 - BC1.87 JAR checksum/signature/Gradle dependency graph: NOT RUN.
@@ -53,3 +53,15 @@ Per supported physical profile/device: 5 warmups, 10 measured runs. Record model
 - A→B restore: NOT RUN.
 - GMS Android Cloud backup/restore transport: NOT RUN.
 - Production approval: HOLD.
+
+
+## Updated synthetic size evidence
+
+The new three-scenario reference is documented in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md and emitted by the deterministic fixture script. GZIP negative tests remain implementation tests for Gate 1B and have not been run:
+- reject multiple/concatenated GZIP members and any trailing bytes;
+- reject truncated/invalid header, DEFLATE body or trailer, CRC32 mismatch and ISIZE mismatch;
+- reject output above 10,485,760 bytes and expansion ratio above 64:1;
+- do not attempt decompression before GCM authentication;
+- reject an envelope over 1,900,000 bytes as a whole and preserve the previous good file.
+
+Canonical outer-envelope sizes vary by four bytes with the Base64 field. Since measured canonical sizes in this envelope profile are 1 mod 4, an exact canonical envelope at 1,900,000 (0 mod 4) is not representable. Gate 1B should test the raw byte-count guard at 1,900,000/1,900,001 and actual canonical boundary fixtures at 1,899,997/1,900,001. These are separate assertions and neither permits a malformed or oversized file to be accepted.
