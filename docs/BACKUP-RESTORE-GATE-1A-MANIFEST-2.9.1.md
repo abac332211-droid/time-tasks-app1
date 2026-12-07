@@ -41,11 +41,13 @@ printf 'PACKAGE_SHA=%s\n' "$HEAD_SHA"
 git show --no-patch --format=fuller "$HEAD_SHA"
 git diff --check "$EXPECTED_BASE..$HEAD_SHA"
 git diff --name-status "$EXPECTED_BASE..$HEAD_SHA"
-git diff --name-only "$EXPECTED_BASE..$HEAD_SHA" | grep -v '^docs/' && {
-  echo "Unexpected non-doc file in Gate 1A PR diff" >&2
+NON_DOC_FILES="$(git diff --name-only "$EXPECTED_BASE..$HEAD_SHA" | grep -v '^docs/' || true)"
+if [ -n "$NON_DOC_FILES" ]; then
+  echo "Unexpected non-doc file(s) in Gate 1A PR diff:" >&2
+  printf '%s\n' "$NON_DOC_FILES" >&2
   exit 1
-} || true
-git ls-tree "$HEAD_SHA" docs/
+fi
+git ls-tree -r "$HEAD_SHA" docs/ | awk '{print $3, $4}'
 ~~~
 
 Verify the GitHub PR state and changed-file list:
@@ -61,9 +63,20 @@ Verify file blob SHAs (replace PACKAGE_SHA with the final PR head SHA):
 
 ~~~sh
 PACKAGE_SHA=REPLACE_WITH_FINAL_PR_HEAD_SHA
-gh api "repos/$REPO/contents/docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md?ref=$PACKAGE_SHA" --jq .sha
-gh api "repos/$REPO/contents/docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md?ref=$PACKAGE_SHA" --jq .sha
-gh api "repos/$REPO/contents/docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md?ref=$PACKAGE_SHA" --jq .sha
+for FILE in \
+  BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md \
+  BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md \
+  BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md \
+  BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md \
+  BACKUP-RESTORE-KDF-ADR-2.9.1.md \
+  BACKUP-RESTORE-GOLDEN-VECTORS-1.md \
+  BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md \
+  BACKUP-RESTORE-FIELD-MAP-2.9.1.md \
+  BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md \
+  BACKUP-RESTORE-GATE-1A-MANIFEST-2.9.1.md
+do
+  gh api "repos/$REPO/contents/docs/$FILE?ref=$PACKAGE_SHA" --jq '"\(.path) \(.sha)"'
+done
 ~~~
 
 The command output must be retained with the review. Whitespace checks, Node/Kotlin builds, KAT execution and Android lifecycle tests are not claimed as run by this documentation-only review unless a reviewer executes them and records output.
