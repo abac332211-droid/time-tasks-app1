@@ -447,9 +447,6 @@ def make_payload(
         "maxMentalNextUtf16Units": max(
             (utf16_units(row["next"]) for row in mental_inbox), default=0
         ),
-        "maxProjectNameUtf16Units": max(
-            (utf16_units(row["name"]) for row in projects), default=0
-        ),
         "maxProjectDescriptionUtf16Units": max(
             (utf16_units(row["description"]) for row in projects), default=0
         ),
