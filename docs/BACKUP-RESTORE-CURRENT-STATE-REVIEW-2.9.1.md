@@ -112,7 +112,7 @@
 
 
 ### قيد الحجم السحابي — ملاحظة تاريخية مستبدلة
-في تاريخ هذه المراجعة الأولية كان اقتراح 1.8 MiB هامشاً تحفظياً غير مختبر، وليس حصة Android عامة. **هذا الاقتراح superseded** في مسودة Gate 1A المنقحة: GZIP RFC1952 level 6 مطلوب في Cloud Envelope v1، والحد المقترح الكامل للغلاف هو 1,900,000 bytes، مع قياس fixture اصطناعي كامل من 10,000 عملية Ledger بحجم 250,869 bytes بعد canonicalization والضغط والتشفير وBase64. لا حذف أو قص أو تقسيم للسجل. هذا project cap وليس quota Android عامة، ويظل اختبار النقل الفعلي Gate 1B NOT RUN. مرجع اختبار Android: https://developer.android.com/identity/data/testingbackup.
+GZIP RFC1952 level 6 is now required in Cloud Envelope v1. The earlier one-task sparse 10,000-operation control measured 250,869 bytes, but is not a representative dataset. Revised synthetic scenarios with populated collections measure 12,925 bytes (small), 141,069 bytes (representative) and 419,585 bytes (large 10,000 operations across 40 tasks). No Ledger history is trimmed. The 1,900,000-byte cap is project policy; Android transport tests remain Gate 1B NOT RUN.
 
 ## 6. حالة PRs والمراجعات
 
