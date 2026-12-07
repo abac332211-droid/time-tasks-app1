@@ -38,7 +38,36 @@ This closes the *independent expected-value* item for Gate 1A. It does not prove
 - Node crypto Argon2 API adapter maps `passes=2` to protocol `timeCost=2`, memory=19456 KiB blocks, parallelism=1, tagLength=32.
 - Available review runtime is Node v22.16.0; Node v24.23.0 KAT is **NOT RUN**. Do not alter product engines (Node >=22).
 
-## Bouncy Castle candidate
+## Bouncy Castle 1.87 — PROVISIONAL CANDIDATE / NOT VERIFIED / NOT APPROVED
+- Coordinate: `org.bouncycastle:bcprov-jdk18on:1.87`.
+- Status is **provisional only**. Do not describe this dependency as finally adopted, artifact-integrity verified, or Android-compatible. The official Bouncy Castle Java download page lists the 1.87 JDK 1.8+ distribution; Maven Central metadata identifies the coordinate and Bouncy Castle Licence. Those are provenance/metadata checks, not proof of the bytes downloaded by a consumer.
+- The source mirror `bcgit/bc-java`, tag `r1rv87`, was inspected for `Argon2BytesGenerator` and `Argon2Parameters`. It exposes Argon2id, v1.3, `withMemoryAsKB`, `withIterations`, `withParallelism` and salt configuration. This is source/API inspection only; it is not execution of the published JAR.
+- The Maven Repository Artifact Signer public key was retrieved from the project source mirror path `bcgit/bc-java/main/bc_maven_public_key.asc`. GPG key inspection reports fingerprint `7B121B76A7ED6CE6E60AD51784E913A8E3A748C0`, key ID `84E913A8E3A748C0`, 3072-bit RSA, UID `The Legion of the Bouncy Castle Inc. (Maven Repository Artifact Signer) <bcmavensync@bouncycastle.org>`. SHA-256 of the downloaded ASCII-armored public-key file: `f39778bdd3ed2e1ab51dd43094ced37c3062c7fa2ac7619af547b5130e29ba7a`. The official download page links to the Maven Central signing key; this confirms the public-key source link and its fingerprint, **not** a JAR signature.
+- Direct downloads of the JAR, detached `.asc`, official `CHECKSUMS-1.87.csv`, and key from `downloads.bouncycastle.org`, as well as JAR/`.asc` from Maven Central, were attempted on 2026-12-07 but failed with DNS resolution error (curl exit 6). Thus the JAR SHA-256, official checksum match, and `gpg --verify` result are **NOT RUN / NOT AVAILABLE** in this environment.
+- POM metadata reports Bouncy Castle Licence and no declared Maven dependencies; the resolved Android dependency graph remains unverified.
+- Candidate API mapping: `Argon2BytesGenerator` / `Argon2Parameters`; ARGON2_id, version 19, `withMemoryAsKB(19456)`, `withIterations(2)`, `withParallelism(1)`, salt16, output32.
+- Metadata/POM: https://central.sonatype.com/artifact/org.bouncycastle/bcprov-jdk18on/1.87 and https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.pom
+- Official 1.87 downloads/checksum/key landing page: https://www.bouncycastle.org/download/bouncy-castle-java/ ; checksums: https://downloads.bouncycastle.org/java/docs/CHECKSUMS-1.87.csv ; key: https://downloads.bouncycastle.org/java/bc_maven_public_key.asc ; license: https://www.bouncycastle.org/licence.html
+- 1.87 Javadocs: https://downloads.bouncycastle.org/java/docs/bcprov-jdk15to18-javadoc/org/bouncycastle/crypto/generators/Argon2BytesGenerator.html and https://downloads.bouncycastle.org/java/docs/bcprov-jdk15to18-javadoc/org/bouncycastle/crypto/params/Argon2Parameters.Builder.html
+- Exact JAR class/member inspection, Gradle resolution, D8/R8, minSdk, desugaring, DEX/method count, heap/GC and Android runtime compatibility remain **NOT RUN**. Javadoc, source mirror or “Java 8+” metadata alone does not prove Android compatibility.
+
+Reproduction recipe (not evidence of execution):
+```sh
+set -eu
+BASE=https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.87
+curl -fsSLo bcprov-jdk18on-1.87.jar "$BASE/bcprov-jdk18on-1.87.jar"
+curl -fsSLo bcprov-jdk18on-1.87.jar.asc "$BASE/bcprov-jdk18on-1.87.jar.asc"
+curl -fsSLo CHECKSUMS-1.87.csv https://downloads.bouncycastle.org/java/docs/CHECKSUMS-1.87.csv
+curl -fsSLo bc_maven_public_key.asc https://downloads.bouncycastle.org/java/bc_maven_public_key.asc
+grep 'bcprov-jdk18on-1.87.jar' CHECKSUMS-1.87.csv
+sha256sum bcprov-jdk18on-1.87.jar
+gpg --import bc_maven_public_key.asc
+gpg --fingerprint
+# Compare JAR SHA-256 against the official checksum listing and verify signature:
+gpg --verify bcprov-jdk18on-1.87.jar.asc bcprov-jdk18on-1.87.jar
+```
+Record the downloaded JAR SHA, exact official checksum match and trusted key fingerprint before considering this candidate for adoption.
+
 - Coordinate: `org.bouncycastle:bcprov-jdk18on:1.87`.
 - POM metadata reports Bouncy Castle Licence and no declared Maven dependencies; resolved Android graph remains unverified.
 - Target API: Argon2BytesGenerator / Argon2Parameters; adapter values ARGON2_id, version 19, withMemoryAsKB(19456), withIterations(2), withParallelism(1), salt16, output32.
