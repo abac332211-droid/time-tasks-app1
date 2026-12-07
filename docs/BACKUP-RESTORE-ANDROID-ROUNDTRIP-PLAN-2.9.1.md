@@ -65,3 +65,8 @@ The new three-scenario reference is documented in BACKUP-RESTORE-SIZE-BUDGET-2.9
 - reject an envelope over 1,900,000 bytes as a whole and preserve the previous good file.
 
 Canonical outer-envelope sizes vary by four bytes with the Base64 field. Since measured canonical sizes in this envelope profile are 1 mod 4, an exact canonical envelope at 1,900,000 (0 mod 4) is not representable. Gate 1B should test the raw byte-count guard at 1,900,000/1,900,001 and actual canonical boundary fixtures at 1,899,997/1,900,001. These are separate assertions and neither permits a malformed or oversized file to be accepted.
+
+
+## Full pipeline vector
+
+`docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md` freezes one deterministic synthetic end-to-end vector across NFC, Argon2id, GZIP, AES-256-GCM, Base64 and canonical envelope. Node/Kotlin implementations must independently reproduce it in Gate 1B. Cross-direction tests compare the authenticated canonical payload bytes/hash after decrypting the peer-produced envelope; they do not compare random ciphertext values from different exports.

@@ -138,3 +138,10 @@ Each case must be tested after successful GCM authentication (or with a valid te
 
 These corruption, truncation, concatenation, ratio and output-limit cases are executable Gate 1B requirements, NOT RUN in this Gate 1A reference calculation.
 
+
+
+## GV-FULL-PIPELINE-001 — complete NFC → Argon2id → GZIP → AES-GCM → Base64 → Envelope
+
+See `docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md` for the fixed passphrase/NFC bytes, profile, salt, nonce, exact AAD, expected intermediate lengths and SHA-256 values, ciphertext||tag Base64, and canonical envelope bytes. This is one deterministic end-to-end vector; expected values are independent Python calculations, not Node/Kotlin output.
+
+Node→Kotlin and Kotlin→Node interoperability must each decrypt and authenticate the other implementation's envelope, then compare the exact canonical payload bytes and payloadSha256. Do not compare ciphertext/envelope bytes across independent production exports with random salts/nonces. Both directions remain Gate 1B NOT RUN.
