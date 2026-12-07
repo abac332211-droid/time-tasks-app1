@@ -127,7 +127,7 @@ def make_payload(
         projects.append({
             "id": project_id,
             "name": varied_text(
-                project_id, min(200, 34 + (project_id % 4) * 41),
+                project_id, min(200, 190 + (project_id % 11)),
                 f"مشروع {project_id} — Restore Lab / ",
             ),
             "description": varied_text(
@@ -452,6 +452,9 @@ def make_payload(
         ),
         "maxProjectDescriptionUtf16Units": max(
             (utf16_units(row["description"]) for row in projects), default=0
+        ),
+        "maxProjectNameUtf16Units": max(
+            (utf16_units(row["name"]) for row in projects), default=0
         ),
     }
 
