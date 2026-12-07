@@ -47,7 +47,7 @@ AAD هي بايتات UTF-8 الناتجة حرفياً عن JCS للكائن ا
   "cipher": {"name":"AES-256-GCM","tagLengthBits":128},
   "envelopeVersion":1,
   "format":"com.abac332211.timetasks.android-cloud-backup",
-  "kdf": {"algorithm":"ARGON2ID","iterations":2,"memoryKiB":19456,"parallelism":1,"version":19}
+  "kdf": {"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"passes":2,"version":19}
 }
 
 salt يدخل كمدخل KDF، وnonce يدخل كـGCM IV؛ لا يكرران داخل AAD في v1. تغيير salt يغير المفتاح المشتق، وتغيير nonce يغير IV، وفي الحالتين يجب أن تفشل مصادقة GCM. التمثيل النهائي الدقيق للـAAD مثبت في Golden Vector GV-AEAD-001.
@@ -68,15 +68,10 @@ settings، tasks، dailyLogs، creditOperations، projects، thoughts، mentalIn
 المصفوفة الفارغة تعني لا سجلات. غياب مجموعة مطلوبة أو وجود null بدلاً منها يرفض. لا يملأ المصدر مجموعة مفقودة ببيانات الجهاز الحالي.
 
 ### Field mapping
-- main / STORAGE_KEY: settings وtasks وdailyLogs وcreditOperations.
-- timeTasksApp_projects_v1: projects.
-- timeTasksApp_thoughts_v1: thoughts.
-- timeTasksApp_mentalInbox: mentalInbox.
-- timeTasksApp_focusSessions: focusSessions.
-- timeTasksApp_focusTimer: focusTimer.
-- timeTasksApp_focusSettings: focusSettings.
-- timeTasksApp_notifications: notifications.enabled فقط؛ لا تنقل Android notification IDs أو permissions.
-- mapping أعلاه مرجعه buildBackupObject عند baseline SHA المسجل، وليس إذناً بقراءة بيانات إنتاج.
+- الخريطة التفصيلية لكل حقل ومصدره ونوعه وحدوده وmissing/null وlegacy/V2 وportable/native موجودة في [BACKUP-RESTORE-FIELD-MAP-2.9.1.md](BACKUP-RESTORE-FIELD-MAP-2.9.1.md).
+- خريطة المصدر تشمل constructors وvalidators والـstorage keys في baseline SHA المسجل. لا opaque pass-through؛ unknown fields أو _healed markers توقف التصدير وتحافظ على المصدر.
+- الاختبارات fixture IDs موصوفة في الخريطة، لكنها لم تنفذ بعد (Gate 1B).
+- لا تنقل Android notification IDs أو permissions. mapping مرجعه buildBackupObject عند baseline SHA المسجل، وليس إذناً بقراءة بيانات إنتاج.
 
 ### السماح والرفض
 - تحفظ الحقول التاريخية opaque الموثقة التي تنتمي إلى سجل محمول؛ لا تسقط بصمت.
@@ -106,10 +101,11 @@ settings، tasks، dailyLogs، creditOperations، projects، thoughts، mentalIn
 
 ## 7. حدود الحجم والضغط
 
-- أقصى حجم للملف النهائي المشفر 1,887,436 بايت (floor 1.8 MiB) شاملاً JSON وBase64 والـmetadata والـciphertext والـtag.
-- لا ضغط في Cloud Envelope v1 لتقليل سطح التعقيد والهجمات. أي ضغط مستقبلي يحتاج إصداراً جديداً وحداً مستقلاً لحجم plaintext وحجم ما بعد فك الضغط ونسبة expansion ورفض decompression bomb.
-- القياس قبل كتابة الملف. إذا تجاوز الحجم الحد تفشل العملية وتبقي الملف السابق السليم كما هو. لا حذف Ledger أو سجلات أو split أو truncate.
-- حد مستورد JSON اليدوي الحالي 10 MiB مستقل ولا يرفع سقف Android Cloud Backup.
+- حد المنتج الحالي في المسودة 1,887,436 بايت (floor 1.8 MiB) شاملاً JSON وBase64 والـmetadata والـciphertext والـtag؛ هذا ليس حصة Android.
+- قياس fixtures الاصطناعية موثق في [BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md](BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md). سجل 10,000 عملية وحده ينتج 4,144,398 بايت ويجاوز الحد بمقدار 2,256,962 بايت؛ لذلك لا يتوافق ضمان 10,000 عملية قابلة للتصدير مع السقف الحالي.
+- لا ضغط في Cloud Envelope v1. لا حذف أو قص أو split أو truncate. تجاوز الحد يرفض التصدير ويحافظ على آخر ملف سليم.
+- مسألة التوافق بين حد Ledger وحد الحجم، واختيار الحد الدقيق القابل للتمثيل في JCS+Base64، مانع Gate 1A مفتوح؛ لا يغيّر هذا المستند الحد أو الاحتفاظ بالسجل بصمت.
+- حد مستورد JSON اليدوي الحالي 10 MiB مستقل ولا يرفع سقف Cloud Backup.
 
 ## 8. مفاتيح النسخة
 
@@ -124,8 +120,16 @@ settings، tasks، dailyLogs، creditOperations، projects، thoughts، mentalIn
 - v1 يقبل envelopeVersion=1 وpayloadSchemaVersion=1 وschemaVersion=2 فقط.
 - unsupported future version، KDF profile غير معروف، duplicate JSON keys، missing required field، unknown field، corrupted hashes، GCM failure، invalid IDs/refs، Ledger conflict، pending internal transaction، malformed timer أو oversized data => رفض قبل أي كتابة.
 - migration يعمل على staged immutable copy فقط، وبـfixtures مستقلة. لا تكميل من بيانات الجهاز ولا repair صامت.
-- لا يبدأ التنفيذ قبل اعتماد المنسق Gate 1A على SHA كامل لهذا العقد وADR والـvectors وتصميم Journal معاً.
+- لا يبدأ التنفيذ قبل اعتماد المنسق Gate 1A على SHA كامل لهذا العقد وخريطة الحقول وADR والـvectors وقياس الحجم وتصميم Journal معاً.
 
 ## 10. الحالة
 
 هذه مواصفة Gate 1A للمراجعة فقط. لا توجد ادعاءات عن تنفيذ payload أو Native bridge أو Ledger 10,000 round-trip أو Android Restore. جميع اختبارات الأجهزة والنقل بين جهازين وCloud transport: NOT RUN.
+
+
+## 11. Revision notes — user review 2026-12-07
+
+- تمت إضافة المرجع التفصيلي Field-to-Source Map. أي حقل غير معروف أو سجل موسوم _healed يوقف التصدير بدلاً من إسقاط تاريخ غير مفهوم.
+- توحيد ملف Argon2id في الغلاف وAAD على الاسم passes=2؛ واجهة Bouncy Castle المسماة withIterations تستقبل عدد passes فقط، ولا تغيّر تسمية wire contract.
+- تعارض 10,000 Ledger مع حد الملف مثبت حسابياً؛ قرار السقف/سعة التصدير ما زال OPEN ولا يوجد تعديل صامت.
+- Gate 1A غير معتمد، Gate 1B لم يبدأ، ولا تعديل في source/tests/production config.
