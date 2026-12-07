@@ -73,6 +73,19 @@
 
 **تنبيه تسمية:** الثابت BACKUP_KEY اسم مستعار لـMIGRATION_ARCHIVE_KEY، أي سجل أرشيف ترحيل V1، وليس ملف JSON الذي يشاركه المستخدم ولا ملف Android cloud payload.
 
+### 4.5 حصر واجهات التخزين في مصدر التطبيق
+
+فُحص ملف index.html كاملاً بحثاً عن واجهات التخزين المعروفة، وفُحصت تبعيات package.json:
+
+- localStorage مستخدم بكثافة (331 ظهوراً في الملف عند SHA المرجعي)؛ ومفاتيح بيانات المستخدم الثمانية أعلاه هي المجموعات التي يضمها buildBackupObject().
+- sessionStorage يظهر في أربع مواضع، وكلها لمفتاح _pendingToastAfterReload المؤقت لإظهار رسالة بعد إعادة التحميل/الاسترداد؛ لا يحمل مجموعة بيانات مستخدم دائمة.
+- لم تظهر مراجع إلى indexedDB أو SQLite أو CacheStorage أو document.cookie أو CapacitorStorage أو Capacitor Filesystem في index.html.
+- تبعيات Capacitor عند SHA المرجعي هي @capacitor/android و@capacitor/core و@capacitor/local-notifications؛ لا توجد تبعية @capacitor/preferences أو @capacitor/filesystem.
+- تبقى حالة الإشعارات المجدولة التي يديرها Android/إضافة Local Notifications حالة منصة/جهاز، لا تنقل IDs الخاصة بها داخل عقد البيانات؛ يعاد بناؤها من التفضيل والمهام بعد الاستعادة وفق صلاحيات الجهاز.
+
+هذا جرد للمصدر الموجود في الالتزام المرجعي، وليس ادعاءً بأن نظام Android أو إضافة الإشعارات لا يحتفظان داخلياً ببيانات تقنية خاصة بهما.
+
+
 ### 4.4 محتوى النسخة اليدوية
 
 تتضمن data: settings وtasks وdailyLogs وcreditOperations وfocusSessions وfocusTimer وmentalInbox وthoughts وprojects وfocusSettings وnotifications.
