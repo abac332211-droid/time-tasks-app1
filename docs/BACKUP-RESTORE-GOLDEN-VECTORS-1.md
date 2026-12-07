@@ -134,7 +134,7 @@ Each case must be tested after successful GCM authentication (or with a valid te
 - Inflated output exactly 10,485,760 bytes (boundary pass where otherwise valid); one byte over (reject).
 - Expansion ratio exactly 64:1 (boundary pass where otherwise valid); any greater ratio (reject).
 - Valid single member whose authenticated compressed bytes contain nested/recursive GZIP payload: reject as invalid application payload if the schema does not define nesting; do not recursively inflate.
-- Final outer envelope exactly 1,900,000 bytes (boundary handling) and 1,900,001 bytes (reject whole export); previous good file must remain unchanged on reject.
+- Raw byte-count guard at exactly 1,900,000 bytes and at 1,900,001 bytes (+1). For a valid canonical envelope in this profile, the Base64 field advances in 4-character steps and complete envelope lengths are 1 modulo 4: largest representable canonical length under cap is 1,899,997 bytes; next is 1,900,001 bytes and must reject. Previous good file remains unchanged on reject.
 
 These corruption, truncation, concatenation, ratio and output-limit cases are executable Gate 1B requirements, NOT RUN in this Gate 1A reference calculation.
 
