@@ -48,7 +48,7 @@ Source validator 8278–8335; credit metadata validator 2838–2864; credit oper
 | expected | finite nonnegative number | required; null reject | both; preserve numeric value; domain-specific integer policy only where specified | FM-TASK-BASE-001 |
 | actual | finite nonnegative number or null | required; null explicitly allowed | both; preserve | FM-TASK-BASE-001 |
 | plannedDate | valid YYYY-MM-DD | required; null reject | both; preserve | FM-TASK-BASE-001 |
-| plannedTime | valid HH:mm or source-approved empty string | required; null reject | both; preserve | FM-TASK-BASE-001 |
+| plannedTime | valid HH:mm | required; null/missing/empty string reject by baseline validator | both; preserve exact valid time | FM-TASK-BASE-001 |
 | completedAt | valid source datetime or null | required; null allowed; missing reject | both; non-done task with non-null value rejects | FM-TASK-BASE-001 |
 | createdAt | safe integer timestamp milliseconds | optional; null reject | historical optional, preserve if present | FM-TASK-CREATED-001 |
 | actualSeconds | safe integer >=0 or null; null requires actual=null | legacy may omit entire four-field credit set; if one appears all four required | V2/credit-bearing task; preserve | FM-TASK-CREDIT-001 |
@@ -136,20 +136,23 @@ Tests FM-TIMER-TASK-001, FM-TIMER-PENDING-001, FM-TIMER-LEGACY-001.
 
 ## 7. Projects, thoughts and mental inbox
 
-**Projects** — `_loadProjects` 16708–16755, save 16777–16805; minimum validator in 8415–8435.
-- id required positive safe integer.
-- name/description/status/targetDate/createdAt/updatedAt/completedAt are historically optional: if present, preserve after typed validation; explicit null only for fields whose source schema permits it. Status must match the baseline `VALID_PROJECT_STATUS` set; do not widen it.
-- _healed is a recovery marker, not ordinary application content. Lab export rejects _healed and any loader-repaired object; preserve raw data and surface a recovery error instead of exporting a reconstructed record.
-- Unique IDs; task.projectId must resolve. Fixture FM-PROJECT-001.
+**Projects** — `_loadProjects` 16708–16755, save 16777–16805; baseline validator only checks object shape and unique positive IDs at 8415–8427. The loader silently heals malformed/missing id, name, status and createdAt (16720–16741), so the Lab raw exporter must not treat these as optional:
+- Required in the portable Lab record: id positive safe integer; name non-empty string; status one of the exact baseline `VALID_PROJECT_STATUS` values `active/completed/paused`; createdAt non-empty timestamp string. Missing or invalid values reject; no fallback/default is synthesized.
+- Optional: description string; targetDate valid YYYY-MM-DD or empty string; updatedAt and completedAt timestamp string or null. Preserve missing/null exactly where permitted; reject wrong types. Do not invent a historical field that is not present.
+- Any `_healed` member or record that needs the baseline loader's repair is rejected and surfaced for recovery; the recovered in-memory projection is never exported as if it were original data.
+- Unknown project members reject. IDs unique; each task.projectId must resolve to an included project. Fixture FM-PROJECT-001.
 
-**Thoughts** — `_loadThoughts` 16498–16541 and add path around 16565.
-- id required positive safe integer; text/createdAt historically optional; updatedAt optional; validate types if present and preserve missing/null only according to their declared legacy representation.
-- _healed means loader repair; reject export of repaired record pending explicit recovery review. Unique IDs. Fixture FM-THOUGHT-001.
+**Thoughts** — `_loadThoughts` 16498–16541, `addThought` 16559–16567; the loader repairs bad/missing id, blank/non-string text and bad/missing createdAt (16523–16529):
+- Required in the portable Lab record: id positive safe integer; text non-empty string; createdAt non-empty timestamp string. Missing or invalid values reject; do not synthesize identifiers, text or timestamps.
+- Optional: updatedAt timestamp string or null. Preserve missing/null as represented; reject wrong types.
+- Any `_healed` member or record requiring a loader repair rejects; never export reconstructed in-memory records.
+- Unknown thought members reject; IDs unique. Fixture FM-THOUGHT-001.
 
-**Mental inbox** — `_loadMentalInbox` 6043–6085; conversion builder 6350–6377.
-- id required positive safe integer; text string; next optional string; createdAt required source timestamp string; resolvedAt optional timestamp/null; convertedTaskId optional positive safe integer/null; _healed marks repair.
-- convertedTaskId may be a historical task ID whose task was later deleted; preserve it as audit history (do not force referential closure) unless a later protocol version defines a tombstone link.
-- _healed/corrupt record rejects export rather than silently replacing with reconstructed values. Fixture FM-MENTAL-001.
+**Mental inbox** — `_loadMentalInbox` 6043–6085; creation `addMentalItem` 6111–6124; validation 8369–8390.
+- Required: id positive safe integer and unique; text non-empty string; createdAt string. Missing/invalid id, blank text or missing/invalid createdAt is repaired by the source loader, so the Lab raw exporter must reject instead of exporting a generated replacement.
+- Optional: next string (creation path stores empty string when omitted); resolvedAt timestamp string or null; convertedTaskId positive safe integer or null. Preserve exact historical value and missing/null distinction.
+- convertedTaskId may refer to a task deleted later; it is retained as historical audit reference, not required to resolve against the present task set.
+- Any `_healed` marker, corrupt row or unknown member rejects export; do not repair/drop. Fixture FM-MENTAL-001.
 
 ## 8. Focus settings and notifications
 
