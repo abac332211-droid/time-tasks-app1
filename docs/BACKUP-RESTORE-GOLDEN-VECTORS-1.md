@@ -93,11 +93,48 @@ This tests the primitive and fixed AAD, not the app pipeline.
 ## GV-LEDGER-001
 TaskId=7, opening actualSeconds=90, revision=0, last op=null. Operation/sessionId `123e4567-e89b-42d3-a456-426614174000`, revision1, previous=90, measured=credited=15, target=105. Rebuilt balance=105 and last ID equals operation. Exact row replay=no-op; same identity with any differing field=conflict; gaps/duplicate revisions/broken chain/overflow reject. createdAt is audit-only.
 
-## GV-LEDGER-10000-SIZE-001
-Reference: `docs/restore-lab/gate1a_reference.py`. 10,000 contiguous session-operation rows, one task, unique UUID and revision 1..10000, no synthetic opening operation; all required groups included; unused arrays empty; all 10,000 rows retained.
-- Payload JCS incl payloadSha256: 3,107,886 bytes.
-- payloadSha256 before adding itself: `f2fae196f2c57d80f7a3764c027c3d9076117e295b37a95267a5651233068ec3`.
-- GZIP level6: 187,756 bytes; SHA-256 `bf5fa378d348b3cd64af55039667d15f76b1fcb78d033e31382e3d46de4b356f`.
-- Ciphertext+tag: 187,772 bytes; Base64 chars 250,364.
-- Full canonical encrypted envelope: 250,869 bytes; SHA-256 `bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02`.
-This measurement is Python reference, not app/Node/Kotlin/Cloud roundtrip. No truncation/drop/split.
+## GV-LEDGER-10000-SIZE-001 — large, distributed and populated collections
+
+Reference fixture: docs/restore-lab/gate1a_reference.py, scenario large.
+- 10,000 operations distributed across 40 tasks; per-task revisions are contiguous and balances reconcile.
+- Mix: 9,414 session operations (8,070 measured; 1,344 user_adjusted) and 586 manual_adjustment operations.
+- Every Ledger createdAt is unique and assigned on a one-second UTC sequence from 2026-12-07T00:00:01.000Z through 2026-12-07T02:46:40.000Z; serialization still sorts by taskId then revision.
+- Populated collections: 500 focus sessions, 365 daily logs, 30 projects, 50 thoughts and 50 mental-inbox records, plus settings, focusTimer, focusSettings and notifications.
+- Arabic/English strings include thought text at 2,000 UTF-16 units, mental inbox text/next at 500, project names near 200 and descriptions at 1,000.
+- JCS payload including payloadSha256: 3,895,014 bytes; payloadSha256 before adding itself: 6c1c26d93ca9ad8bcf020f0bd95c4bdd78425160a7ace990b96a17a65cf80e99.
+- GZIP RFC1952 level6 one-member output: 314,292 bytes; expansion ratio 12.392979:1; GZIP SHA-256: bce166b43612e0d262f3e05e71bb812af2080d59fa8d6eb409909c72c648b263.
+- AES-GCM ciphertext+tag: 314,308 bytes; SHA-256: 493f0f7ce013b5fc2f10baa0ab7b80d7b0678d4621fc553ab5ca2c80d86d28e3.
+- Base64(ciphertext||tag): 419,080 characters.
+- Complete canonical outer envelope: 419,585 bytes; SHA-256: b9dce721a65ce8d4fa69e3301025515332d744de1f48dfceabab3bbee61f80f9.
+- This remains below the project cap of 1,900,000 bytes. No Ledger row is dropped, truncated, summarized or split.
+
+## GV-SIZE-SCENARIOS-001 — small / representative / large
+
+All three outputs include full JCS, payload hash, GZIP, AES-GCM ciphertext+tag, Base64 and canonical outer envelope.
+
+| Scenario | Data profile | JCS bytes | GZIP bytes | Ciphertext+tag bytes | Base64 chars | Final envelope bytes | Final SHA-256 |
+|---|---|---:|---:|---:|---:|---:|---|
+| Small | 120 ops / 3 tasks / 30 sessions / 14 daily logs / 2 projects / 3 thoughts / 4 inbox | 77,988 | 9,297 | 9,313 | 12,420 | 12,925 | 667c0f74dfb3df8c8d30de57b329fb4325806b5a191c24dc6ff083e8a9bf1a02 |
+| Representative | 2,500 ops / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox | 1,139,226 | 105,407 | 105,423 | 140,564 | 141,069 | 92204a2060fcf11bc7eb8649a0c3b4158ea9a785bf87c6521504fa8fe2889672 |
+| Large | 10,000 ops / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox | 3,895,014 | 314,292 | 314,308 | 419,080 | 419,585 | b9dce721a65ce8d4fa69e3301025515332d744de1f48dfceabab3bbee61f80f9 |
+
+The large case reaches the current 10,000-operation Ledger ceiling and the source 500-session ceiling while all collection groups remain populated. The greatest measured expansion ratio is 12.392979:1 and every inflated fixture remains below 10 MiB.
+
+## GV-LEDGER-SPARSE-CONTROL-001 — previous independently checked fixture
+
+The earlier sparse control had one task, 10,000 similar session operations and mostly empty secondary groups. Its independently checked final envelope was 250,869 bytes, SHA-256 bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02. It is retained as a regression/control reference only; it is not the representative or large scenario.
+
+## GV-GZIP-REJECT-001 — Gate 1B negative cases
+
+Each case must be tested after successful GCM authentication (or with a valid test key/vector that authenticates the altered compressed stream); no decompression is permitted before authentication.
+- Truncated RFC1952 header, DEFLATE body or 8-byte trailer.
+- Invalid GZIP magic/method/flags, invalid DEFLATE block or corrupt compressed bytes.
+- CRC32 mismatch and ISIZE mismatch.
+- A second concatenated GZIP member, an empty second member, or arbitrary trailing bytes.
+- Inflated output exactly 10,485,760 bytes (boundary pass where otherwise valid); one byte over (reject).
+- Expansion ratio exactly 64:1 (boundary pass where otherwise valid); any greater ratio (reject).
+- Valid single member whose authenticated compressed bytes contain nested/recursive GZIP payload: reject as invalid application payload if the schema does not define nesting; do not recursively inflate.
+- Final outer envelope exactly 1,900,000 bytes (boundary handling) and 1,900,001 bytes (reject whole export); previous good file must remain unchanged on reject.
+
+These corruption, truncation, concatenation, ratio and output-limit cases are executable Gate 1B requirements, NOT RUN in this Gate 1A reference calculation.
+
