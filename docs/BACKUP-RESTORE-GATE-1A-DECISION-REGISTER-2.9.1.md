@@ -43,6 +43,23 @@
 8. **حد الحجم:** السقف 1.8 MiB مسودة محافظة؛ يجب اختبار 1,887,436 bytes والبايت الزائد في Gate 1B.
    - التوصية: إبقاء no-compression ورفض الحجم الزائد مع الحفاظ على الملف السابق.
 
+
+
+## فجوات معروفة بين العقد والمصدر/الاختبارات عند خط الأساس
+
+هذه ملاحظات على المصدر عند 38cf30d97056f667ebc2e9d7b64fb2934ad74044، وليست تغييرات منفذة:
+
+1. التصدير الحالي يمنع pendingStopwatchTransaction وpendingFocusCommit، لكنه لا يرفض pendingNotificationFinish صراحةً. بناء Snapshot الحالي يختار مجموعة حقول محددة، ولذلك قد يسقط pendingNotificationFinish من غير رفض.
+2. دالة إنشاء Snapshot الحالية تحول taskId الذي لا يشير إلى مهمة موجودة إلى null. هذا يتعارض مع عقد Cloud v1 الجديد الذي يطلب رفض المرجع dangling بدلاً من تطبيعه.
+3. اختبار focus-timer-backup الحالي يتوقع غياب pendingNotificationFinish/native fields من JSON الناتج. هذا يختبر سلوك الإسقاط القديم، وليس شرط الرفض الجديد.
+4. هذه الفجوات لم تُعدّل في Gate 1A لأن هذه المرحلة توثيق وعقد فقط. يجب في Gate 1B تعديل builder والـvalidator والاختبارات بحيث:
+   - تصدير نسخة مع pendingNotificationFinish غير null يفشل قبل إنتاج الملف.
+   - missing/undefined/dangling taskId يرفض قبل التصدير؛ null الصريح فقط يعني unlinked.
+   - internal pending transactions تبقى مستبعدة، وتمنع التصدير إن كانت غير محسومة.
+   - يبقى الاختبار السالب مستقلاً عن Android runtime ويستخدم synthetic fixtures.
+5. إلى أن ينفذ هذا الإصلاح، لا يجوز الادعاء بأن المصدر الحالي مطابق للعقد الجديد. Existing baseline tests لم تُعدّل أو تُشغّل لهذا التغيير، ونتيجة الاختبار المطلوبة في Gate 1B NOT RUN.
+
+
 ## مصفوفة الأدلة الحالية
 
 | الدليل | الحالة |
