@@ -1,44 +1,121 @@
-# 10,000-operation Ledger Size Budget — Cloud v1
+# Cloud Envelope v1 — representative GZIP size budget
 
-Status: independent synthetic reference measurement; not an app or Android cloud roundtrip. Source baseline: `38cf30d97056f667ebc2e9d7b64fb2934ad74044`.
+- Status: deterministic, synthetic Python reference fixture; NOT an app or Android/Cloud transport result.
+- Source-mapping baseline: 38cf30d97056f667ebc2e9d7b64fb2934ad74044.
+- Project cap: **1,900,000 bytes** for the complete canonical outer envelope. This is product policy, not an Android quota.
+- Transform: payloadSha256 → JCS/UTF-8 → GZIP RFC1952 level 6 (one member, mtime=0, deterministic OS byte) → AES-256-GCM → Base64(ciphertext||tag) → outer JCS/UTF-8.
+- All records, credentials, identifiers, salt and nonce in the fixture are deterministic synthetic values.
 
-## Decision
-Cloud Envelope v1 uses GZIP RFC1952 level 6 before AES-GCM. This replaces the earlier no-compression draft and removes the old 1,887,436-byte 1.8MiB cap. New full-file project cap: **1,900,000 bytes**. This is a project policy, not a universal Android quota. No Ledger operation may ever be trimmed, deleted, summarized or split silently.
+## 1. Fixture design
 
-## Fixture
-`docs/restore-lab/gate1a_reference.py` builds all eleven required data groups and 10,000 synthetic session operations:
-- One task, taskId=1; operation revision 1..10,000.
-- Unique stable UUID per operation; sessionId=operationId.
-- measuredSeconds=creditedSeconds=1; previousSeconds is null for first entry then prior target; targetSeconds equals revision.
-- Final task actualSeconds=10000, actual=166, creditRevision=10000, lastCreditOperationId is final operation.
-- Empty groups remain explicit empty arrays; valid stopped focusTimer. All 10,000 rows remain present.
+The previous confirmed 250,869-byte fixture was a sparse control: one task, 10,000 similar session operations, and mostly empty secondary groups. It is retained as a historical cross-check, not treated as representative application data. The revised fixture expands the workload without changing or weakening the append-only Ledger guarantee.
 
-## Reproducible Python reference result
-Environment: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1.
-Command:
-```sh
+| Group | Small | Representative | Large |
+|---|---:|---:|---:|
+| Tasks | 3 | 12 | 40 |
+| Credit operations | 120 | 2,500 | 10,000 |
+| Focus sessions | 30 | 240 | 500 (source maximum) |
+| Daily logs | 14 | 180 | 365 |
+| Projects | 2 | 12 | 30 |
+| Thoughts | 3 | 25 | 50 |
+| Mental inbox | 4 | 25 | 50 |
+| Settings / focusTimer / focusSettings / notifications | populated | populated | populated |
+
+All eleven required data groups are present. The collection groups above are non-empty in every scenario. Focus timer is a valid paused and explicitly unlinked synthetic timer.
+
+### Ledger diversity and timestamp sequence
+
+Operations are distributed round-robin among all tasks, then serialized in the required canonical order taskId ASC, revision ASC. Their audit timestamps are assigned before sorting as unique UTC ISO instants, one second apart, beginning 2026-12-07T00:00:01.000Z. createdAt does not determine Ledger order.
+
+| Scenario | session kind | manual_adjustment kind | measured source | user_adjusted source | manual_adjustment source | Unique Ledger times |
+|---|---:|---:|---:|---:|---:|---:|
+| Small | 113 | 7 | 97 | 16 | 7 | 120 / 120 |
+| Representative | 2,353 | 147 | 2,017 | 336 | 147 | 2,500 / 2,500 |
+| Large | 9,414 | 586 | 8,070 | 1,344 | 586 | 10,000 / 10,000 |
+
+For session operations, sessionId=operationId; measuredSeconds and creditedSeconds are explicit. user_adjusted records intentionally distinguish measured and credited seconds. Manual adjustments use sessionId=null, kind=manual_adjustment, and source=manual_adjustment, without session-only fields. Revisions are contiguous per task, prior/target balances chain, and every task's final seconds/revision/last operation ID reconcile with its ledger. No historical operation is synthesized or removed.
+
+### Multilingual text and near-boundary values
+
+- Arabic and English are mixed in task, project, daily-log, thought, mental-inbox and checklist content.
+- thoughts[].text includes records at 2,000 UTF-16 code units.
+- mentalInbox[].text and next include records at 500 UTF-16 code units.
+- Project names range near the 200 UTF-16-unit UI bound; project descriptions include 1,000-unit records.
+- These are valid UI/constructor-sized synthetic strings; no text is truncated during serialization.
+- focusSessions contains linked V2 stopwatch rows with both measured and user-adjusted credit sources, plus explicit unlinked interrupted rows. It never exceeds 500.
+
+## 2. Full reference size results
+
+Environment: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1. Argon2id is v19, 19,456 KiB, timeCost=2, parallelism=1, output=32 bytes. Fixed synthetic salt and nonce are printed by the reference script.
+
+| Measurement | Small | Representative | Large |
+|---|---:|---:|---:|
+| Canonical JCS payload bytes (including payloadSha256) | 77,988 | 1,139,226 | 3,895,014 |
+| payloadSha256 (before adding itself) | 8035336f0e7d76962a05667f34a53b14e7fbf24a215773e74477680d3e2f1be4 | 7c3af4cede018113073953283ed1520145b5ff1c065804e1704356863c5aed5d | 6c1c26d93ca9ad8bcf020f0bd95c4bdd78425160a7ace990b96a17a65cf80e99 |
+| GZIP bytes | 9,297 | 105,407 | 314,292 |
+| GZIP SHA-256 | 5accdb4bfe516ee871012243e701bc57fe4dc7292ff151e22b404a006ecc2456 | 4de37d13d312ce891d8f06b614b50423036c7812dcc3c8c0b6b5fa28b4c431c7 | bce166b43612e0d262f3e05e71bb812af2080d59fa8d6eb409909c72c648b263 |
+| Expansion ratio (JCS bytes / GZIP bytes) | 8.388512:1 | 10.807878:1 | 12.392979:1 |
+| AAD bytes | 342 | 342 | 342 |
+| AES-GCM ciphertext + 16-byte tag | 9,313 | 105,423 | 314,308 |
+| SHA-256(ciphertext||tag) | 40e8931ecdc8604f1b3659dcbddb9cb28e2e6b454300f7ad9761f12c169b5b98 | 272ac7700e1f5829d77f06f56221c072f2ede79d957ed9aa9094854816f08304 | 493f0f7ce013b5fc2f10baa0ab7b80d7b0678d4621fc553ab5ca2c80d86d28e3 |
+| Base64 chars (ciphertext||tag) | 12,420 | 140,564 | 419,080 |
+| **Complete outer envelope bytes** | **12,925** | **141,069** | **419,585** |
+| Final envelope SHA-256 | 667c0f74dfb3df8c8d30de57b329fb4325806b5a191c24dc6ff083e8a9bf1a02 | 92204a2060fcf11bc7eb8649a0c3b4158ea9a785bf87c6521504fa8fe2889672 | b9dce721a65ce8d4fa69e3301025515332d744de1f48dfceabab3bbee61f80f9 |
+| Headroom below 1,900,000-byte cap | 1,887,075 | 1,758,931 | 1,480,415 |
+
+All three complete synthetic files are below the proposed product cap. The large scenario retains all 10,000 operations distributed across 40 tasks and has all required collections populated. The largest observed expansion ratio is 12.392979:1, below the 64:1 limit; all inflated JCS payloads are below 10 MiB.
+
+The previously confirmed sparse control result remains **250,869 bytes**, SHA-256 bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02. It is smaller because its secondary collections were empty and all Ledger rows had one repeated compact shape. Do not substitute it for the representative or large fixture above.
+
+## 3. Reproduction command and byte rules
+
+From a clean checkout of the exact package SHA:
+
+~~~sh
 python -m pip install argon2-cffi==25.1.0 cryptography==46.0.4
-python docs/restore-lab/gate1a_reference.py
-```
+python docs/restore-lab/gate1a_reference.py --scenario all
+# Individual scenario examples:
+python docs/restore-lab/gate1a_reference.py --scenario small
+python docs/restore-lab/gate1a_reference.py --scenario representative
+python docs/restore-lab/gate1a_reference.py --scenario large
+~~~
 
-| Stage | Bytes / result |
-|---|---:|
-| Canonical JCS payload including payloadSha256 | 3,107,886 |
-| payloadSha256 computed before self-member | `f2fae196f2c57d80f7a3764c027c3d9076117e295b37a95267a5651233068ec3` |
-| GZIP level6 | 187,756 |
-| GZIP SHA-256 | `bf5fa378d348b3cd64af55039667d15f76b1fcb78d033e31382e3d46de4b356f` |
-| AES-GCM ciphertext + tag | 187,772 |
-| Base64(ciphertext||tag) characters | 250,364 |
-| Complete canonical outer envelope (including fields/Base64) | **250,869** |
-| Complete envelope SHA-256 | `bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02` |
-| Headroom below 1,900,000-byte project cap | 1,649,131 |
+The script reports exact Python/package/zlib versions, NFC passphrase bytes, KDF output, salt/nonce, payload JCS length and hash, GZIP length and hash, expansion ratio, ciphertext+tag length/hash, Base64 character count, final complete envelope byte count and SHA-256.
 
-The Python fixture-specific canonicalizer only handles this fixture's ASCII property names and integer JSON values; it is not a general JCS implementation. Golden JCS vectors separately define the broader RFC8785 cases. The recorded calculation was run from the checked-in reference script.
+Reproduction rules:
+1. Compute payloadSha256 = SHA-256(JCS(payload without payloadSha256)); add that member; JCS-encode UTF-8 without BOM.
+2. GZIP the JCS bytes using RFC1952, compression level 6, a single member and MTIME=0. The fixture normalizes the RFC1952 OS header byte to 255 for stable cross-host output; verify CRC32/ISIZE and one-member stream.
+3. Check inflated size ≤10,485,760 bytes and expansion ratio ≤64:1.
+4. Derive the 32-byte key using Argon2id v19, memoryKiB=19456, timeCost=2, parallelism=1, salt exactly 16 bytes.
+5. AES-256-GCM encrypt the GZIP member using a 12-byte nonce, 128-bit tag and the exact AAD in the Data Contract/Golden Vectors.
+6. Compute ciphertextSha256 = SHA-256(ciphertextBytes || tagBytes), Base64-encode the combined bytes, and JCS-encode the outer envelope.
+7. Compare the final canonical UTF-8 byte count against 1,900,000.
 
-## Android quota context
-- Android testing backup documentation describes 2 MB Cloud and 2 GB D2D for Android 12+.
-- General Auto Backup documentation describes a 25 MB quota.
-These statements apply to different documented contexts and are not combined into one assumption. The actual GMS/Auto Backup transport and its supported OS/version must be selected and exercised in Gate 1B. 1,900,000 bytes is only a conservative project cap for this proposed envelope.
+The script's canonicalizer is explicitly a fixture subset (ASCII property names and integer JSON numbers), not a general RFC 8785 implementation. General JCS Unicode, numeric, sorting, escaping, duplicate-key and parser rejection behavior remains covered by the independent Golden Vectors. The reference script confirms the synthetic fixture math and its own GZIP roundtrip; it is not a cross-language/application test.
 
-## NOT RUN
-Node 24.23.0 size reproduction; Kotlin/BC1.87 size reproduction; application-level 10k export/import; Android storage; quota/transport; device A→B; Cloud restore are all NOT RUN. A Python fixture size is not evidence that Android transport accepts the file.
+## 4. GZIP protocol rules
+
+- Compression is mandatory in Cloud Envelope v1: GZIP per RFC 1952, compression level 6, one member only. No uncompressed/NONE fallback.
+- Compress after JCS and before AES-GCM encryption.
+- Receiver verifies ciphertext SHA, then performs AES-GCM authentication. Do not expose or decompress plaintext before the GCM tag and AAD authenticate.
+- After successful GCM authentication, inflate with a hard output cap of 10,485,760 bytes (10 MiB) and expansion ratio cap of 64:1.
+- Reject concatenated or multiple GZIP members, trailing bytes, truncated headers/bodies/trailers, CRC32 mismatch, ISIZE mismatch, invalid DEFLATE data, output above 10 MiB, or ratio above 64:1.
+- No nested or recursive GZIP. No best-effort partial inflate.
+- If the complete outer envelope exceeds 1,900,000 bytes, refuse the whole export and preserve the prior good file unchanged. Never delete, trim, summarize, rewrite, reorder semantically, or split Ledger/history to force a fit.
+
+## 5. Gate evidence classification
+
+| Requirement | Status | Gate |
+|---|---|---|
+| Small / representative / large synthetic fixture generation | Calculated with deterministic reference logic | Gate 1A design evidence |
+| 10,000 operations across 40 tasks, mixed operation kinds/sources | Calculated; revisions and task balances reconciled in fixture assertions | Gate 1A design evidence |
+| Unique one-second operation timestamps | Calculated; 10,000 distinct UTC timestamps in large scenario | Gate 1A design evidence |
+| JCS → GZIP → AES-GCM → Base64 → final envelope byte counts/hashes | Calculated by Python reference | Gate 1A design evidence |
+| Reference GZIP single-member/decompression roundtrip | Checked in Python reference with zlib.decompressobj, CRC/ISIZE and exact plaintext equality | Gate 1A fixture self-check only |
+| GZIP malformed/truncated/CRC/ISIZE/trailing/concatenated-member rejection | NOT RUN | Gate 1B |
+| 10 MiB and 64:1 hostile inflate rejection tests | NOT RUN | Gate 1B |
+| Node v24.23.0 and Kotlin/BC1.87 reproduce all three outputs | NOT RUN | Gate 1B |
+| Application export/import, Android storage and actual transport | NOT RUN | Gate 1B / field evidence |
+| Device A→B restore | NOT RUN | Gate 1B / field evidence |
+
+The cap and GZIP parameters are design policy for this draft. Physical Android quota, application storage behavior, Android Cloud Backup/GMS transport and device-to-device restore have not been inferred from these Python measurements.
