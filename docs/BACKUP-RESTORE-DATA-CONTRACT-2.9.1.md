@@ -42,7 +42,7 @@
 
 ## 4. AAD والـHashes
 
-AAD هي بايتات UTF-8 الناتجة حرفياً عن JCS للكائن التالي، دون ciphertext أو hash:
+AAD هي بايتات UTF-8 الناتجة حرفياً عن JCS للكائن التالي، دون ciphertext أو hash أو salt أو nonce:
 {
   "cipher": {"name":"AES-256-GCM","tagLengthBits":128},
   "envelopeVersion":1,
@@ -50,7 +50,7 @@ AAD هي بايتات UTF-8 الناتجة حرفياً عن JCS للكائن ا
   "kdf": {"algorithm":"ARGON2ID","iterations":2,"memoryKiB":19456,"parallelism":1,"version":19}
 }
 
-يضاف salt وnonce إلى بيانات الغلاف الموثقة داخل AAD وفق ملف البروتوكول المجمد؛ لا يجوز اختلاف ترتيب أو أسماء أو نوع أي حقل بين Node وKotlin. والتمثيل النهائي الدقيق للـAAD مثبت في Golden Vector GV-AEAD-001.
+salt يدخل كمدخل KDF، وnonce يدخل كـGCM IV؛ لا يكرران داخل AAD في v1. تغيير salt يغير المفتاح المشتق، وتغيير nonce يغير IV، وفي الحالتين يجب أن تفشل مصادقة GCM. التمثيل النهائي الدقيق للـAAD مثبت في Golden Vector GV-AEAD-001.
 
 - ciphertextSha256 = SHA-256(ciphertextBytes || tagBytes). هذا فحص فساد/نقل فقط وليس مصادقة.
 - payloadSha256 = SHA-256(JCS(payload بعد حذف عضو payloadSha256)).
