@@ -22,7 +22,7 @@ python docs/restore-lab/gate1a_reference.py --scenario representative
 python docs/restore-lab/gate1a_reference.py --scenario large
 ~~~
 
-The script prints runtime/package versions, Argon2id derived key, NFC passphrase bytes, salt and nonce, each scenario's collection counts and operation distributions, sequential/unique Ledger timestamps, payload JCS and hash, GZIP bytes/hash/ratio, ciphertext+tag bytes/hash, Base64 length and complete outer-envelope bytes/hash.
+The script prints runtime/package versions, Argon2id derived key, NFC passphrase bytes, salt and each scenario's nonce, each scenario's collection counts and operation distributions, sequential/unique Ledger timestamps, payload JCS and hash, GZIP bytes/hash/ratio, ciphertext+tag bytes/hash, Base64 length and complete outer-envelope bytes/hash.
 
 ## Synthetic scenarios
 
@@ -40,7 +40,7 @@ Common profile:
 - Argon2id v19, memoryKiB=19456, timeCost=2, parallelism=1, output=32 bytes.
 - NFC password UTF-8 hex: 526573746f72654c61622d436166c3a92d32303236.
 - Salt hex: 000102030405060708090a0b0c0d0e0f.
-- Nonce hex: 101112131415161718191a1b.
+- Scenario nonce hex (96-bit): small `a0a1a2a3a4a5a6a7a8a9aaab`; representative `b0b1b2b3b4b5b6b7b8b9babb`; large `c0c1c2c3c4c5c6c7c8c9cacb`. The same derived key is used across these scenarios, and the script asserts all (key, nonce) pairs are unique.
 - AAD bytes: 342; AAD SHA-256: d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce.
 - GZIP level 6, RFC1952 one member, mtime=0, OS header byte normalized to 255 for deterministic cross-host output.
 - Product cap: 1,900,000 complete-envelope bytes.
@@ -49,16 +49,17 @@ Common profile:
 |---|---:|---:|---:|
 | JCS payload bytes incl. payloadSha256 | 77,988 | 1,139,226 | 3,895,014 |
 | payloadSha256 | 8035336f0e7d76962a05667f34a53b14e7fbf24a215773e74477680d3e2f1be4 | 7c3af4cede018113073953283ed1520145b5ff1c065804e1704356863c5aed5d | 6c1c26d93ca9ad8bcf020f0bd95c4bdd78425160a7ace990b96a17a65cf80e99 |
+| Scenario nonce hex | a0a1a2a3a4a5a6a7a8a9aaab | b0b1b2b3b4b5b6b7b8b9babb | c0c1c2c3c4c5c6c7c8c9cacb |
 | GZIP bytes | 9,297 | 105,407 | 314,292 |
 | GZIP SHA-256 | 5accdb4bfe516ee871012243e701bc57fe4dc7292ff151e22b404a006ecc2456 | 4de37d13d312ce891d8f06b614b50423036c7812dcc3c8c0b6b5fa28b4c431c7 | bce166b43612e0d262f3e05e71bb812af2080d59fa8d6eb409909c72c648b263 |
 | GZIP expansion ratio | 8.388512:1 | 10.807878:1 | 12.392979:1 |
 | ciphertext||tag bytes | 9,313 | 105,423 | 314,308 |
-| ciphertext||tag SHA-256 | 40e8931ecdc8604f1b3659dcbddb9cb28e2e6b454300f7ad9761f12c169b5b98 | 272ac7700e1f5829d77f06f56221c072f2ede79d957ed9aa9094854816f08304 | 493f0f7ce013b5fc2f10baa0ab7b80d7b0678d4621fc553ab5ca2c80d86d28e3 |
+| ciphertext||tag SHA-256 | f92d1cf07ad289dcac7345bba5debcbf8ee13799d2e69b58df75c2af51742eae | 9fa37587d5309eec15cd1667c40c344591b5bffd7754979457ad579cdecd5eef | e7120789388d64742bb4bc0964faf9e9dafd819f735aca4863ef7643e325ced5 |
 | Base64 characters | 12,420 | 140,564 | 419,080 |
 | Final envelope bytes | **12,925** | **141,069** | **419,585** |
-| Final envelope SHA-256 | 667c0f74dfb3df8c8d30de57b329fb4325806b5a191c24dc6ff083e8a9bf1a02 | 92204a2060fcf11bc7eb8649a0c3b4158ea9a785bf87c6521504fa8fe2889672 | b9dce721a65ce8d4fa69e3301025515332d744de1f48dfceabab3bbee61f80f9 |
+| Final envelope SHA-256 | 23ba9b38bef248ef55a805923f4a76c3d4083191d18adf4bb20a721425bd2f6c | 04f45278ea2e838d0d95bba6670d05bbff454a7cf8911936c9f46167411d9b0b | db905d71e024ef3d6005866d372c91a482e4be3a7bf78eb10ef0a248827dc4bc |
 
-All scenarios remain below 1,900,000 bytes. Large case has 10,000 operations across 40 tasks, 500 sessions and non-empty synthetic records in the other groups; remaining cap headroom is 1,480,415 bytes.
+All scenarios remain below 1,900,000 bytes. Large case has 10,000 operations across 40 tasks, 500 sessions and non-empty synthetic records in the other groups; remaining cap headroom is 1,480,415 bytes. The nonce correction leaves payload/GZIP measurements unchanged but refreshes every ciphertext||tag and complete-envelope digest. The fixed GV-FULL-PIPELINE-001 vector remains independent and unchanged.
 
 The earlier sparse one-task fixture remains a historical control: 250,869 bytes, SHA-256 bbbe910ed139064579f49824f1445f40a12fe1a3756f0fc5ab6a8ce6f12b0f02. It is not the representative dataset and is not substituted for the three scenarios above.
 
