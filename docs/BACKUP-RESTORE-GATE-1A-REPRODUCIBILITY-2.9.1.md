@@ -1,6 +1,6 @@
 # Gate 1A — synthetic GZIP size reference reproducibility
 
-Status: deterministic, synthetic-only reference. It is not application code, not a Node/Kotlin implementation and not an Android/Cloud roundtrip.
+Status: deterministic, synthetic-only reference. It is not application code, not a Node/Kotlin implementation and not an Android/Cloud roundtrip. Package target: com.abac332211.timetasks.restorelab.debug.
 
 ## Exact environment and command
 
@@ -86,3 +86,11 @@ This calculation proves only deterministic synthetic reference bytes and the ref
 - Journal durability, device performance, process-death/reboot, A→B or Cloud transport.
 
 All of those remain NOT RUN and belong to Gate 1B or later evidence.
+
+
+## File-cap boundary calculation
+The fixed v1 outer wrapper includes one padded Base64 field whose length changes in 4-character increments. For the fixed metadata and JCS shape in this profile, complete canonical envelope sizes are 1 modulo 4:
+- Raw byte guard: 1,900,000 is the maximum accepted byte count; 1,900,001 is rejected.
+- Largest reachable canonical envelope not exceeding that cap: 1,899,997 bytes.
+- Next canonical envelope length: 1,900,001 bytes and must be rejected, leaving the previous good file unchanged.
+Gate 1B must test both the raw byte guard and actual canonical fixtures; do not treat an arbitrary malformed 1,900,000-byte blob as a valid canonical envelope.
