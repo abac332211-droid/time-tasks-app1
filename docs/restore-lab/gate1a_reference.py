@@ -127,7 +127,7 @@ def make_payload(
         projects.append({
             "id": project_id,
             "name": varied_text(
-                project_id, 200 if project_id % 3 == 0 else 120 + project_id % 5,
+                project_id, min(200, 34 + (project_id % 4) * 41),
                 f"مشروع {project_id} — Restore Lab / ",
             ),
             "description": varied_text(
@@ -340,7 +340,7 @@ def make_payload(
             "id": index + 1,
             "text": varied_text(
                 index + 41, [340, 1200, 2000][index % 3],
-                f"خاطرة {index + 1} — Arabic/English synthetic note. ",
+                f"خاطرة {index + 1} — OpenAI-independent synthetic Arabic/English note. ",
             ),
             "createdAt": timestamp(200_000 + index),
             "updatedAt": None if index % 2 else timestamp(210_000 + index),
