@@ -98,7 +98,7 @@ import pathlib, re, subprocess, sys
 head, base = sys.argv[1:]
 manifest_path = "docs/BACKUP-RESTORE-GATE-1A-MANIFEST-2.9.1.md"
 manifest = pathlib.Path(manifest_path).read_text(encoding="utf-8")
-rows = re.findall(r"^\\| (docs/[^|]+) \\| ([0-9a-f]{40}) \\|$", manifest, re.M)
+rows = re.findall(r"^\| (docs/[^|]+) \| ([0-9a-f]{40}) \|$", manifest, re.M)
 assert len(rows) == 12, f"expected 12 sibling blob rows, got {len(rows)}"
 listed = set()
 for path, expected_blob in rows:
