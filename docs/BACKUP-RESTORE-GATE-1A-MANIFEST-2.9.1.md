@@ -16,7 +16,7 @@ Status: documentation/specification and deterministic synthetic reference fixtur
 
 ## 2. Package contents and Git blob manifest
 
-The following are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch. They are not raw-file SHA-256 values.
+The PR contains **13 changed package files**, all under `docs/`: this Manifest plus the 12 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
 
 | Package file | Git blob SHA-1 |
 |---|---|
@@ -25,12 +25,13 @@ The following are Git blob SHA-1 object IDs returned by GitHub for the exact fil
 | docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 68f5b757ff47d7cd65339d4fa238d4251107cd41 |
 | docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | a9d8a692850ed3ce863febdd1b133d2ca6eb223c |
 | docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md | dc60e1db2746bbfc015dd7ed9d2eae27b831eaf6 |
-| docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 7351146e918ba6789e676f5ab89c443b3a894b6e |
-| docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | f61b59144b29c7edbfe6817eef8344efacf29ab8 |
+| docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 1b7f65282ddbdf0aff74585924b990b1ebb7871a |
+| docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
+| docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
 | docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 68e98354c9839f3238baf2162e7e2bf587940a6f |
-| docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 13b8e451e58f35698f63301c15213234810357f3 |
-| docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | b4babbc4080f5f6c23ea22697d9e06c5073c3c3b |
-| docs/restore-lab/gate1a_reference.py | cdb7f785f7eecd4a712f4a2fc58f28b84aa6faed |
+| docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 54f25283d6699a6a8f32f69ce119d50116ac1abb |
+| docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | ae5f5ef6f685e9b6b98ab35335da515fecf2f0ee |
+| docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
 
 This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA in the PR description and tracking issues. The aggregate package version is the exact full PR #64 head SHA, repeated identically in Issues #65, #66, #67, #68 and #69.
 
@@ -56,7 +57,7 @@ The revised reference script contains three synthetic scenarios with non-empty r
 | Representative | 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows | 141,069 bytes |
 | Large | 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows | 419,585 bytes |
 
-The large case is under the 1,900,000-byte project cap by 1,480,415 bytes. Full stage-by-stage JCS/GZIP/AES-GCM/Base64/envelope hashes are recorded in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md and the reproduction record.
+The large case is under the 1,900,000-byte project cap by 1,480,415 bytes. The three size scenarios share the deterministic derived key and salt but use distinct deterministic 96-bit nonces; the reference asserts unique (key, nonce) pairs. Ciphertext||tag and final-envelope SHA-256 values were recalculated; payload/GZIP hashes and all byte sizes remain unchanged. The fixed GV-FULL-PIPELINE-001 vector is independent and unchanged. Full stage-by-stage JCS/GZIP/AES-GCM/Base64/envelope hashes are recorded in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md and the reproduction record.
 
 Environment: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1.
 
