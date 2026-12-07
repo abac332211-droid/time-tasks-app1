@@ -31,13 +31,13 @@ AAD UTF-8 is the exact JSON text below (not pretty-printed):
 Plaintext UTF-8:
 TimeTasks Cloud Backup v1
 Expected ciphertext hex:
-3c20b739ffd4ee39ef63ada9c9cb05
+136bbb7e9184b170fe61d4e7de9c1c4dc1b7e45f850b7f0a09
 Expected tag hex:
-76def3a223851a11ac6150c97b5cdcb4
+ec4640f081467cefe54675a249a95f4f
 Expected Base64(ciphertext || tag):
-PCC3Of/U7jnvY62pycsFdt7zoiOFGhGsYVDJe1zctA==
+E2u7fpGEsXD+YdTn3pwcTcG35F+FC38KCexGQPCBRnzv5UZ1okmpX08=
 Expected SHA-256(ciphertext || tag):
-729a91814b129fa57bc4976a145a74fa5a5697643e7c2fa5216f2182848d1c2e
+f282acf8220f94080e5644cfecff0951cd845461be2a34ce503ebfd522be0f01
 
 Negative tests: flip one bit of ciphertext, tag, nonce, or AAD; truncate ciphertext; append bytes; use wrong key. Every case must fail authentication and expose no plaintext.
 
@@ -76,3 +76,7 @@ Expected rebuilt balance=105, revision=1, lastCreditOperationId equals that oper
 
 ## Freeze rule
 Vectors are versioned immutable artifacts. Any changed byte, KDF profile, AAD, canonicalization rule, schema, or envelope creates a new protocol/vector version and a new exact SHA. Every Node and Kotlin implementation must consume the same frozen bytes.
+
+
+## Independent calculation note
+GV-AEAD-001 was recalculated from the exact AAD, key, nonce and plaintext above using Node.js crypto and Python cryptography; both independently returned the same ciphertext, tag, Base64 and SHA-256 values. This verifies the primitive vector only; it does not test the application implementations or the Argon2 profile.
