@@ -15,9 +15,9 @@ Status: REVISED DRAFT / NOT APPROVED. Exact baseline for source mapping: `38cf30
 | D-07 | JCS vectors cover numeric/scientific form, safe-integer/-0 boundaries, UTF-16 ordering, Unicode non-normalization, escaping and nested objects/arrays |
 | D-08 | Raw parser rejects duplicate keys, malformed UTF-8, lone surrogate and BOM; JCS rules are distinguished from schema Validator rules |
 | D-09 | GZIP RFC1952 level6 required; one member; inflate <=10MiB and ratio<=64:1; project envelope cap=1,900,000 bytes |
-| D-10 | Full synthetic 10,000-op Ledger kept; Python reference envelope=250,869 bytes; no pruning/truncation/splitting |
+| D-10 | Full synthetic 10,000-op Ledger kept; revised large reference envelope=419,585 bytes across 40 tasks with populated groups; small=12,925, representative=141,069; no pruning/truncation/splitting |
 | D-11 | Journal is sole transaction truth; no Marker |
-| D-12 | Lab package literal is com.abac332211.timetasks.restorelab.debug; production and implied Debug IDs are separately documented |
+| D-12 | Lab package literal is com.abac332211.timetasks.restorelab.debug in this decision register, package plan, contract and all tracking issues; production ID remains separate |
 | D-13 | Closed Field-to-Source allowlist; unknowns reject; missing and null are distinct |
 | D-14 | STORAGE_KEY-last is logical order only, not physical multi-key atomicity |
 | D-15 | AI-assisted cross-review permitted, disclosed as AI-assisted, never represented as independent human review |
@@ -55,3 +55,14 @@ Production Approval remains HOLD and separate. No production source/index.html/r
 - Gate 1B: BLOCKED / NOT STARTED.
 - Production: HOLD.
 - No execution branches or implementations are authorized or started.
+
+
+## GZIP size fixture closure — 2026-12-07
+
+- The sparse 250,869-byte one-task/10,000-session-operation control was independently rechecked by the coordinator. It is now explicitly classified as a sparse control rather than representative data.
+- New deterministic reference scenarios are small (120 operations / 3 tasks / 30 sessions, final 12,925 bytes), representative (2,500 / 12 / 240, final 141,069 bytes), and large (10,000 / 40 / 500, final 419,585 bytes).
+- Large includes 365 daily logs, 30 projects, 50 thoughts and 50 mental inbox records. Session/manual adjustment operation types and measured/user-adjusted sources are mixed; all 10,000 Ledger timestamps are unique and assigned in one-second sequence before taskId/revision canonical sort.
+- Final file sizes include JCS, payload hash, GZIP RFC1952 single member, AES-GCM ciphertext+tag, Base64 and the canonical outer envelope. All three are below the 1,900,000-byte project cap; the large case has 1,480,415 bytes of headroom.
+- GZIP policy remains mandatory, pre-encryption, one member, 10 MiB decompressed output, 64:1 expansion cap. No decompression before successful GCM authentication; malformed streams reject as a whole and prior good file remains intact.
+- Executable GZIP corruption/hostile inflate tests, Node/Kotlin reproduction and application transport remain Gate 1B / NOT RUN.
+- Gate 1A review does not reopen the agreed Ledger units/revision/idempotency, Argon2id profile/no downgrade, AES-GCM/JCS, Journal-only truth/no Marker or Gate separation.
