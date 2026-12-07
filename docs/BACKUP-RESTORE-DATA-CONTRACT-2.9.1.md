@@ -38,7 +38,7 @@ Salt is KDF input; nonce is GCM IV; raw salt/nonce bytes are not members of AAD.
 - GZIP required in v1; no NONE/downgrade.
 - Exactly one RFC1952 member only; no concatenated member or trailing bytes. Reject truncated header/deflate/trailer, invalid DEFLATE, CRC32 mismatch and ISIZE mismatch. No nested or recursive compression.
 - Bounded inflate only after successful AES-GCM tag/AAD authentication: maximum output 10,485,760 bytes (10 MiB) and maximum uncompressed/compressed ratio 64:1. No plaintext exposure or decompression before GCM authentication.
-- Complete envelope cap 1,900,000 bytes, including JSON, metadata, Base64, ciphertext and tag. This is project policy, not a universal Android quota.
+- Complete envelope cap 1,900,000 bytes, including JSON, metadata, Base64, ciphertext and tag. This is project policy, not a universal Android quota. In this fixed Base64/JCS wrapper, canonical lengths are 1 modulo 4: largest representable canonical envelope below the cap is 1,899,997; next is 1,900,001 and rejects. Test the raw byte guard separately at 1,900,000 and +1.
 - Android docs vary by context: test-backup guide cites 2 MB Cloud / 2 GB D2D on Android12+; general Auto Backup guide cites 25 MB. Actual transport test is Gate 1B.
 - The previously verified sparse 10k/one-task reference measured 250,869 bytes. The revised representative fixture has 2,500 operations across 12 tasks and populated groups (141,069 bytes); the large fixture has all 10,000 operations across 40 tasks, 500 sessions and populated groups (419,585 bytes). Full staged bytes/hashes are in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md. No Ledger pruning, trimming, summarizing, splitting or truncation. Over-cap rejects the whole export and preserves the prior good file.
 
