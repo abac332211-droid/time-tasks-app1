@@ -30,7 +30,6 @@ BASE_TIME = dt.datetime(2026, 12, 7, tzinfo=dt.timezone.utc)
 PASSWORD_INPUT = "RestoreLab-Cafe\u0301-2026"
 PASSWORD_NFC = unicodedata.normalize("NFC", PASSWORD_INPUT).encode("utf-8")
 SALT = bytes(range(16))
-NONCE = bytes.fromhex("101112131415161718191a1b")
 KEY = hash_secret_raw(
     PASSWORD_NFC, SALT, time_cost=2, memory_cost=19_456,
     parallelism=1, hash_len=32, type=Type.ID, version=19,
@@ -531,7 +530,10 @@ def run_scenario(name: str, sizes: tuple[int, ...]) -> dict:
         "kdf": kdf,
     }
     aad = canonical(aad_object).encode("utf-8")
-    ciphertext_and_tag = AESGCM(KEY).encrypt(NONCE, compressed, aad)
+    nonce = SCENARIO_NONCES[name]
+    if len(nonce) != 12:
+        raise AssertionError(f"{name}: AES-GCM nonce must be exactly 12 bytes")
+    ciphertext_and_tag = AESGCM(KEY).encrypt(nonce, compressed, aad)
 
     envelope = {
         "format": "com.abac332211.timetasks.android-cloud-backup",
@@ -540,7 +542,7 @@ def run_scenario(name: str, sizes: tuple[int, ...]) -> dict:
         "salt": base64.b64encode(SALT).decode("ascii"),
         "compression": compression,
         "cipher": cipher,
-        "nonce": base64.b64encode(NONCE).decode("ascii"),
+        "nonce": base64.b64encode(nonce).decode("ascii"),
         "ciphertext": base64.b64encode(ciphertext_and_tag).decode("ascii"),
         "ciphertextSha256": hashlib.sha256(ciphertext_and_tag).hexdigest(),
     }
@@ -549,6 +551,7 @@ def run_scenario(name: str, sizes: tuple[int, ...]) -> dict:
         raise AssertionError("synthetic scenario exceeds the 1,900,000-byte product cap")
 
     metadata.update({
+        "nonceHex": nonce.hex(),
         "payloadJcsBytes": len(plaintext),
         "payloadSha256": payload_hash,
         "gzipBytes": len(compressed),
@@ -571,6 +574,20 @@ SCENARIOS = {
     "large": (10_000, 40, 500, 365, 30, 50, 50),
 }
 
+# Deterministic 96-bit IVs for reference sizing only. The same derived key is
+# used by all three fixtures, so every scenario must have a distinct nonce.
+SCENARIO_NONCES = {
+    "small": bytes.fromhex("a0a1a2a3a4a5a6a7a8a9aaab"),
+    "representative": bytes.fromhex("b0b1b2b3b4b5b6b7b8b9babb"),
+    "large": bytes.fromhex("c0c1c2c3c4c5c6c7c8c9cacb"),
+}
+if set(SCENARIO_NONCES) != set(SCENARIOS):
+    raise AssertionError("every and only defined size scenario must have one nonce")
+if any(len(nonce) != 12 for nonce in SCENARIO_NONCES.values()):
+    raise AssertionError("every scenario nonce must be exactly 96 bits")
+if len({(KEY, nonce) for nonce in SCENARIO_NONCES.values()}) != len(SCENARIO_NONCES):
+    raise AssertionError("AES-GCM (key, nonce) pair reused across size scenarios")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -588,7 +605,13 @@ def main() -> None:
         "argon2id_key_hex": KEY.hex(),
         "password_nfc_utf8_hex": PASSWORD_NFC.hex(),
         "salt_hex": SALT.hex(),
-        "nonce_hex": NONCE.hex(),
+        "scenario_nonces_hex": {
+            name: SCENARIO_NONCES[name].hex() for name in selected
+        },
+        "key_nonce_pairs_unique": (
+            len({(KEY, nonce) for nonce in SCENARIO_NONCES.values()})
+            == len(SCENARIO_NONCES)
+        ),
         "compression_order": "JCS -> GZIP RFC1952 level6, single member -> AES-256-GCM -> Base64/JCS envelope",
         "scenarios": {
             name: run_scenario(name, sizes) for name, sizes in selected.items()
