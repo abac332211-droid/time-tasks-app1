@@ -1,25 +1,87 @@
-# Gate 1A Revised Package Manifest
+# Gate 1A Revised Package Manifest — GZIP size review
 
-Status: documentation/specification bundle only; Gate 1A NOT APPROVED. Lab source baseline: `38cf30d97056f667ebc2e9d7b64fb2934ad74044`. PR #64 base and lab baseline are distinct; do not substitute main or imply direct ancestry.
+Status: documentation/specification and deterministic synthetic reference fixture only. **Gate 1A NOT APPROVED.** This manifest is part of PR #64 and its contents are identified by the authoritative current PR head commit. The aggregate commit SHA and this manifest's own Git blob SHA are published in the PR description and Issues #65–#69 so the manifest does not attempt a self-referential checksum.
 
-## Package contents at this revision
-- `docs/BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md` (existing review record, unchanged in this revision)
-- `docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md`
-- `docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md`
-- `docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md`
-- `docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md`
-- `docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md`
-- `docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md`
-- `docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md`
-- `docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md`
-- `docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md`
-- `docs/restore-lab/gate1a_reference.py`
+## 1. Repository, source and isolated package identity
 
-## Verification recipe (run from a checkout)
-```sh
+- Repository: abac332211-droid/time-tasks-app1.
+- PR: #64; keep open and Draft.
+- Documentation branch: codex/2026-12-07-backup-restore-design-review.
+- Lab source baseline for mapping only: 38cf30d97056f667ebc2e9d7b64fb2934ad74044.
+- PR base: codex/v2.9.1-stability at 291630d00b3a9f601d5a14698c6636a2646efd04.
+- Do not conflate the lab source baseline with the PR documentation base; do not substitute main or stability as the lab source baseline.
+- **Restore Lab applicationId:** com.abac332211.timetasks.restorelab.debug.
+- Production app ID remains com.abac332211.timetasks. Existing debug variant implication is a separate package identity; none of the APKs/manifest values has been build-verified in Gate 1A.
+- No execution branch was created, no APK built, and no app/production source, executable tests, Android/Gradle configuration, main or stability files were changed.
+
+## 2. Package contents and Git blob manifest
+
+The following are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch. They are not raw-file SHA-256 values.
+
+| Package file | Git blob SHA-1 |
+|---|---|
+| docs/BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md | 3441f6182abfe6a202d9959b84e28b7316ddcd7f |
+| docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | 30e9ed34ece5cb8ec5e4ee095587c4e506ab27c0 |
+| docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 68f5b757ff47d7cd65339d4fa238d4251107cd41 |
+| docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | a9d8a692850ed3ce863febdd1b133d2ca6eb223c |
+| docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md | dc60e1db2746bbfc015dd7ed9d2eae27b831eaf6 |
+| docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 7351146e918ba6789e676f5ab89c443b3a894b6e |
+| docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | f61b59144b29c7edbfe6817eef8344efacf29ab8 |
+| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 68e98354c9839f3238baf2162e7e2bf587940a6f |
+| docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 13b8e451e58f35698f63301c15213234810357f3 |
+| docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | b4babbc4080f5f6c23ea22697d9e06c5073c3c3b |
+| docs/restore-lab/gate1a_reference.py | cdb7f785f7eecd4a712f4a2fc58f28b84aa6faed |
+
+This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA in the PR description and tracking issues. The aggregate package version is the exact full PR #64 head SHA, repeated identically in Issues #65, #66, #67, #68 and #69.
+
+## 3. GZIP contract version in this package
+
+- GZIP per RFC 1952 is mandatory in Cloud Envelope v1, level 6, one member only.
+- Compression order is JCS → GZIP → AES-256-GCM; Base64 and canonical outer-envelope serialization follow encryption.
+- Receiver must complete ciphertext hash validation, KDF derivation and AES-GCM authentication before exposing or decompressing plaintext.
+- After GCM succeeds, bounded inflate is limited to 10,485,760 bytes (10 MiB) and 64:1 maximum expansion.
+- Reject malformed/truncated headers, DEFLATE or trailers; CRC32/ISIZE mismatch; concatenated/multiple members; trailing data; invalid compressed stream; over-limit output or expansion ratio.
+- Complete canonical outer-envelope cap is 1,900,000 bytes. Reject the whole export above cap and leave the prior good file unchanged. No trimming, deletion, summary, split or truncation of Ledger/history.
+- Executable negative GZIP tests remain Gate 1B / NOT RUN.
+
+## 4. Reference fixture and exact results
+
+The sparse one-task/10,000-session-operation control, independently rechecked by the coordinator, remains 250,869 bytes and is not treated as representative usage.
+
+The revised reference script contains three synthetic scenarios with non-empty required groups, multiple tasks, mixed Ledger operation kinds/sources, globally unique UTC Ledger timestamps one second apart, Arabic/English strings and near-limit values:
+
+| Scenario | Workload | Complete outer envelope |
+|---|---|---:|
+| Small | 120 operations / 3 tasks / 30 sessions / 14 daily logs / 2 projects / 3 thoughts / 4 inbox rows | 12,925 bytes |
+| Representative | 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows | 141,069 bytes |
+| Large | 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows | 419,585 bytes |
+
+The large case is under the 1,900,000-byte project cap by 1,480,415 bytes. Full stage-by-stage JCS/GZIP/AES-GCM/Base64/envelope hashes are recorded in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md and the reproduction record.
+
+Environment: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1.
+
+Reproduction commands:
+~~~sh
+python -m pip install argon2-cffi==25.1.0 cryptography==46.0.4
+python docs/restore-lab/gate1a_reference.py --scenario all
+python docs/restore-lab/gate1a_reference.py --scenario small
+python docs/restore-lab/gate1a_reference.py --scenario representative
+python docs/restore-lab/gate1a_reference.py --scenario large
+~~~
+
+The reference canonicalizer is restricted to the fixture's ASCII object keys and integer numbers; it is not a general JCS implementation. Separate Golden Vectors cover RFC 8785 cases. The script verifies its generated one-member GZIP stream by inflate roundtrip and exact plaintext comparison. It does not test app validators, Node/Kotlin or Android transport.
+
+## 5. Reverification commands
+
+In a clean checkout, verify the documentation-only diff and reproducible reference:
+
+~~~sh
 set -eu
+REPO=abac332211-droid/time-tasks-app1
+BRANCH=codex/2026-12-07-backup-restore-design-review
 EXPECTED_BASE=291630d00b3a9f601d5a14698c6636a2646efd04
-HEAD_SHA=$(git rev-parse HEAD)
+git fetch origin "$BRANCH"
+HEAD_SHA="$(git rev-parse "origin/$BRANCH")"
 printf 'PACKAGE_SHA=%s\n' "$HEAD_SHA"
 git diff --check "$EXPECTED_BASE..$HEAD_SHA"
 NON_DOC_FILES="$(git diff --name-only "$EXPECTED_BASE..$HEAD_SHA" | grep -v '^docs/' || true)"
@@ -30,10 +92,42 @@ fi
 git diff --name-status "$EXPECTED_BASE..$HEAD_SHA"
 git ls-tree -r "$HEAD_SHA" docs/ | awk '{print $3, $4}'
 python -m pip install argon2-cffi==25.1.0 cryptography==46.0.4
-python docs/restore-lab/gate1a_reference.py
-```
+python docs/restore-lab/gate1a_reference.py --scenario all
+~~~
 
-This check confirms whitespace and documentation-only diff scope in a checkout; it does not prove source lineage to the isolated lab baseline. The Python script reproduces the independent KAT/size values only. Node/Kotlin, build, Android and transport tests are separate NOT RUN evidence.
+Verify one shared package SHA and Lab applicationId across PR/issues:
 
-## Gate state
-Gate 1A awaits coordinator review on the final full PR head SHA; no APPROVE is recorded here. Gate 1B BLOCKED / NOT STARTED. Production HOLD. This manifest does not authorize branches, implementation, merge or production modification.
+~~~sh
+gh api "repos/$REPO/pulls/64" --jq '.head.sha'
+for ISSUE in 65 66 67 68 69; do
+  gh api "repos/$REPO/issues/$ISSUE" --jq '.body' | grep -F "$HEAD_SHA"
+  gh api "repos/$REPO/issues/$ISSUE" --jq '.body' | grep -F 'com.abac332211.timetasks.restorelab.debug'
+done
+~~~
+
+The aggregate SHA printed by the PR head and the identical SHA repeated in each of Issues #65–#69 are authoritative. Do not compare a Git blob SHA-1 to an aggregate commit SHA.
+
+## 6. Evidence and gate classification
+
+| Item | Result | Gate |
+|---|---|---|
+| Source-backed Field Map, legacy/V2/Native separation | Documented | Gate 1A review |
+| GZIP RFC1952 one-member/level6 and 10MiB/64:1 policy | Documented | Gate 1A review |
+| Small/representative/large synthetic reference sizing | Calculated; all below cap | Gate 1A design evidence |
+| 10,000 Ledger rows distributed across 40 tasks | Calculated; mixed operations/sources; unique timestamps | Gate 1A design evidence |
+| Reference Python GZIP single-member roundtrip | Self-check specified and represented in deterministic script | Reference fixture only |
+| GZIP corruption/truncation/CRC/ISIZE/trailing/concatenated-member tests | NOT RUN | Gate 1B |
+| Hostile inflate 10MiB and 64:1 boundary tests | NOT RUN | Gate 1B |
+| Node v24.23.0 and Kotlin/BC1.87 reproduction | NOT RUN | Gate 1B |
+| Full Node↔Kotlin interoperability and app-level Ledger roundtrip | NOT RUN | Gate 1B |
+| APK applicationId/manifest/sandbox verification | NOT RUN | Gate 1B |
+| Journal fault/process-death/reboot, physical performance, A→B and Cloud transport | NOT RUN | Gate 1B / field evidence |
+| Production approval | HOLD | Separate production gate |
+
+## 7. Scope lock and current status
+
+- Gate 1A: awaiting the user's final review and coordinator decision; NOT APPROVED.
+- Gate 1B: BLOCKED / NOT STARTED. No execution branch was created.
+- Production approval: HOLD.
+- No app source, executable application tests, production config, main/stability files, release/signing setup or real user data were changed/accessed.
+- GZIP, file-cap and synthetic size evidence above does not constitute an Android, Node/Kotlin, physical-device or Cloud transport test.
