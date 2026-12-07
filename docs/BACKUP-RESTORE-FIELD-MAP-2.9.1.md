@@ -72,7 +72,7 @@ createdByVersion داخل main storage ليس من حقول backup.data الحا
 |---|---|---|---|
 | id | safe integer >0؛ unique within tasks | required؛ null/missing يرفض | portable identity؛ FM-TASK-01 |
 | name | non-empty string | required؛ null/missing يرفض | portable content؛ لا يوجد حد موحد مؤكد في validator؛ حد كل constructor غير موحد، لذلك الحد العام قرار مفتوح؛ FM-TASK-02 |
-| type | string member of VALID_TYPES | required | portable enum؛ FM-TASK-03 |
+| type | string member of VALID_TYPES = [معرفية، إدارية، إبداعية، اجتماعية] | required | portable enum؛ FM-TASK-03 |
 | status | member of VALID_STATUS، مع legacy partial المقبول في validateBackup | required | preserve raw historical value; تحويل partial إلى pending migration منفصل لا تعديل أثناء parse؛ FM-TASK-04 |
 | expected | finite number ≥0؛ ليس بالضرورة integer | required | planned duration in legacy unit (minutes)؛ FM-TASK-05 |
 | actual | finite number ≥0 أو null | required في backup V2 الحالي؛ null يعني لا رصيد دقائق قديم | legacy display value; مع V2 يجب أن يطابق floor(actualSeconds/60)؛ FM-TASK-06 |
@@ -108,7 +108,7 @@ lastStopwatchTransactionId and focusSessions[].transactionId are persistent lega
 | control | integer 1..5 or null | optional؛ missing or null means unrecorded؛ preserve distinction | FM-DAY-02 |
 | execution | integer 1..5 or null | optional؛ missing/null distinct | FM-DAY-03 |
 | wellbeing | integer 1..5 or null | optional؛ missing/null distinct | FM-DAY-04 |
-| energy | string member of VALID_ENERGY or null | optional؛ missing/null distinct | FM-DAY-05 |
+| energy | string member of VALID_ENERGY = [منخفض، متوسط، مرتفع] or null | optional؛ missing/null distinct | FM-DAY-05 |
 | distractions | non-negative integer or null | optional؛ missing/null distinct؛ Cloud v1 safe integer cap | FM-DAY-06 |
 | bufferUsed | string or null | optional؛ missing/null distinct | FM-DAY-07 |
 | mentalTask | string | optional؛ missing differs from empty string | FM-DAY-08 |
@@ -141,7 +141,7 @@ Array-level invariants: ≤10,000 records; no duplicate operationId/session ID; 
 
 ## 7. Focus session history — Legacy V1 and V2
 
-المصدر: _logSession() line 12875؛ _validateFocusSessionRecordV2() line 7792؛ _validateFocusSessionRecord() immediately following it؛ FOCUS_MAX_SESSIONS=500.
+المصدر: _logSession() line 12875؛ _validateFocusSessionRecordV2() line 7792؛ _validateFocusSessionRecord() immediately following it؛ FOCUS_MAX_SESSIONS=500. The storage loader detects more than 500 rows, preserves the original raw storage snapshot and sets recovery-required; its in-memory display list is clipped to the most recent 500 only under that corruption/read-only path. Cloud v1 must refuse more than 500 without trimming the export.
 
 ### V1 / legacy (no recordVersion)
 
@@ -222,7 +222,7 @@ Source: _loadProjects() line 16708؛ _saveProjects() line 16757؛ saveProject() 
 | id | safe integer >0؛ unique | required؛ loader currently heals missing/invalid ID, Cloud v1 must refuse such raw record | FM-PROJECT-01 |
 | name | non-empty string؛ constructor slices to 200 JS code units | required؛ loader heals missing/blank, Cloud v1 refuses | FM-PROJECT-02 |
 | description | string؛ constructor slices to 1,000 JS code units | optional legacy؛ absent preserved؛ if present null rejects | FM-PROJECT-03 |
-| status | active/completed/paused | required for Cloud v1؛ loader currently defaults/heals invalid; do not heal during export | FM-PROJECT-04 |
+| status | active/completed/paused (VALID_PROJECT_STATUS) | required for Cloud v1؛ loader currently defaults/heals invalid; do not heal during export | FM-PROJECT-04 |
 | targetDate | empty string or valid calendar date | optional legacy؛ empty string means no target؛ null not emitted by constructor and remains open legacy question | FM-PROJECT-05 |
 | createdAt | UTC ISO string | required for Cloud v1؛ loader currently repairs missing/invalid so refuse rather than fabricate | FM-PROJECT-06 |
 | updatedAt | null or UTC ISO string | optional legacy؛ constructor initializes null | FM-PROJECT-07 |
@@ -309,3 +309,9 @@ The table is a source-backed mapping of fields seen in baseline constructors and
 **Gate 1A blocker:** approve proposed explicit field schema and unresolved source-bound/legacy decisions, especially limits for task/checklist values and historical optional fields. If a field's valid historical domain cannot be proved, safe behavior is reject that record and preserve original local bytes, not erase the field. Fixtures are defined here, but executable tests are Gate 1B and remain NOT RUN.
 
 **Gate 1B only:** implement strict field allowlists, raw unknown-key detection before conversion, both language fixture runners, legacy preservation, and negative coverage. No source, test, app configuration or data change is made by this Gate 1A document.
+
+
+### Additional source observations (baseline, not an implementation claim)
+- Exact enum literals are VALID_TYPES = ["معرفية","إدارية","إبداعية","اجتماعية"], VALID_STATUS = ["pending","done","cancelled"] (with legacy "partial" admitted by validateBackup()), VALID_ENERGY = ["منخفض","متوسط","مرتفع"], and VALID_PROJECT_STATUS = ["active","completed","paused"].
+- Constructors confirmed the text limits: addMentalItem() truncates text and next to 500 JS code units; addThought() truncates text to 2,000; saveProject() truncates name to 200 and description to 1,000 JS code units. These are constructor/UI bounds, not an authorization to silently truncate on export or import.
+- _loadSessions() detects a raw focus-session list longer than FOCUS_MAX_SESSIONS=500, preserves the original raw value as a corruption snapshot and sets storageRecoveryRequired; Cloud v1 rejects an over-cap list. It must not silently export only the last 500.
