@@ -23,6 +23,7 @@ State: PLAN ONLY / NOT RUN. Source baseline: 38cf30d97056f667ebc2e9d7b64fb2934ad
 - Full Argon→GZIP→AES-GCM→Base64 envelope roundtrip.
 - All FM-* source mapping fixtures.
 - Ledger 10,000 rows distributed across multiple tasks with mixed session/manual_adjustment kinds and measured/user_adjusted sources; full chain/roundtrip; exact replay; conflict; 10,001 reject; overflow; no row loss. Run small/representative/large synthetic size scenarios from gate1a_reference.py, compare JCS/GZIP/AES-GCM/Base64/envelope byte lengths and hashes, cap/next-representable-over-cap behavior, and prove prior-file preservation on reject.
+- **Weak-compressibility / over-cap export:** generate a schema-valid synthetic payload with deterministic high-entropy text/data (seeded generator; every field still within its Field Map bound) so GZIP yields a complete outer envelope above 1,900,000 bytes. Assert the entire export is rejected before replacement; the previously good file's bytes and SHA-256 remain identical and readable; no partial/new file, truncation, dropped Ledger rows, summary or split is produced. Record payload, GZIP and final-envelope sizes/hashes for reproducibility.
 
 ## Android / Journal
 - Build Lab APK and inspect exact applicationId, manifest, sandbox, noBackupFilesDir and references; prove no production provider/data access.
