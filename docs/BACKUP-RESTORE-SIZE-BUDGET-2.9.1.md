@@ -119,3 +119,16 @@ The script's canonicalizer is explicitly a fixture subset (ASCII property names 
 | Device A→B restore | NOT RUN | Gate 1B / field evidence |
 
 The cap and GZIP parameters are design policy for this draft. Physical Android quota, application storage behavior, Android Cloud Backup/GMS transport and device-to-device restore have not been inferred from these Python measurements.
+
+
+## 6. Exact cap boundary in this Base64 envelope profile
+
+The outer envelope includes a single standard padded Base64 string for ciphertext||tag. Increasing its encoded content by one 3-byte quantum adds four ASCII characters; all other fields in the fixed v1 wrapper remain fixed-length for this boundary fixture. The measured canonical outer-envelope lengths therefore occupy the residue class 1 modulo 4.
+
+- Project byte cap: 1,900,000 (0 modulo 4).
+- Exactly 1,900,000 bytes can be exercised as a raw byte-count guard input, but is not representable as a valid canonical envelope with this fixed v1 metadata/Base64 field layout.
+- Largest representable canonical v1 envelope at or below the cap: 1,899,997 bytes.
+- Next representable canonical envelope length: 1,900,001 bytes, which is over cap and must reject.
+- Gate 1B should test the raw guard at 1,900,000 and 1,900,001 bytes, then test a valid canonical fixture at 1,899,997 bytes (accept) and the next canonical length 1,900,001 (reject, preserving the previous good file).
+
+These are distinct assertions: the raw guard tests byte comparison before parse; the canonical fixtures test the full encoder. Do not fabricate a malformed envelope and report it as a valid exact-cap pass.
