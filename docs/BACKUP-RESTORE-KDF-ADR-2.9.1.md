@@ -12,8 +12,8 @@
 - Argon2id v1.3 / version=19.
 - الملف المقترح: memoryKiB=19456 (19 MiB)، iterations=2، parallelism=1، salt=16 random bytes، output=32 bytes.
 - OWASP توصي كحد أدنى 19 MiB و2 iterations وparallelism 1. هذا حد توصية مرجعية، وليس قياس أداء على جهاز TimeTasks المستهدف.
-- Node: واجهة node:crypto argon2 أضيفت في Node v24.7.0. يلزم استخدام Node >=24.7.0 في مختبر البروتوكول، وتسجيل الإصدار الدقيق لكل تشغيل. لا نخفض متطلب تشغيل تطبيق TimeTasks الحالي (Node >=22) كأثر جانبي لهذا ADR؛ فقط أداة المختبر لها pin مستقل.
-- Kotlin/Android: مرشح أولي Bouncy Castle bcprov-jdk18on:1.87، باستخدام Argon2BytesGenerator وArgon2Parameters ARGON2_id / ARGON2_VERSION_13. الإصدار 1.87 candidate فقط إلى أن يتحقق artifact checksum، الترخيص، الصيانة، توافق Android API/desugaring وعدم تعارض dependency tree.
+- Node: واجهة node:crypto argon2 غير المتزامنة أضيفت في Node v24.7.0. تستخدم algorithm=argon2id وmessage=passphrase UTF-8 bytes وnonce=salt bytes وparallelism=1 وtagLength=32 وmemory=19456 (بوحدات 1KiB blocks) وpasses=2. يلزم Node >=24.7.0 في مختبر البروتوكول وتسجيل الإصدار الدقيق. لا نخفض متطلب تطبيق TimeTasks الحالي (Node >=22)؛ أداة المختبر لها pin مستقل. لا تستخدم argon2Sync في مسار UI أو خادم مشترك.
+- Kotlin/Android: مرشح أولي Bouncy Castle bcprov-jdk18on:1.87 (الإصدار الرسمي المعلن 11 نوفمبر 2026)، باستخدام Argon2BytesGenerator وArgon2Parameters ARGON2_id / ARGON2_VERSION_13 وwithMemoryAsKB(19456). الإصدار 1.87 candidate فقط إلى أن يتحقق artifact checksum/signature، الترخيص، الصيانة، توافق Android API/desugaring وعدم تعارض dependency tree. واجهات إصدار 1.85 المنشورة تثبت وجود هذه الـAPI؛ يجب فحص Javadoc وKAT لنسخة 1.87 المحددة قبل التجميد.
 - يجب تثبيت password bytes, salt, version, memory, passes, parallelism, output length والنتيجة عبر RFC 9106 KAT ثم profile KAT مستقل. لا تكفي واجهة تحمل الاسم نفسه لإثبات byte compatibility.
 
 ## المرشح B — PBKDF2-HMAC-SHA-256
@@ -55,6 +55,7 @@
 
 ## مصادر القرار
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
-- Node crypto: https://nodejs.org/api/crypto.html
+- Node crypto (argon2 added v24.7.0; memory is 1KiB blocks): https://nodejs.org/api/crypto.html
 - RFC 9106: https://www.rfc-editor.org/rfc/rfc9106.html
-- Bouncy Castle: https://www.bouncycastle.org/download/bouncy-castle-java/
+- Bouncy Castle 1.87 release, 11 November 2026: https://www.bouncycastle.org/download/bouncy-castle-java/
+- Bouncy Castle Argon2 API reference (1.85 Javadoc; re-verify 1.87): https://downloads.bouncycastle.org/java/docs/bcprov-jdk14-javadoc/org/bouncycastle/crypto/params/Argon2Parameters.Builder.html
