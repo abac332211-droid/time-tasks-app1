@@ -96,6 +96,11 @@
 
 يختبر tests/android-backup-policy.test.cjs XML وManifest في fixture مؤقت. لا يتعامل الاختبار مع Android Backup Manager أو تطبيق مثبت أو ملف على الجهاز.
 
+
+
+### قيد الحجم السحابي
+الحد البالغ 10 MiB في مستورد JSON اليدوي لا يمثل حصة Android Auto Backup. وبما أن قواعد المشروع Cloud-only وتستبعد D2D، يجب أن يلتزم ملف cloud payload النهائي بهامش تطبيقي ≤1.8 MiB، وفق فرق الحصة الموثق لـAndroid 12+؛ لم يثبت هذا الحد باختبار جهاز في هذه المراجعة. المرجع: https://developer.android.com/identity/data/testingbackup.
+
 ## 6. حالة PRs والمراجعات
 
 | PR | الحالة المرصودة | HEAD | الملاحظات |
