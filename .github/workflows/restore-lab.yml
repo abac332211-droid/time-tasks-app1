@@ -1,0 +1,155 @@
+name: Restore Lab isolated verification
+
+on:
+  push:
+    branches:
+      - codex/2026-12-07-restore-lab-isolated
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-and-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source SHA
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify checkout SHA
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Verify ZIP SHA-256 and archive integrity
+        run: |
+          set -euo pipefail
+          sha256sum -c restore-lab/time-tasks-restore-lab.zip.sha256
+          unzip -tq restore-lab/time-tasks-restore-lab.zip
+          mkdir -p "$RUNNER_TEMP/restore-lab-unpacked"
+          unzip -q restore-lab/time-tasks-restore-lab.zip -d "$RUNNER_TEMP/restore-lab-unpacked"
+
+      - name: Verify every unpacked source file hash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/restore-lab-unpacked"
+          sha256sum -c time-tasks-restore-lab/SHA256SUMS.txt
+
+      - name: Run isolated Node tests
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/restore-lab-unpacked/time-tasks-restore-lab"
+          npm test 2>&1 | tee "$RUNNER_TEMP/restore-lab-node-test.log"
+
+      - name: Run capacity refusal test
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/restore-lab-unpacked/time-tasks-restore-lab"
+          npm run capacity 2>&1 | tee "$RUNNER_TEMP/restore-lab-capacity.log"
+
+      - name: Check Android XML source policy
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/restore-lab-unpacked/time-tasks-restore-lab"
+          npm run check:android-xml 2>&1 | tee "$RUNNER_TEMP/restore-lab-xml.log"
+
+      - name: Upload verified ZIP and fresh lab logs
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: time-tasks-restore-lab-${{ github.sha }}
+          path: |
+            restore-lab/time-tasks-restore-lab.zip
+            ${{ runner.temp }}/restore-lab-node-test.log
+            ${{ runner.temp }}/restore-lab-capacity.log
+            ${{ runner.temp }}/restore-lab-xml.log
+          if-no-files-found: error
+          retention-days: 30
+
+  kotlin-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact source SHA
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify ZIP SHA-256
+        run: sha256sum -c restore-lab/time-tasks-restore-lab.zip.sha256
+
+      - name: Unpack Kotlin source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/restore-lab-unpacked"
+          unzip -q restore-lab/time-tasks-restore-lab.zip -d "$RUNNER_TEMP/restore-lab-unpacked"
+          mkdir -p "$RUNNER_TEMP/restore-lab-kotlin/restore-lab/src/main/java/com/example/timetasks/restorelab"
+          cp "$RUNNER_TEMP/restore-lab-unpacked/time-tasks-restore-lab/android/app/src/main/java/com/example/timetasks/restorelab/RestoreStorage.kt" \
+            "$RUNNER_TEMP/restore-lab-kotlin/restore-lab/src/main/java/com/example/timetasks/restorelab/"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate throw-away compile-only Android library project
+        working-directory: ${{ runner.temp }}/restore-lab-kotlin
+        run: |
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "restore-lab-kotlin-compile"
+          include(":restore-lab")
+          EOF
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+            id("com.android.library") version "8.7.3" apply false
+            id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+          cat > restore-lab/build.gradle.kts <<'EOF'
+          plugins {
+            id("com.android.library")
+            id("org.jetbrains.kotlin.android")
+          }
+          android {
+            namespace = "com.example.timetasks.restorelab"
+            compileSdk = 35
+            defaultConfig { minSdk = 23 }
+          }
+          EOF
+
+      - name: Compile isolated Kotlin source
+        working-directory: ${{ runner.temp }}/restore-lab-kotlin
+        run: gradle :restore-lab:compileDebugKotlin --no-daemon

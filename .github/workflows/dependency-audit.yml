@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/v2.9.1-stability
+      - codex/2026-12-07-restore-lab-isolated
   pull_request:
     branches:
       - main
