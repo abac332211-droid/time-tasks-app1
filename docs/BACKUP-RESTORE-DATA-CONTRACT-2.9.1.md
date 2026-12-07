@@ -36,11 +36,11 @@ Salt is KDF input; nonce is GCM IV; raw salt/nonce bytes are not members of AAD.
 
 ## GZIP and file-size policy
 - GZIP required in v1; no NONE/downgrade.
-- One member only; no trailing bytes/concatenated members; reject truncation and CRC/ISIZE mismatch.
-- Bounded inflate: max output 10,485,760 bytes; max ratio 64:1.
+- Exactly one RFC1952 member only; no concatenated member or trailing bytes. Reject truncated header/deflate/trailer, invalid DEFLATE, CRC32 mismatch and ISIZE mismatch. No nested or recursive compression.
+- Bounded inflate only after successful AES-GCM tag/AAD authentication: maximum output 10,485,760 bytes (10 MiB) and maximum uncompressed/compressed ratio 64:1. No plaintext exposure or decompression before GCM authentication.
 - Complete envelope cap 1,900,000 bytes, including JSON, metadata, Base64, ciphertext and tag. This is project policy, not a universal Android quota.
 - Android docs vary by context: test-backup guide cites 2 MB Cloud / 2 GB D2D on Android12+; general Auto Backup guide cites 25 MB. Actual transport test is Gate 1B.
-- 10k complete Ledger fixture measured 250,869 bytes by independent Python reference. No ledger pruning, trimming, summarizing, splitting or truncation. Over cap rejects the whole save and preserves prior file.
+- The previously verified sparse 10k/one-task reference measured 250,869 bytes. The revised representative fixture has 2,500 operations across 12 tasks and populated groups (141,069 bytes); the large fixture has all 10,000 operations across 40 tasks, 500 sessions and populated groups (419,585 bytes). Full staged bytes/hashes are in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md. No Ledger pruning, trimming, summarizing, splitting or truncation. Over-cap rejects the whole export and preserves the prior good file.
 
 ## Payload
 Required plaintext fields: payloadSchemaVersion=1, backupId UUID, createdAt UTC ISO-8601 milliseconds, appVersion, storageSchemaVersion=2, source=android-cloud-backup, payloadSha256, backup.
@@ -79,3 +79,13 @@ Unsupported version, duplicate key, malformed UTF8, unknown field, missing requi
 Portable key derived from passphrase and not stored. Journal key is a separate non-exportable Android Keystore key inside Lab. Exact proposed Lab applicationId: `com.abac332211.timetasks.restorelab.debug`. No production LocalStorage, app sandbox, providers or records are read/written. Synthetic fixtures only. Device B needs neither A's Keystore nor Journal.
 
 No implementation exists in this revision; all Android, Node/Kotlin interop, Journal durability, physical device and Cloud transport tests are NOT RUN.
+
+
+## Synthetic size reference update — 2026-12-07
+
+The earlier 250,869-byte result was a sparse one-task control, which the reviewer independently reran and confirmed. It is retained only as a historical control. The more representative reference now includes three scenarios:
+- small: 120 operations / 3 tasks / 30 sessions / populated groups — 12,925 bytes.
+- representative: 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows — 141,069 bytes.
+- large: 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows — 419,585 bytes.
+
+All results are complete AES-GCM-encrypted outer envelopes after JCS, GZIP, ciphertext+tag, Base64 and outer metadata. They fit the 1,900,000-byte project cap with full Ledger retention. These remain independent Python fixture results, not Node/Kotlin or Android transport evidence.
