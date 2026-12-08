@@ -16,7 +16,7 @@ Status: documentation/specification and deterministic synthetic reference fixtur
 
 ## 2. Package contents and Git blob manifest
 
-The PR contains **13 changed package files**, all under `docs/`: this Manifest plus the 12 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
+The PR contains **14 changed package files**, all under `docs/`: this Manifest plus the 13 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
 
 | Package file | Git blob SHA-1 |
 |---|---|
@@ -28,10 +28,10 @@ The PR contains **13 changed package files**, all under `docs/`: this Manifest p
 | docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 1b7f65282ddbdf0aff74585924b990b1ebb7871a |
 | docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
 | docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
-| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 68e98354c9839f3238baf2162e7e2bf587940a6f |
+| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 1ac4c980e46a43909bf19071e30fa810f8cc5965 |
 | docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 54f25283d6699a6a8f32f69ce119d50116ac1abb |
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | ae5f5ef6f685e9b6b98ab35335da515fecf2f0ee |
-| docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
+| docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |\n| docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
 
 This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA in the PR description and tracking issues. The aggregate package version is the exact full PR #64 head SHA, repeated identically in Issues #65, #66, #67, #68 and #69.
 
@@ -99,7 +99,7 @@ head, base = sys.argv[1:]
 manifest_path = "docs/BACKUP-RESTORE-GATE-1A-MANIFEST-2.9.1.md"
 manifest = pathlib.Path(manifest_path).read_text(encoding="utf-8")
 rows = re.findall(r"^\| (docs/[^|]+) \| ([0-9a-f]{40}) \|$", manifest, re.M)
-assert len(rows) == 12, f"expected 12 sibling blob rows, got {len(rows)}"
+assert len(rows) == 13, f"expected 13 sibling blob rows, got {len(rows)}"
 listed = set()
 for path, expected_blob in rows:
     actual_blob = subprocess.check_output(
@@ -111,7 +111,7 @@ changed = set(subprocess.check_output(
     ["git", "diff", "--name-only", f"{base}..{head}"], text=True
 ).splitlines())
 assert changed == listed | {manifest_path}, (sorted(changed - listed), sorted(listed - changed))
-assert len(changed) == 13, f"expected 13 docs-only package files, got {len(changed)}"
+assert len(changed) == 14, f"expected 14 docs-only package files, got {len(changed)}"
 manifest_blob = subprocess.check_output(
     ["git", "rev-parse", f"{head}:{manifest_path}"], text=True
 ).strip()
