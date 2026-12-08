@@ -66,3 +66,13 @@ Production Approval remains HOLD and separate. No production source/index.html/r
 - GZIP policy remains mandatory, pre-encryption, one member, 10 MiB decompressed output, 64:1 expansion cap. No decompression before successful GCM authentication; malformed streams reject as a whole and prior good file remains intact.
 - Executable GZIP corruption/hostile inflate tests, Node/Kotlin reproduction and application transport remain Gate 1B / NOT RUN.
 - Gate 1A review does not reopen the agreed Ledger units/revision/idempotency, Argon2id profile/no downgrade, AES-GCM/JCS, Journal-only truth/no Marker or Gate separation.
+
+
+## Administrative reviewer waiver and workstream tasking — 2026-12-08
+
+- The coordinator has recorded that a qualified independent human reviewer is unavailable. The separate human-review/sign-off requirement is **waived and excluded for Restore Lab Gate 1A and Gate 1B only**. No AI-assisted review is described as human review, independent human expertise or professional certification.
+- ChatGPT is assigned as an AI-assisted technical contributor/cross-review assistant in both Workstream A (#67, Node.js/protocol) and Workstream B (#68, Kotlin/Android/Journal), with the ownership boundaries in the workstream issues and in `docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md`.
+- The connected GitHub identity belongs to the repository owner and is not a separate reviewer account. The two scoped roles are not two independent people; cross-review between them is not independent human review.
+- Documentary review, protocol analysis, deterministic reference reproduction, test design and issue/evidence triage may proceed immediately. Implementation branches and Node/Kotlin lab implementation remain prohibited until the coordinator explicitly approves Gate 1A against the exact final full package SHA.
+- This administrative waiver does **not** waive fixed independent KATs, reproducibility, CI investigation, both-direction Node/Kotlin interoperability, Journal failure recovery, physical-device evidence, or any other technical acceptance criterion. Missing physical-device/cloud evidence remains NOT RUN and blocks the corresponding reliability claim.
+- Gate authority remains with the coordinator. Gate 1A is still NOT APPROVED; Gate 1B remains BLOCKED / NOT STARTED; Production remains HOLD.
