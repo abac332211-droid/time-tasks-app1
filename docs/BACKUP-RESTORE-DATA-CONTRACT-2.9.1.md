@@ -83,6 +83,8 @@ No implementation exists in this revision; all Android, Node/Kotlin interop, Jou
 
 ## Legacy historical size reference — NOT REPRODUCED (2026-12-07)
 
+**LEGACY HISTORICAL / NOT REPRODUCED.** These three size values are preserved for provenance only and are not active expected outputs. Use the proposed GV-SIZE-SCENARIOS-002 values only after coordinator approval of an exact package SHA.
+
 The earlier 250,869-byte result was a sparse one-task control, which the reviewer independently reran and confirmed. It is retained only as a historical control. The more representative reference now includes three scenarios:
 - small: 120 operations / 3 tasks / 30 sessions / populated groups — 12,925 bytes.
 - representative: 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows — 141,069 bytes.
