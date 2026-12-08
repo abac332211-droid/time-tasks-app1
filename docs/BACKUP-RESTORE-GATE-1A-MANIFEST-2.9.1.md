@@ -22,13 +22,13 @@ The PR contains **14 changed package files**, all under `docs/`: this Manifest p
 |---|---|
 | docs/BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md | 3441f6182abfe6a202d9959b84e28b7316ddcd7f |
 | docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | 30e9ed34ece5cb8ec5e4ee095587c4e506ab27c0 |
-| docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 68f5b757ff47d7cd65339d4fa238d4251107cd41 |
-| docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | a9d8a692850ed3ce863febdd1b133d2ca6eb223c |
+| docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | f17273c8daf2861a449885c73d5ca794c012fd07 |
+| docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | b913f211e58ce1c9311e1954292f294a2f8619a2 |
 | docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md | 2ea9e8d970fe0d801d5f015064ab5a8f7d0921e0 |
 | docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 1b7f65282ddbdf0aff74585924b990b1ebb7871a |
 | docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
 | docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
-| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 1ac4c980e46a43909bf19071e30fa810f8cc5965 |
+| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 1f19e1b81b75ae4802d44f803df1fa540ad595b8 |
 | docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 54f25283d6699a6a8f32f69ce119d50116ac1abb |
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | ae5f5ef6f685e9b6b98ab35335da515fecf2f0ee |
 | docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
@@ -161,3 +161,18 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - Production approval: HOLD.
 - No app source, executable application tests, production config, main/stability files, release/signing setup or real user data were changed/accessed.
 - GZIP, file-cap and synthetic size evidence above does not constitute an Android, Node/Kotlin, physical-device or Cloud transport test.
+
+
+## Workstream B Journal / COMMITTED / raw Field Map design synchronization — 2026-12-08
+
+- Three documentation files were updated on the existing documentation-only branch:
+  - Restore Design: Journal startup decision matrix, fresh-install evidence boundary, Temp/primary precedence, durable replacement ordering and interruption matrix, COMMITTED/ROLLED_BACK BLOCKED→cleanupComplete→RELEASED protocol, legacy terminal migration, startup writer gate/concurrency, local Journal AES-256-GCM/Keystore profile, AAD/framing/UTF-16 raw-storage hashing, replay limitation and synthetic fixtures.
+  - Field Map: corrected createdAt/status/plannedTime/_sourceTaskId rules; all-eight-key ABSENT/EMPTY/NULL/VALUE/INVALID/READ_ERROR source matrix; strict raw FocusTimer validation separated from the intentional paused portable projection; synthetic fixtures.
+  - Decision Register: proposed decisions D-16 through D-26 and explicit evidence/NOT RUN boundary.
+- Manifest sibling blob SHA-1 rows for those three files have been updated above. The other ten sibling rows remain unchanged. The manifest's own blob SHA-1 and the aggregate commit SHA must be published externally in PR #64 and Issues #65–#69 after this Manifest commit; this avoids self-reference.
+- This update is a design proposal for coordinator review, not acceptance of the proposed choices, not implementation and not test evidence.
+- Local Journal AES-256-GCM/Keystore is a separate protection domain from the portable Cloud Envelope AES-GCM/Argon2id profile.
+- Fresh install is only a candidate when the primary Journal, Temp, alias and all eight data keys are absent and every probe succeeds. Total erasure of every evidence source is technically indistinguishable from a pristine install.
+- The design does not claim GCM prevents replay of an older valid Journal. A sequence inside the same replaceable Journal is not an independent anti-rollback anchor.
+- All Journal durability, crash interruption, Android Keystore, Process Death, reboot, concurrency, FocusTimer exporter and physical-device tests remain NOT RUN. Process Death is not reboot evidence.
+- Gate status remains: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. PR #64 remains OPEN / DRAFT / NOT MERGED. No Kotlin implementation, execution branch, app source change, production data access or production modification was made.
