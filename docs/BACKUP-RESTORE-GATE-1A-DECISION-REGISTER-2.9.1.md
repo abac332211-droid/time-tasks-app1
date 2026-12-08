@@ -76,3 +76,39 @@ Production Approval remains HOLD and separate. No production source/index.html/r
 - Documentary review, protocol analysis, deterministic reference reproduction, test design and issue/evidence triage may proceed immediately. Implementation branches and Node/Kotlin lab implementation remain prohibited until the coordinator explicitly approves Gate 1A against the exact final full package SHA.
 - This administrative waiver does **not** waive fixed independent KATs, reproducibility, CI investigation, both-direction Node/Kotlin interoperability, Journal failure recovery, physical-device evidence, or any other technical acceptance criterion. Missing physical-device/cloud evidence remains NOT RUN and blocks the corresponding reliability claim.
 - Gate authority remains with the coordinator. Gate 1A is still NOT APPROVED; Gate 1B remains BLOCKED / NOT STARTED; Production remains HOLD.
+
+
+## Workstream B design closure — AI-assisted proposal — 2026-12-08
+
+The following are technical design recommendations for coordinator acceptance. They are not a Gate decision, implementation result or Android test PASS.
+
+| ID | Proposed decision |
+|---|---|
+| D-16 | Fresh install is only a candidate when primary Journal absent, Temp absent, Journal alias absent, all eight raw storage keys ABSENT and all probes succeeded. Alias-only, data-only, Temp-only or partial evidence -> RECOVERY_REQUIRED. Total erasure of all evidence is indistinguishable from pristine install. |
+| D-17 | Primary Journal is always authoritative over an orphan Temp. A Temp-only file is never promoted, even if its AEAD and sequence validate. |
+| D-18 | Journal local AEAD is AES-256-GCM/NoPadding, 256-bit non-exportable AndroidKeyStore key, 96-bit provider-generated fresh nonce, 128-bit tag; fixed alias restore_lab_journal_aes256gcm_v1; exact authenticated binary header/AAD bound to Lab appId, version, keyVersion, transactionId, sequence and state. This is separate from portable envelope AEAD/KDF. |
+| D-19 | Journal replacement requires Temp write loop, flush, file sync, Temp readback/authentication, same-filesystem atomic replacement, parent-directory fsync and primary readback. No next storage side effect before all steps pass. Any unsupported directory fsync blocks power-loss durability claims. |
+| D-20 | writerGateDisposition is required for Journal v2: IDLE=RELEASED; all active/recovery states=BLOCKED; COMMITTED/ROLLED_BACK first persist BLOCKED, cleanupComplete=true, then persist RELEASED and read back before ordinary writers open. Terminal hashes become historical only after RELEASED. |
+| D-21 | Legacy terminal Journal without disposition is ambiguous when terminal hashes mismatch; fail closed to RECOVERY_REQUIRED. Do not infer legitimate post-commit writes or silently upgrade to RELEASED. |
+| D-22 | One startup barrier, process mutex and exclusive OS file lock protect all eight keys and all mutating paths. A UI-only block is insufficient; direct WebView/background/multi-window writers must be intercepted or replaced by a Lab-only native storage adapter. |
+| D-23 | Raw Field Map differentiates ABSENT, EMPTY, JSON NULL, VALUE, INVALID and READ_ERROR for every storage key. Only documented ABSENT defaults are allowed. Present malformed or healed values are never silently exported. |
+| D-24 | Correct Field Map: createdAt is required finite positive number; current Cloud status is pending/done/cancelled only; legacy manual partial is normalized to pending before persistence; plannedTime allows ""; positive orphan _sourceTaskId is historical lineage and need not resolve. |
+| D-25 | FocusTimer raw validation precedes portable projection. Missing/dangling taskId, missing booleans/timestamps/remainder, invalid elapsed values or non-null pendingNotificationFinish reject export. Only after validation may a running timer be intentionally paused (running=false, startedAt=null) with exact elapsed capture. |
+| D-26 | GCM authenticity does not prevent replay of an older valid Journal. Sequence inside the replaceable Journal is not an anti-rollback anchor. v1 explicitly excludes privileged local-file replay from the threat model or requires a future independent trusted monotonic anchor; no fake Marker is added. |
+
+### Workstream B evidence register
+
+| Evidence | Classification |
+|---|---|
+| Source code at baseline SHA and source blob identifiers inspected for task fields, timer projection, raw exporter and loaders | Source review performed; not an Android runtime test |
+| Current PR #64 Manifest sibling blob verification at prior HEAD 1795f16d6d05a36f0a97ff680cbd3edef2f9bc68 | Previously verified; must be repeated after this documentation update |
+| Journal file write/rename/fsync, AEAD, Keystore, replay, process death and reboot fixtures | Designed / NOT RUN |
+| Kotlin or Android implementation and APK/package identity | NOT RUN; no implementation branch |
+| Android Emulator process-death/reboot suite | NOT RUN |
+| Physical Keystore, filesystem/power-cut and device lifecycle evidence | NOT RUN; physical devices unavailable in this review |
+| KDF physical-device benchmarks, A→B and actual Cloud transport | NOT RUN |
+| CI at prior PR head | Three workflows failed; these are observations, not PASS and not attributed to this documentation change without base comparison |
+
+Workstream B residual risks: no Android device/emulator execution; filesystem directory fsync semantics not empirically verified across the support matrix; WebView LocalStorage physical durability unproven; no independent anti-rollback anchor; exact old-Journal migration may require manual recovery; JavaScript and native/background write paths have not been exhaustively inventoried under an implementation gate; Keystore vendor/service transient errors need classification tests; nonce/provider behaviour needs device verification.
+
+Gate authority and status are unchanged: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. These design changes do not authorize implementation.
