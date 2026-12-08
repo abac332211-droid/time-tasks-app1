@@ -278,3 +278,8 @@ Strict Cloud v1 requirements for elapsedRemainderMs and clockAdjusted are intent
 | FM-NOTIFICATIONS-001 | Absent, empty, null, malformed, enabled true/false, enabled missing/string | Only absent defaults true; present requires boolean enabled |
 
 Fixtures above are test designs, NOT RUN. No Gate 1B implementation or execution result is claimed.
+
+
+## Workstream A parser resource limits — proposal only
+
+The additional raw-JSON/parser and payload collection resource limits are documented in `RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md`, with limit / limit+1 cases in `RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv`. These proposed caps are not yet part of the normative Field Map or Cloud Envelope v1. Existing source-backed limits in this file (including 10,000 Ledger operations, 500 FocusSessions, 500 recurring-date map keys, 4,096-byte task name and 64 tags / 128 bytes per tag) remain separately identified. All 64 new parser boundary cases are NOT RUN.

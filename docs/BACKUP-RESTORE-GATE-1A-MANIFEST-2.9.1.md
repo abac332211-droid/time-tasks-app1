@@ -16,7 +16,7 @@ Status: documentation/specification and deterministic synthetic reference fixtur
 
 ## 2. Package contents and Git blob manifest
 
-The PR contains **14 changed package files**, all under `docs/`: this Manifest plus the 13 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
+The PR contains **20 changed package files**, all under `docs/`: this Manifest plus the 19 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
 
 | Package file | Git blob SHA-1 |
 |---|---|
@@ -33,6 +33,12 @@ The PR contains **14 changed package files**, all under `docs/`: this Manifest p
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | ae5f5ef6f685e9b6b98ab35335da515fecf2f0ee |
 | docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
 | docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
+| docs/BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md | b402b172213cae0df4beff515ff4071ce7f84630 |
+| docs/RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md | 28d2e16e95dce944e5fe76e28ca9121c320905d1 |
+| docs/RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv | c5fa4eeefbcd9013a5f8fa710b96ae88150f6c03 |
+| docs/RESTORE-LAB-WORKSTREAM-A-CI-COMPARISON-2026-12-08.md | 0b5769cc7c3b53af06fba49ee5598f9c41fb2a8e |
+| docs/restore-lab/gv-size-scenarios-002-stage-manifest.json | 436c1e88a8d29bded9f9a8bf0a123a77ab622710 |
+| docs/restore-lab/materialize_gv_size_scenarios_002.py | 0d2bde13a79f89eaf8be8fa5e23b962cc01c9efa |
 
 This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA in the PR description and tracking issues. The aggregate package version is the exact full PR #64 head SHA, repeated identically in Issues #65, #66, #67, #68 and #69.
 
@@ -176,3 +182,14 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - The design does not claim GCM prevents replay of an older valid Journal. A sequence inside the same replaceable Journal is not an independent anti-rollback anchor.
 - All Journal durability, crash interruption, Android Keystore, Process Death, reboot, concurrency, FocusTimer exporter and physical-device tests remain NOT RUN. Process Death is not reboot evidence.
 - Gate status remains: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. PR #64 remains OPEN / DRAFT / NOT MERGED. No Kotlin implementation, execution branch, app source change, production data access or production modification was made.
+
+
+## 7. Workstream A candidate closure additions — 2026-12-08
+
+- Added candidate vector family `GV-SIZE-SCENARIOS-002` and its per-stage byte/SHA-256 manifest plus regeneration helper. Candidate only; no coordinator approval is implied.
+- Legacy published size values remain in the historical records but are now explicitly labelled LEGACY HISTORICAL / NOT REPRODUCED. No explanation is claimed for the historical payload SHA mismatch.
+- Added parser resource-limit proposal and 64-row boundary matrix. Every new parser boundary case remains NOT RUN; limits are not normative until coordinator approval.
+- Added Base-versus-PR CI comparison. The same regression failure and audit failure exist at the Base snapshot; Build skips Java/Gradle/APK in both.
+- No Cloud Envelope v1 wire field, AAD, Argon2id, GZIP, AES-GCM, app source, app test, dependency file, Android/Gradle file or production data was changed.
+- The initial candidate fixture execution verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` at source evidence head `a518a7fa273095f46e5ba617e6b54cf58cdae761`, but occurred in a downloaded-file workspace without Git metadata. Clean Checkout remains BLOCKED / NOT RUN.
+- Gate authority remains with coordinator: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD.

@@ -1,5 +1,7 @@
 # Cloud Envelope v1 — representative GZIP size budget
 
+> **Status correction:** the three scenario measurements below are legacy published values and have NOT been reproduced from the declared current reference script. Retain them for historical traceability only; do not use them as active expected values. See the candidate GV-SIZE-SCENARIOS-002 section below, pending coordinator approval.
+
 - Status: deterministic, synthetic Python reference fixture; NOT an app or Android/Cloud transport result.
 - Source-mapping baseline: 38cf30d97056f667ebc2e9d7b64fb2934ad74044.
 - Project cap: **1,900,000 bytes** for the complete canonical outer envelope. This is product policy, not an Android quota.
@@ -135,3 +137,8 @@ The outer envelope includes a single standard padded Base64 string for ciphertex
 - Gate 1B should test the raw guard at 1,900,000 and 1,900,001 bytes, then test a valid canonical fixture at 1,899,997 bytes (accept) and the next canonical length 1,900,001 (reject, preserving the previous good file).
 
 These are distinct assertions: the raw guard tests byte comparison before parse; the canonical fixtures test the full encoder. Do not fabricate a malformed envelope and report it as a valid exact-cap pass.
+
+
+## Candidate GV-SIZE-SCENARIOS-002 — not yet normative
+
+The replacement candidate values, input profile, per-stage digests and deterministic regeneration helper are maintained in [GV-SIZE-SCENARIOS-002](BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md) and `docs/restore-lab/gv-size-scenarios-002-stage-manifest.json`. The candidate uses the unchanged Cloud Envelope v1 KDF/AAD/GZIP/AES-GCM parameters and fixed synthetic-only inputs. Candidate envelopes are 12,921 / 141,073 / 419,589 bytes (small / representative / large). They must not become acceptance vectors until the coordinator approves the exact package SHA and a clean-checkout replay is completed.

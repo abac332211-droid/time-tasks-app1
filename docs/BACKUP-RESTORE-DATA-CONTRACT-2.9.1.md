@@ -81,7 +81,7 @@ Portable key derived from passphrase and not stored. Journal key is a separate n
 No implementation exists in this revision; all Android, Node/Kotlin interop, Journal durability, physical device and Cloud transport tests are NOT RUN.
 
 
-## Synthetic size reference update — 2026-12-07
+## Legacy historical size reference — NOT REPRODUCED (2026-12-07)
 
 The earlier 250,869-byte result was a sparse one-task control, which the reviewer independently reran and confirmed. It is retained only as a historical control. The more representative reference now includes three scenarios:
 - small: 120 operations / 3 tasks / 30 sessions / populated groups — 12,925 bytes.
@@ -89,3 +89,8 @@ The earlier 250,869-byte result was a sparse one-task control, which the reviewe
 - large: 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows — 419,585 bytes.
 
 All results are complete AES-GCM-encrypted outer envelopes after JCS, GZIP, ciphertext+tag, Base64 and outer metadata. They fit the 1,900,000-byte project cap with full Ledger retention. These remain independent Python fixture results, not Node/Kotlin or Android transport evidence.
+
+
+## Candidate size fixtures — GV-SIZE-SCENARIOS-002 (proposal only)
+
+The three sizes previously stated in this contract (12,925 / 141,069 / 419,585 bytes) are legacy published values and are NOT REPRODUCED by the declared current-head reference script. They must not be treated as active expected values. A replacement candidate generated from source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` is documented in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`; its candidate envelope sizes are 12,921 / 141,073 / 419,589 bytes. This changes only synthetic fixture inputs/expected digests, not the Cloud Envelope v1 wire schema, Argon2id parameters, exact AAD, GZIP profile or AES-256-GCM parameters. Coordinator approval and clean-checkout replay remain outstanding.

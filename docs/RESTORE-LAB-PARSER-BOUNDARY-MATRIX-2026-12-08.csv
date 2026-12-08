@@ -1,0 +1,65 @@
+test_id,layer,input_or_path,limit,boundary_case,expected_result,status
+PARSER-DEPTH-BOUND,raw JSON parser,nested objects / arrays,16,depth 16 (root = 1),accept exactly at the proposed/current limit,NOT RUN
+PARSER-DEPTH-OVER,raw JSON parser,nested objects / arrays,16,depth 17,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-OBJECT-BOUND,raw JSON parser,ordinary object member count,64,64 members,accept exactly at the proposed/current limit,NOT RUN
+PARSER-OBJECT-OVER,raw JSON parser,ordinary object member count,64,65 members,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-RECURRING-BOUND,schema parser,backup.data.settings.lastRecurringDates,500,500 valid date keys,accept exactly at the proposed/current limit,NOT RUN
+PARSER-RECURRING-OVER,schema parser,backup.data.settings.lastRecurringDates,500,501 valid date keys,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-KEY-BOUND,raw JSON parser,single property-name UTF-8 bytes,64,64 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-KEY-OVER,raw JSON parser,single property-name UTF-8 bytes,64,65 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-STRING-BOUND,raw JSON parser,generic string value UTF-8 bytes,8192,8,192 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-STRING-OVER,raw JSON parser,generic string value UTF-8 bytes,8192,8,193 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-TEXT-TOTAL-BOUND,raw JSON parser,aggregate UTF-8 bytes of keys + string values,6291456,6 MiB exactly,accept exactly at the proposed/current limit,NOT RUN
+PARSER-TEXT-TOTAL-OVER,raw JSON parser,aggregate UTF-8 bytes of keys + string values,6291456,6 MiB + 1 byte,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-OBJECT-COUNT-BOUND,raw JSON parser,total object instances,40000,40,000 objects,accept exactly at the proposed/current limit,NOT RUN
+PARSER-OBJECT-COUNT-OVER,raw JSON parser,total object instances,40000,40,001 objects,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-PROPERTIES-TOTAL-BOUND,raw JSON parser,total object members,250000,250,000 members,accept exactly at the proposed/current limit,NOT RUN
+PARSER-PROPERTIES-TOTAL-OVER,raw JSON parser,total object members,250000,250,001 members,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-ARRAY-TOTAL-BOUND,raw JSON parser,all array elements,70000,70,000 elements,accept exactly at the proposed/current limit,NOT RUN
+PARSER-ARRAY-TOTAL-OVER,raw JSON parser,all array elements,70000,70,001 elements,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-STRING-COUNT-BOUND,raw JSON parser,string values,100000,100,000 strings,accept exactly at the proposed/current limit,NOT RUN
+PARSER-STRING-COUNT-OVER,raw JSON parser,string values,100000,100,001 strings,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-NUMBER-TOKEN-BOUND,raw JSON parser,number token ASCII bytes,64,64-byte valid token subject to JCS/domain rules,accept exactly at the proposed/current limit,NOT RUN
+PARSER-NUMBER-TOKEN-OVER,raw JSON parser,number token ASCII bytes,64,65-byte token,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-TASKS-BOUND,schema validator,backup.data.tasks,10000,10,000 valid tasks,accept exactly at the proposed/current limit,NOT RUN
+PARSER-TASKS-OVER,schema validator,backup.data.tasks,10000,10,001 tasks,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-DAILY-BOUND,schema validator,backup.data.dailyLogs,3650,3,650 valid daily logs,accept exactly at the proposed/current limit,NOT RUN
+PARSER-DAILY-OVER,schema validator,backup.data.dailyLogs,3650,3,651 daily logs,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-LEDGER-BOUND,schema validator,backup.data.creditOperations,10000,10,000 valid Ledger rows,accept exactly at the proposed/current limit,NOT RUN
+PARSER-LEDGER-OVER,schema validator,backup.data.creditOperations,10000,10,001 Ledger rows,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-SESSIONS-BOUND,schema validator,backup.data.focusSessions,500,500 valid sessions,accept exactly at the proposed/current limit,NOT RUN
+PARSER-SESSIONS-OVER,schema validator,backup.data.focusSessions,500,501 sessions,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-PROJECTS-BOUND,schema validator,backup.data.projects,10000,10,000 valid projects,accept exactly at the proposed/current limit,NOT RUN
+PARSER-PROJECTS-OVER,schema validator,backup.data.projects,10000,10,001 projects,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-THOUGHTS-BOUND,schema validator,backup.data.thoughts,10000,10,000 valid thoughts,accept exactly at the proposed/current limit,NOT RUN
+PARSER-THOUGHTS-OVER,schema validator,backup.data.thoughts,10000,10,001 thoughts,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-INBOX-BOUND,schema validator,backup.data.mentalInbox,10000,10,000 valid inbox rows,accept exactly at the proposed/current limit,NOT RUN
+PARSER-INBOX-OVER,schema validator,backup.data.mentalInbox,10000,10,001 inbox rows,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-TAGS-BOUND,schema validator,one task.tags array,64,64 tags,accept exactly at the proposed/current limit,NOT RUN
+PARSER-TAGS-OVER,schema validator,one task.tags array,64,65 tags,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-TAG-TEXT-BOUND,schema validator,tasks.tags[*] UTF-8 bytes,128,128 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-TAG-TEXT-OVER,schema validator,tasks.tags[*] UTF-8 bytes,128,129 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-CHECKLIST-BOUND,schema validator,one task.checklist array,32,32 items,accept exactly at the proposed/current limit,NOT RUN
+PARSER-CHECKLIST-OVER,schema validator,one task.checklist array,32,33 items,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-CHECKLIST-TEXT-BOUND,schema validator,tasks.checklist[*].text UTF-8 bytes,1024,1,024 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-CHECKLIST-TEXT-OVER,schema validator,tasks.checklist[*].text UTF-8 bytes,1024,1,025 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-TASK-NAME-BOUND,schema validator,tasks.name UTF-8 bytes,4096,4,096 bytes (existing Field Map cap),accept exactly at the proposed/current limit,NOT RUN
+PARSER-TASK-NAME-OVER,schema validator,tasks.name UTF-8 bytes,4096,4,097 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-PROJECT-NAME-BOUND,schema validator,projects.name UTF-16 code units,200,200 code units,accept exactly at the proposed/current limit,NOT RUN
+PARSER-PROJECT-NAME-OVER,schema validator,projects.name UTF-16 code units,200,201 code units,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-PROJECT-DESCRIPTION-BOUND,schema validator,projects.description UTF-16 code units,1000,1,000 code units,accept exactly at the proposed/current limit,NOT RUN
+PARSER-PROJECT-DESCRIPTION-OVER,schema validator,projects.description UTF-16 code units,1000,1,001 code units,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-THOUGHT-TEXT-BOUND,schema validator,thoughts.text UTF-16 code units,2000,2,000 code units,accept exactly at the proposed/current limit,NOT RUN
+PARSER-THOUGHT-TEXT-OVER,schema validator,thoughts.text UTF-16 code units,2000,2,001 code units,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-INBOX-TEXT-BOUND,schema validator,mentalInbox.text UTF-16 code units,500,500 code units,accept exactly at the proposed/current limit,NOT RUN
+PARSER-INBOX-TEXT-OVER,schema validator,mentalInbox.text UTF-16 code units,500,501 code units,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-INBOX-NEXT-BOUND,schema validator,mentalInbox.next UTF-16 code units,500,500 code units,accept exactly at the proposed/current limit,NOT RUN
+PARSER-INBOX-NEXT-OVER,schema validator,mentalInbox.next UTF-16 code units,500,501 code units,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-DAILY-BUFFER-BOUND,schema validator,dailyLogs.bufferUsed UTF-8 bytes,4096,4,096 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-DAILY-BUFFER-OVER,schema validator,dailyLogs.bufferUsed UTF-8 bytes,4096,4,097 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-DAILY-TASK-BOUND,schema validator,dailyLogs.mentalTask UTF-8 bytes,4096,4,096 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-DAILY-TASK-OVER,schema validator,dailyLogs.mentalTask UTF-8 bytes,4096,4,097 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-DAILY-NEXT-BOUND,schema validator,dailyLogs.mentalNext UTF-8 bytes,4096,4,096 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-DAILY-NEXT-OVER,schema validator,dailyLogs.mentalNext UTF-8 bytes,4096,4,097 bytes,reject at limit + 1 before unbounded allocation,NOT RUN
+PARSER-SESSION-TASK-NAME-BOUND,schema validator,focusSessions[*].taskName UTF-8 bytes,4096,4,096 bytes,accept exactly at the proposed/current limit,NOT RUN
+PARSER-SESSION-TASK-NAME-OVER,schema validator,focusSessions[*].taskName UTF-8 bytes,4096,4,097 bytes,reject at limit + 1 before unbounded allocation,NOT RUN

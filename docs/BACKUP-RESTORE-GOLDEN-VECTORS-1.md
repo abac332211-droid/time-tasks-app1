@@ -1,5 +1,7 @@
 # Golden Vectors — Cloud Envelope v1 / Gate 1A Revised Draft
 
+> **Historical size-vector notice:** the original three size scenarios in this file are retained as LEGACY HISTORICAL / NOT REPRODUCED. The candidate replacement family is GV-SIZE-SCENARIOS-002; it is not normative until explicit coordinator approval of an exact package SHA. GV-FULL-PIPELINE-001 and the primitive/JCS vectors remain separate vectors.
+
 All fixtures are synthetic. Independent expected bytes do not come from Node/Kotlin implementation runs.
 
 ## GV-ARGON2ID-PROFILE-001 — actual v1 profile
@@ -145,3 +147,21 @@ These corruption, truncation, concatenation, ratio and output-limit cases are ex
 See `docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md` for the fixed passphrase/NFC bytes, profile, salt, nonce, exact AAD, expected intermediate lengths and SHA-256 values, ciphertext||tag Base64, and canonical envelope bytes. This is one deterministic end-to-end vector; expected values are independent Python calculations, not Node/Kotlin output.
 
 Node→Kotlin and Kotlin→Node interoperability must each decrypt and authenticate the other implementation's envelope, then compare the exact canonical payload bytes and payloadSha256. Do not compare ciphertext/envelope bytes across independent production exports with random salts/nonces. Both directions remain Gate 1B NOT RUN.
+
+
+
+## GV-SIZE-SCENARIOS-002 — candidate reference family (not yet normative)
+
+This candidate family was regenerated from `docs/restore-lab/gate1a_reference.py` at source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, fetched at source evidence head `a518a7fa273095f46e5ba617e6b54cf58cdae761`. It does not replace the v1 cryptographic contract. All passphrase, key, salt and nonce values are synthetic test-only values and MUST NOT be used for real/user data or copied into runtime defaults.
+
+| Scenario | Payload JCS bytes | Payload SHA-256 (without self member) | GZIP bytes | GZIP SHA-256 | Ciphertext+tag bytes | Base64 chars | Envelope bytes | Envelope SHA-256 |
+|---|---:|---|---:|---|---:|---:|---:|---|
+| Small | 77,988 | `5f17145f9a50c501feacbc41d9a79e423418cfe64b981980538cd7925e8a4d6e` | 9,294 | `890be8a710898bc19836ae7544269aad70bb2c54e06338401848d16c9997bf1f` | 9,310 | 12,416 | 12,921 | `88108b97c63b45a2c84927674ae4bdf85f8c3d2b52d490bd7c440171224c6837` |
+| Representative | 1,139,226 | `384a64264593e68167923282bbbb4c0966cd83e7060f92d151b02fbeb3d9dabf` | 105,408 | `15752c3cad7e379bb9dc0411f99c7fec3cf49d3cb46bab67afaeee2d7c6a4b35` | 105,424 | 140,568 | 141,073 | `fffa0b9e8d6a0cc949f38a6342807518f82cefd998e1bb6030340421d262334a` |
+| Large | 3,895,014 | `f6cfe38c87c67af05129815312468f204e41da39a2b92cf2f81443fde73a6e75` | 314,296 | `30bd9960ccf13bb3e89b1ee6abc3e4cae14718597824fef0f37297b379d4787d` | 314,312 | 419,084 | 419,589 | `73e766508d4b783951ae0448336009757f38f33b92ba5144ff74d5137738621d` |
+
+Shared synthetic inputs: NFC passphrase UTF-8 hex `526573746f72654c61622d436166c3a92d32303236`; salt `000102030405060708090a0b0c0d0e0f`; Argon2id v19 / 19456 KiB / t=2 / p=1 / out32; derived test key `b95ba8e9b81dd08037d8441ba89e373296f5ebd58be6c6a517c0b2b8258b45d1`; AAD 342 bytes / SHA-256 `d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce`. Nonces: small `a0a1a2a3a4a5a6a7a8a9aaab`, representative `b0b1b2b3b4b5b6b7b8b9babb`, large `c0c1c2c3c4c5c6c7c8c9cacb`. GZIP is RFC1952 level 6, one member, MTIME=0 and OS byte 255; AES-256-GCM tag is 16 bytes.
+
+Exact input counts and deterministic generation rules, all eight per-stage SHA-256 records per scenario, and the rerun helper are in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`, `docs/restore-lab/gv-size-scenarios-002-stage-manifest.json` and `docs/restore-lab/materialize_gv_size_scenarios_002.py`. Execution used Python 3.13.5 / argon2-cffi 25.1.0 / cryptography 46.0.4 / zlib 1.3.1 compile and runtime. This is a downloaded-file run with exact source Git blob verification, NOT a clean checkout and NOT Node/Kotlin/Android evidence.
+
+The historical scenario values elsewhere in this document are retained as **LEGACY HISTORICAL / NOT REPRODUCED**. They are not the expected values for this candidate family. The coordinator must approve the candidate on one exact full package SHA before it becomes normative.

@@ -112,3 +112,15 @@ The following are technical design recommendations for coordinator acceptance. T
 Workstream B residual risks: no Android device/emulator execution; filesystem directory fsync semantics not empirically verified across the support matrix; WebView LocalStorage physical durability unproven; no independent anti-rollback anchor; exact old-Journal migration may require manual recovery; JavaScript and native/background write paths have not been exhaustively inventoried under an implementation gate; Keystore vendor/service transient errors need classification tests; nonce/provider behaviour needs device verification.
 
 Gate authority and status are unchanged: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. These design changes do not authorize implementation.
+
+
+## Workstream A closure proposals — 2026-12-08 (NOT coordinator-approved)
+
+| Proposal ID | Candidate disposition | Evidence boundary |
+|---|---|---|
+| A-CANDIDATE-01 | Introduce `GV-SIZE-SCENARIOS-002` as the replacement synthetic size-fixture family; retain prior three-scenario values as LEGACY HISTORICAL / NOT REPRODUCED. Do not change Cloud Envelope v1 cryptographic parameters. | Exact current-script source blob and 24 generated stages recorded; downloaded-file execution only, not Clean Checkout. Historical payload source remains unproven. |
+| A-CANDIDATE-02 | Add the proposed parser limits in `RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md`. | Proposal only. Memory arithmetic is analytical; Node heap/RSS and Android device measurements NOT RUN. |
+| A-CANDIDATE-03 | Track all 64 limit/limit+1 tests in `RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv`. | All 64 NOT RUN; no parser implementation tests are claimed. |
+| A-CANDIDATE-04 | Register Base-versus-PR CI failures as pre-existing on the Base snapshot; keep them visible as repository blockers. | Same 562/563 Verify failure and same skipped APK build on Base and PR head; audit had 6 findings on both snapshots. |
+
+These are requests for coordinator decision, not resolved protocol decisions. The historical published payload SHA discrepancy remains unexplained: source comparison shows only nonce/reporting changes plus removal of a duplicate metadata statistic, which does not affect payload bytes. No original JCS bytes or verified historical generation artifact has been recovered. Gate 1A remains NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD.

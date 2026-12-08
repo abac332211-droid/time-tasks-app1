@@ -1,5 +1,7 @@
 # Gate 1A — synthetic GZIP size reference reproducibility
 
+> **Status correction:** the three historical published size outputs in this record are NOT REPRODUCED by the declared current-head script. They are retained as historical trace data, not active expected values. The candidate rerun is GV-SIZE-SCENARIOS-002 and remains pending coordinator approval and Clean Checkout evidence.
+
 Status: deterministic, synthetic-only reference. It is not application code, not a Node/Kotlin implementation and not an Android/Cloud roundtrip. Package target: com.abac332211.timetasks.restorelab.debug.
 
 ## Exact environment and command
@@ -95,3 +97,8 @@ The fixed v1 outer wrapper includes one padded Base64 field whose length changes
 - Largest reachable canonical envelope not exceeding that cap: 1,899,997 bytes.
 - Next canonical envelope length: 1,900,001 bytes and must be rejected, leaving the previous good file unchanged.
 Gate 1B must test both the raw byte guard and actual canonical fixtures; do not treat an arbitrary malformed 1,900,000-byte blob as a valid canonical envelope.
+
+
+## Candidate GV-SIZE-SCENARIOS-002
+
+The exact current-head source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` produced candidate envelope sizes of 12,921 / 141,073 / 419,589 bytes for small / representative / large. The 24 raw stage files, hashes, stage manifest and regeneration helper are documented in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`. The recorded execution did not have Git metadata and is not a Clean Checkout. Keep all candidate values provisional until coordinator approval and a clean-checkout replay.
