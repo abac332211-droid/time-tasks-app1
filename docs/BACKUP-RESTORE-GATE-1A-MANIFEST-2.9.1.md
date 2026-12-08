@@ -31,7 +31,8 @@ The PR contains **14 changed package files**, all under `docs/`: this Manifest p
 | docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 1ac4c980e46a43909bf19071e30fa810f8cc5965 |
 | docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 54f25283d6699a6a8f32f69ce119d50116ac1abb |
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | ae5f5ef6f685e9b6b98ab35335da515fecf2f0ee |
-| docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |\n| docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
+| docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
+| docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
 
 This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA in the PR description and tracking issues. The aggregate package version is the exact full PR #64 head SHA, repeated identically in Issues #65, #66, #67, #68 and #69.
 
