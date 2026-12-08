@@ -21,7 +21,7 @@ The PR contains **20 changed package files**, all under `docs/`: this Manifest p
 | Package file | Git blob SHA-1 |
 |---|---|
 | docs/BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md | 3441f6182abfe6a202d9959b84e28b7316ddcd7f |
-| docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | 67f28886afdfd6db5a9958c8b26628a3154fb31b |
+| docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | bfa5b0724e05116dc3bad114cc9a78dd95fe5bab |
 | docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 6a4fa4cb41d29cbf4c98f2058a82fa6159916314 |
 | docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | b913f211e58ce1c9311e1954292f294a2f8619a2 |
 | docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md | 2ea9e8d970fe0d801d5f015064ab5a8f7d0921e0 |
