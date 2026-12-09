@@ -112,7 +112,7 @@
 
 
 ### قيد الحجم السحابي — ملاحظة تاريخية مستبدلة
-GZIP RFC1952 level 6 is now required in Cloud Envelope v1. The earlier one-task sparse 10,000-operation control measured 250,869 bytes, but is not a representative dataset. Revised synthetic scenarios with populated collections measure 12,925 bytes (small), 141,069 bytes (representative) and 419,585 bytes (large 10,000 operations across 40 tasks). No Ledger history is trimmed. The 1,900,000-byte cap is project policy; Android transport tests remain Gate 1B NOT RUN.
+GZIP RFC1952 level 6 is specified in Cloud Envelope v1. The earlier one-task sparse 10,000-operation control measured 250,869 bytes and remains a sparse historical control, not a representative dataset. The previously published populated-scenario values 12,925 / 141,069 / 419,585 bytes are **LEGACY HISTORICAL / NOT REPRODUCED** and are not active expected outputs. The proposed replacement `GV-SIZE-SCENARIOS-002` candidate values are 12,921 / 141,073 / 419,589 bytes (small / representative / large); the synthetic Python reference passed 24/24 clean-checkout stage byte/SHA comparisons in [Verify run 48391652175](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48391652175), artifact [16328122183](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48391652175/artifacts/16328122183). These candidate values remain **NOT COORDINATOR-APPROVED / NON-NORMATIVE** and are not application roundtrips. No Ledger history is trimmed. The 1,900,000-byte cap is project policy; Android transport tests remain Gate 1B NOT RUN.
 
 ## 6. حالة PRs والمراجعات
 

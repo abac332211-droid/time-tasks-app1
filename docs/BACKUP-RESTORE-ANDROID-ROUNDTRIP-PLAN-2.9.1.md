@@ -42,7 +42,7 @@ Per supported physical profile/device: 5 warmups, 10 measured runs. Record model
 
 ## Current results / NOT RUN
 - Independent Argon2id profile KAT calculation: PASS as a Python independent calculation only.
-- Python synthetic GZIP size reference: small 12,925 bytes; representative 141,069 bytes; large 419,585 bytes with 10,000 operations across 40 tasks and populated groups. The earlier sparse one-task 10k control remains 250,869 bytes. These are Python reference calculations, not application roundtrips.
+- Historical published Python size outputs 12,925 / 141,069 / 419,585 bytes are **LEGACY HISTORICAL / NOT REPRODUCED**. The candidate replacement `GV-SIZE-SCENARIOS-002` outputs are 12,921 / 141,073 / 419,589 bytes (small / representative / large; 10,000 Ledger operations across 40 tasks and populated groups). The candidate passed 24/24 clean-checkout Python stage byte/SHA comparisons in [Verify run 48391652175](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48391652175), artifact [16328122183](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48391652175/artifacts/16328122183). Candidate only; **NOT COORDINATOR-APPROVED / NON-NORMATIVE**. This does not constitute Node/Kotlin, Android or application roundtrip evidence. The earlier sparse one-task 10k control remains 250,869 bytes and is not representative.
 - Node v24.23.0 execution: NOT RUN (available environment Node 22.16.0).
 - JCS test suite Node/JVM: NOT RUN.
 - BC1.87 JAR checksum/signature/Gradle dependency graph: NOT RUN.
