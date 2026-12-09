@@ -1597,3 +1597,50 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### متابعة السجل
 هذا الإدخال توثيقي فقط ويأتي بعد نجاح CI على SHA الكود أعلاه؛ لا يعدّل سلوك التطبيق أو ملف APK الناتج.
 
+
+
+---
+
+## 2026-12-09 — Restore Lab pre-approval audit, manifest correction and remaining blockers
+
+### نطاق المراجعة وربط النتائج
+- تمت مراجعة PR #64 على الرأس السابق للتصحيحات الوثائقية: `e0e1e4865d59e5576a619853ac3023cb5b58d633`.
+- خط أساس فحص المصدر المنفصل: `38cf30d97056f667ebc2e9d7b64fb2934ad74044`.
+- فحوص CI الثلاثة كانت ناجحة على الرأس `e0e1e48...` نفسه:
+  - Verify: [48246944702](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944702) — Success.
+  - Dependency audit: [48246944694](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944694) — Success؛ npm audit exit 0 ولا توجد ثغرات مُبلّغ عنها.
+  - Android Build APK: [48246944777](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944777) — Success.
+- هذه النتائج تخص تحقق التطبيق الاعتيادي وDebug APK؛ لا تثبت تنفيذ Restore Lab أو نجاح Android Journal أو الاستعادة بين الأجهزة أو Cloud transport.
+
+### تصحيح Manifest وقرار أحجام البيانات
+- عند الرأس `e0e1e48...` كان PR يحتوي 29 مسارًا متغيرًا: 20 مسارًا ضمن حزمة تصميم Restore Lab التي يديرها Manifest، و9 مسارات خارج نطاق ذلك Manifest (سجل التقدم و8 مسارات مستقلة للاعتماديات/CI/مولدات Android/الاختبارات).
+- كان Manifest يسرد 19 ملفًا شقيقًا، لكن أوامر التحقق داخله ما زالت تتوقع 13 صفًا و14 ملفًا إجمالاً، كما كانت ترفض كل الملفات غير الموجودة تحت docs/. هذا التحقق لم يعد صالحًا مع نطاق PR الفعلي.
+- تم إصلاح verifier ليطابق 19 sibling blob و20 مسارًا في حزمة التصميم، ويتحقق من وجود تلك المسارات في diff دون افتراض أن PR بأكمله docs-only أو أن جميع مساراته ضمن الحزمة.
+- تم التحقق من 19/19 blob rows في Manifest السابق عند الرأس `e0e1e48...` دون أي اختلاف. كما تم تحديث صف Decision Register بعد تعديل سجل القرار.
+- صُحح D-10: الأرقام 12,925 / 141,069 / 419,585 بايت أصبحت مصنفة LEGACY HISTORICAL / NOT REPRODUCED، بينما 12,921 / 141,073 / 419,589 بايت من GV-SIZE-SCENARIOS-002 تبقى CANDIDATE وليست normative إلى أن ينجح clean-checkout replay ويعتمدها المنسق صراحةً.
+- محاولة clean checkout السابقة فشلت عند DNS قبل جلب Git objects؛ لذلك clean-checkout replay لا يزال NOT RUN. لا تُسوّى هذه الحالة مع تحقق blob أو downloaded-file workspace.
+
+### نتائج تدقيق Workstream A
+- ملف CSV يحتوي 64 حالة بحدود limit/limit+1؛ تم التحقق من 64 ID فريدًا و64 حالة NOT RUN. لم يُشغّل أي منها على parser implementation.
+- أضيفت إلى Decision Register أسئلة مفتوحة قبل Freeze: entropy سياسة عبارة المرور، إصدار/استقرار NFC عبر Node وAndroid، اختلاف bytes لضغط GZIP بين Python وNode، الاستهلاك الصارم لكل بايت من GZIP، رفض duplicate JSON keys وفرض canonical Base64، ترتيب Ledger العالمي، واعتماد parser resource limits.
+- الاختبارات السابقة المسجلة على Node v22.16.0 أظهرت أن default gunzip يقبل أعضاء متتابعة وقد يتجاهل trailing zero، وأن ضغط GZIP للمتجه نفسه لم يكن byte-identical مع Python. Node v24.23.0 وKotlin/JVM ما زالا NOT RUN؛ لا تعمم نتائج Node 22 على الإصدار المستهدف.
+- حدود parser العامة وقياسات الذاكرة الجديدة ما تزال proposals وليست normative؛ الحساب التحليلي للذاكرة ليس قياس heap/RSS ولا قياس Android.
+
+### نتائج تدقيق Workstream B
+- D-16 إلى D-26 في Decision Register هي مقترحات تصميم AI-assisted وليست قرارات منسق مقبولة ولا اختبارات.
+- أهم مسائل التصميم: التمييز بين first install وفقد Journal، أولوية Journal الأساسي على temp، صيغة AEAD/AAD/nonce للسجل المحلي، fsync للملف والمجلد والقراءة بعد الاستبدال، بوابة الكتابة BLOCKED/RELEASED، دلالات الإيصال النهائي بعد بدء الكتابة الطبيعية، القفل والتزامن لكل مسارات الكتابة، حفظ حالات ABSENT/EMPTY/NULL/INVALID/READ_ERROR، تصحيحات Field Map، وفصل حماية إعادة تشغيل Journal عن تشفيره.
+- لا توجد بعد أدلة تنفيذ على Keystore أو Journal أو localStorage durability أو rollback/cleanup أو Process Death أو reboot أو A→B أو GMS Cloud transport. لا يوجد جهاز Android فعلي متاح ضمن هذا الفحص.
+
+### الالتزامات والتغييرات المرفوعة
+- الالتزام `a3d051c179a669cb260aacdfc76d461c46b0daaa`: تصحيح D-10 للفصل بين legacy values وcandidate values.
+- الالتزام `07dc125d347c26adaf9a9e129dcf63e1686d5cea`: توسيع نطاق Manifest وإصلاح verifier وأقسام provenance.
+- الالتزام `50b37e051f0064652b0da366351158dd1264de69`: إضافة A-OPEN-01 إلى A-OPEN-07 كمسائل ما قبل Freeze، دون اعتمادها أو تنفيذها.
+- الالتزام `0c7fd297dba917372ed00eddb8d5b17bd543ba9b`: مزامنة Manifest blob row وتحديث حدود النطاق.
+- لا تعديل في main أو فرع الاستقرار، ولم يبدأ تنفيذ Restore Lab أو أي تعديل على production storage أو user data أو secrets.
+
+### القرار الحالي والخطوة التالية
+- Gate 1A: **NOT APPROVED**. القرار للمنسق وحده وعلى SHA نهائي واحد بعد معالجة/قبول الأسئلة المفتوحة.
+- Gate 1B: **BLOCKED / NOT STARTED**؛ لا تنفيذ Node/Kotlin قبل Gate 1A.
+- Production: **HOLD**.
+- تبقى BC 1.87 checksum/signature، Node v24.23/Kotlin cross-KAT، Gradle/D8/R8/minSdk، مختبر APK/sandbox، Journal durability/failure injection، الأجهزة الفعلية، A→B وGMS Cloud transport NOT RUN.
+- PR #64 يبقى OPEN / DRAFT / NOT MERGED. بناء Debug السابق ليس Release إنتاجيًا ولا Restore Lab APK.
