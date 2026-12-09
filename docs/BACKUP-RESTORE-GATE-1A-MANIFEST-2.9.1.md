@@ -35,7 +35,7 @@ The PR contains **20 changed package files**, all under `docs/`: this Manifest p
 | docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
 | docs/BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md | b402b172213cae0df4beff515ff4071ce7f84630 |
 | docs/RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md | 28d2e16e95dce944e5fe76e28ca9121c320905d1 |
-| docs/RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv | c5fa4eeefbcd9013a5f8fa710b96ae88150f6c03 |
+| docs/RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv | 608a22d6a754e21b2c03aa2cc9cdee7a8595ea46 |
 | docs/RESTORE-LAB-WORKSTREAM-A-CI-COMPARISON-2026-12-08.md | 0b5769cc7c3b53af06fba49ee5598f9c41fb2a8e |
 | docs/restore-lab/gv-size-scenarios-002-stage-manifest.json | 436c1e88a8d29bded9f9a8bf0a123a77ab622710 |
 | docs/restore-lab/materialize_gv_size_scenarios_002.py | 0d2bde13a79f89eaf8be8fa5e23b962cc01c9efa |
@@ -198,3 +198,5 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - Parser resource limits are now summarized in the Data Contract, Field Map and Golden Vectors as **PROPOSED / NOT NORMATIVE / NOT IMPLEMENTED**. Existing source-backed limits are separated from new policy proposals; all 64 boundary cases and all runtime memory measurements remain NOT RUN.
 - The Data Contract no longer presents the unreproduced 12,925 / 141,069 / 419,585-byte values as active fixture results. It identifies them as LEGACY HISTORICAL / NOT REPRODUCED and distinguishes the GV-SIZE-SCENARIOS-002 candidate values 12,921 / 141,073 / 419,589 bytes.
 - No protocol wire field, exact AAD, KDF/GZIP/AES-GCM parameter, application source, executable test, dependency, Android/Gradle configuration or production file was changed.
+
+- CSV integrity correction: boundary descriptions containing thousands separators are now correctly quoted. All 64 data rows parse as exactly seven columns, have unique test IDs, and retain the explicit NOT RUN status.
