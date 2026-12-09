@@ -154,3 +154,126 @@ jobs:
           path: time-tasks-app-2.9.0-web.zip
           if-no-files-found: error
           retention-days: 90
+
+  reproduce-size-fixture:
+    name: Reproduce 24 size-fixture stages from clean checkout
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR snapshot (helper and expected manifest)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact historical source evidence commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}
+          ref: a518a7fa273095f46e5ba617e6b54cf58cdae761
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify pinned source commit and clean checkout
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a518a7fa273095f46e5ba617e6b54cf58cdae761"
+          test -z "$(git status --porcelain)"
+          test "$(git rev-parse HEAD:docs/restore-lab/gate1a_reference.py)" = "e7dc903875ad7a95be1753aeac2cd6724087321d"
+          {
+            echo "### Clean source checkout"
+            echo "- HEAD: $(git rev-parse HEAD)"
+            echo "- Source blob: $(git rev-parse HEAD:docs/restore-lab/gate1a_reference.py)"
+            echo "- Initial worktree status: clean"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up exact Python runtime
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.5"
+
+      - name: Install pinned reference dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "argon2-cffi==25.1.0" "cryptography==46.0.4"
+          python --version
+          python -c "from importlib.metadata import version; print('argon2-cffi', version('argon2-cffi')); print('cryptography', version('cryptography'))"
+          python -c "import zlib; print('zlib compile', zlib.ZLIB_VERSION); print('zlib runtime', zlib.ZLIB_RUNTIME_VERSION)"
+
+      - name: Run reference helper against the clean source checkout
+        shell: bash
+        env:
+          GIT_DIR: ${{ github.workspace }}/source/.git
+          GIT_WORK_TREE: ${{ github.workspace }}/source
+        run: |
+          set -euo pipefail
+          helper_dir="$RUNNER_TEMP/fixture-helper"
+          output_dir="$RUNNER_TEMP/gv-size-scenarios-002"
+          mkdir -p "$helper_dir"
+          cp pr/docs/restore-lab/materialize_gv_size_scenarios_002.py "$helper_dir/"
+          cp source/docs/restore-lab/gate1a_reference.py "$helper_dir/"
+          python "$helper_dir/materialize_gv_size_scenarios_002.py" --output-dir "$output_dir" > "$RUNNER_TEMP/fixture-run.json"
+          python - <<'PY'
+          import json, os, pathlib
+          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "fixture-run.json"
+          m = json.loads(p.read_text())
+          assert m["git_head_at_execution"] == "a518a7fa273095f46e5ba617e6b54cf58cdae761", m["git_head_at_execution"]
+          assert m["git_status_at_execution"] == "", repr(m["git_status_at_execution"])
+          assert m["source_blob_sha1_local"] == "e7dc903875ad7a95be1753aeac2cd6724087321d"
+          print("Pinned source HEAD, clean Git status and source blob verified.")
+          PY
+
+      - name: Compare every generated stage with the published candidate manifest
+        shell: bash
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          expected = json.loads((root / "pr/docs/restore-lab/gv-size-scenarios-002-stage-manifest.json").read_text())
+          actual = json.loads((temp / "gv-size-scenarios-002/stage-manifest.json").read_text())
+          assert expected["source_blob_sha1"] == actual["source_blob_sha1_local"]
+          count = 0
+          for scenario in ("small", "representative", "large"):
+              e = expected["scenarios"][scenario]
+              a = actual["scenarios"][scenario]
+              assert e["finalEnvelopeBytes"] == a["finalEnvelopeBytes"], (scenario, "envelope bytes")
+              assert e["finalEnvelopeSha256"] == a["finalEnvelopeSha256"], (scenario, "envelope SHA-256")
+              assert set(e["stages"]) == set(a["stages"]), (scenario, "stage names")
+              for name, ev in e["stages"].items():
+                  av = a["stages"][name]
+                  assert ev["bytes"] == av["bytes"], (scenario, name, "bytes", ev, av)
+                  assert ev["sha256"] == av["sha256"], (scenario, name, "SHA-256", ev, av)
+                  count += 1
+          assert count == 24, count
+          summary = [
+              "### GV-SIZE-SCENARIOS-002 clean-checkout reproduction",
+              "- Source commit: `a518a7fa273095f46e5ba617e6b54cf58cdae761`",
+              "- Source blob: `e7dc903875ad7a95be1753aeac2cd6724087321d`",
+              "- Clean Git status at execution: verified",
+              "- Exact stage comparisons: **24/24 PASS**",
+              "- Scenarios: small, representative, large",
+              "- This reproduces the synthetic Python fixture only; it is not Node/Kotlin, Android, device, or Cloud transport evidence.",
+          ]
+          with (pathlib.Path(os.environ["GITHUB_STEP_SUMMARY"])).open("a") as f:
+              f.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
+          PY
+
+      - name: Upload generated stage evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: restore-lab-size-fixture-clean-checkout
+          path: ${{ runner.temp }}/gv-size-scenarios-002/
+          if-no-files-found: ignore
+          retention-days: 30

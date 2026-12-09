@@ -4,7 +4,19 @@
 
 إصدار يركز على استقرار التطبيق وحماية بيانات المستخدم، مع الحفاظ على الوظائف الحالية وتجنب إعادة كتابة المشروع أو تغيير مخطط البيانات دون ضرورة.
 
-## حالة المستودع ومصدر الإصدار — آخر تحقق في 19 نوفمبر 2026
+## الحالة الحية — 9 ديسمبر 2026
+
+- PR #64 هو مسار المراجعة الحالي: **OPEN / DRAFT / NOT MERGED**، على الفرع `codex/2026-12-07-backup-restore-design-review`، وقاعدته `codex/v2.9.1-stability` عند `291630d00b3a9f601d5a14698c6636a2646efd04`. راجع صفحة PR لمعرفة رأسه الحي بعد أي تحديث توثيقي.
+- آخر SHA اكتملت عليه فحوص التطبيق الثلاثة هو `83a3054682874e44a2d49b272d012b9c71f9f92e`. هذا الرأس توثيقي؛ سلسلة كود التطبيق لم تتغير عن `47a72eb3bc240068802c1ef8740c949e8a20ef8f`.
+- Verify [48344564972](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972): SUCCESS، 565/565، 0 فشل و0 تخطٍ؛ ومهمة مرجع Python النظيفة 24/24. Dependency Audit [48344564914](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914): SUCCESS، `npm audit exit code 0` وتقرير JSON يسجل صفر ثغرات. Android Debug Build [48344564803](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803): SUCCESS؛ Gradle/AAPT ناجحان.
+- Artifact APK: [16303374637](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803/artifacts/16303374637)، ZIP SHA-256 `3d0e73b4ec2886d306510aad05102832dcb8b3d1a840a966e721bb79a2147491`; داخله Debug APK حجمه 6,577,577 بايت وSHA-256 `ec6ae4ad7b691177fb0133df1f6c86408f720985cc60aa25d5dc56ba9db5e267`. الحزمة Debug فقط (`com.abac332211.timetasks.debug`, `2.9.0-debug`, versionCode `2009000`) وسجل البناء يقول `payload bridge not installed`؛ لا يثبت ذلك Restore Lab أو Android Backup/Restore أو Cloud round-trip.
+- PR #6 أُغلق دون دمج؛ PR #64 هو مسار المراجعة الحالي. لم يتغير `main` عن `960d5286c70f8590feddfcf5cbd107de695970d5` في هذا التحقق.
+- Restore Lab Gate 1A: **NOT APPROVED**. Gate 1B: **BLOCKED / NOT STARTED**. Production/Release: **HOLD**. نجاح CI لا يعتمد العقد ولا يجيز تنفيذ Gate 1B أو الإنتاج.
+- توجد محاولة تاريخية غير معتمدة على `codex/2026-12-07-restore-lab-isolated` عند `7f141ef25dd99aac3eed79c593b0b4044470c431`؛ فشل Workflow [47809845468](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47809845468) في فحص ZIP SHA قبل unpack، وتُركت اختبارات Node وKotlin متخطاة. لا تعد دليلاً على Gate 1B.
+
+**تنبيه تاريخي:** الأقسام التالية التي تحمل تاريخ 19 نوفمبر 2026 محفوظة كسجل تاريخي وليست وصفاً للحالة الحية. أي ذكر قديم لـPR #6 أو لحالة فرع/CI في تلك الأقسام يُقرأ في سياق تاريخه فقط.
+
+## سجل تاريخي — حالة المستودع ومصدر الإصدار في 19 نوفمبر 2026 (ليس الحالة الحية)
 
 - الفرع الافتراضي `main` ما زال على الإصدار 2.8.8، ولم يُعدّل مباشرة.
 - فرع التطوير السابق `codex/v2.9.0-stability` يحتوي على خط أساس 2.9.0، وكان متقدمًا على `main` بـ11 التزامًا عند المراجعة الأولى.
@@ -12,7 +24,7 @@
 - آخر مقارنة موثقة مع `main`: الفرع متقدم بـ70 التزامًا، ولا توجد التزامات متأخرة عن `main`. هذا لا يعني دمج PR؛ فرع العمل ما زال منفصلًا.
 - تم نقل ملفات خط الأساس اللازمة ومراجعتها على فرع 2.9.1؛ لم يُدمج فرع 2.9.0 كفرع كامل حتى لا يُستبدل ترقيع المؤقت أو التوثيق الجديد.
 - أرقام المصدر الموحدة في `package.json` و`APP_VERSION` وذاكرة Service Worker ما زالت 2.9.0. إبقاؤها كذلك مقصود إلى أن يُجمّد المرشح النهائي ثم تُرفع جميعها معًا إلى 2.9.1.
-- طلب المراجعة [PR #6](https://github.com/abac332211-droid/time-tasks-app1/pull/6) مفتوح كمسودة إلى `main`، ولم يُدمج.
+- عند لقطة 19 نوفمبر 2026 كان طلب المراجعة [PR #6](https://github.com/abac332211-droid/time-tasks-app1/pull/6) مفتوحاً كمسودة إلى `main` وغير مدمج؛ أُغلق لاحقاً دون دمج (الحالة الحية المؤكدة في 9 ديسمبر 2026).
 
 ## قواعد العمل
 

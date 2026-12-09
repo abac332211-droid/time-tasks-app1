@@ -1511,3 +1511,186 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الرابط
 سيُنشأ commit توثيقي صغير على فرع `codex/v2.9.1-stability`، دون فتح PR أو دمج أي PR في هذا التشغيل.
+
+---
+
+## 2026-12-09 — Daily run: fix nested Android backup XML regression test
+
+### الخطوة المنفذة
+- راجعت خطة الإصدار وسجل التقدم وحالة الفروع وPR #6 وPR #4 وPR #64 ومراجعته وتعليقاته وتشغيلات GitHub Actions.
+- اخترت ملاحظة P0 قابلة للإصلاح ولا تتطلب قرار سياسة بيانات أو تعديل سلوك التطبيق: اختبار Android Backup كان يبني تمثيلاً XML لجذر المستند وأبنائه المباشرين فقط، ثم يفحص أبناء العناصر المتداخلة `cloud-backup` و`device-transfer` و`cross-platform-transfer`.
+- أصلحت دالة المساعدة `xml()` في الاختبار لتبني شجرة العناصر تكرارياً. لم أغيّر مولّد سياسة النسخ أو ملفات التطبيق أو بيانات المستخدم.
+
+### الملفات والالتزام
+- `tests/android-backup-policy.test.cjs` — تعديل محدود: 2 إضافات و2 حذف في دالة قارئ XML.
+- الالتزام: [45463665829a381ed331f3b90ddcc45b803d9ae2](https://github.com/abac332211-droid/time-tasks-app1/commit/45463665829a381ed331f3b90ddcc45b803d9ae2).
+- فرع العمل: `codex/2026-12-07-backup-restore-design-review`، وهو متقدم من `codex/v2.9.1-stability` دون تأخر وقت المقارنة.
+- PR #64: [docs: define Gate 1A Backup/Restore contract and KDF ADR](https://github.com/abac332211-droid/time-tasks-app1/pull/64)؛ ما زال Open / Draft / Not merged.
+
+### الاختبارات وCI — مرتبطة بالـSHA نفسه
+- Verify PWA / regression — [run 48244016099](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016099): **PASS، 563/563، 0 فشل، 0 تخطٍ**. يؤكد سجل التشغيل أن الاختبار الخاص بتوليد قواعد النسخ المتداخلة نجح بعد إصلاح المحلّل.
+- Build APK — [run 48244016044](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016044): عند تدوين هذا السجل كان في خطوة `Build APK` بعد نجاح الاختبارات، وإعداد Java، ومزامنة Capacitor وتوليد قواعد Android؛ لا أسجل نجاح بناء أو رفع APK قبل اكتمال التشغيل.
+- Dependency audit — [run 48244016137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137): **FAIL**؛ `npm audit` أعاد exit code 1. رُفع تقرير JSON كـartifact [16255682030](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137/artifacts/16255682030). لم أغيّر الاعتماديات أو lockfile ولم أستخدم `--force`.
+- لم تُشغّل اختبارات محلية في هذه البيئة؛ نتائج 563/563 أعلاه من GitHub Actions، ومربوطة صراحةً بالـSHA المسجل.
+
+### الحالة والمراجعة
+- PR #6: مغلق وغير مدمج. PR #4: مفتوح كمسودة وغير مدمج. PR #64: مفتوح كمسودة وغير مدمج.
+- مراجعة PR #64 الظاهرة رقم 6240195630 حالتها `COMMENTED` ومن حساب مالك المستودع نفسه (`OWNER`)، وليست موافقة مستقلة أو `APPROVED`. لا أدعي وجود مراجعة خبير مستقلة.
+- تم إصلاح ملاحظة الاختبار P0 المحددة أعلاه؛ لا يعني ذلك إغلاق ملاحظة التدقيق الأمني أو قبول بوابة النسخ والاستعادة.
+- Gate 1A: **NOT APPROVED**. Gate 1B: **BLOCKED / NOT STARTED**. Production: **HOLD**.
+- تكامل Android Auto Backup الفعلي ما زال غير مكتمل: ملف payload وNative bridge ومنسق الاستعادة/بدء التشغيل واختبار Cloud Backup round-trip ليست مثبتة. مسار JSON اليدوي الحالي لا يثبت تكامل Android هذا.
+
+### القيود والخطوة التالية
+- الخطوة التالية: تثبيت نتيجة Build APK بعد اكتمالها، ثم تحليل تقرير `npm audit` وتحديد إصلاحات متوافقة مع إصدار Capacitor دون ترقية major تخمينية أو `--force`.
+- لا يبدأ تنفيذ مسار بيانات Android أو يتغير عقد النسخ قبل اعتماد المنسق للـGate 1A على SHA كامل محدد، وإتاحة اختبار أجهزة Android المطلوب.
+- لم يُعدّل `main`، ولم يُدمج أي PR، ولم يُنشر إصدار، ولم يتغير رقم الإصدار أو مفاتيح/أسرار التوقيع.
+
+### تصحيح نتيجة Build APK بعد اكتمال تشغيل CI — 2026-12-09
+
+بعد تحديث السجل أعلاه، اكتمل [Build APK run 48244016044](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016044) بنتيجة **FAIL**. وصل التشغيل إلى Gradle واجتاز اختبارات الانحدار (**563/563**) وإعداد Android وCapacitor، ثم فشل في `:app:processDebugResources` مع أخطاء AAPT:
+
+- `backup_rules.xml`: `android:domain not found`.
+- `data_extraction_rules.xml`: `android:disableIfNoEncryptionCapabilities not found` و`android:domain not found`.
+- لم يُنتج APK ولم يُرفع artifact.
+
+فحصت مولّد XML `scripts/configure-android-backup-policy.py`: يستخدم `tag(ANDROID_NS)` لتأهيل خصائص عناصر XML بالبادئة `android:`. لكن صيغة Android Auto Backup الرسمية تعرض خصائص `domain` و`path` و`requireFlags` و`disableIfNoEncryptionCapabilities` كخصائص XML غير مؤهلة (بدون `android:`)؛ انظر [Android Developers — Back up user data with Auto Backup](https://developer.android.com/identity/data/autobackup). لذلك فهذا خلل تنفيذ فعلي في مولّد سياسة Android، وليس عطل runner. كما أن helper الاختبار الحالي `attr()` يتوقع الخصائص المؤهلة، ويجب تصحيحه مع المولّد في التغيير التالي حتى لا يثبت الاختبار صيغة غير صالحة.
+
+لم أغيّر المولّد أو سياسة النسخ في هذا التشغيل: الخطوة العملية المختارة كانت إصلاح محلّل الاختبار P0 فقط. **الخطوة التالية ذات الأولوية القصوى:** إزالة namespace من خصائص قواعد XML التي تتطلبها صيغة Android، وتعديل assertions لتتحقق من أسماء الخصائص غير المؤهلة، ثم تشغيل Verify وBuild APK على SHA واحد. يبقى Android Backup غير معتمد حتى نجاح ذلك، ثم الاختبار الميداني للنسخ/الاستعادة.
+
+يبقى [Dependency audit run 48244016137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137) فاشلاً (`npm audit` exit code 1؛ artifact 16255682030). لم تُعالج التبعيات في هذه الخطوة.
+
+---
+
+## 2026-12-09 — Daily run: Capacitor 8 dependency remediation and Android Debug APK
+
+### التغيير المنفذ
+- نُقلت حزمة ترقية Capacitor التي سبق اختبارها في PR #62 إلى فرع PR #64 دون دمج PR #62 أو تعديل فرع الاستقرار أو main.
+- الإصدارات المباشرة: @capacitor/android و@capacitor/core و@capacitor/cli = 8.6.3، و@capacitor/local-notifications = 8.3.1. Node engine >=22، وoverride لـtar 8.1.3 داخل @capacitor/cli فقط.
+- أُعيد توليد package-lock.json وفق الشجرة المجربة، واعتمد Workflow بناء Android فحص SHA رأس PR الفعلي وJDK 21.
+- تم تحديث محلّلي Gradle في مولّد Stopwatch وسياسة Backup لقبول صيغة namespace = "…"؛ وأضاف الاختباران fixtures لصيغة Capacitor 8. صُححت fixtures نفسها لتحتوي أسطر Gradle حقيقية بدلاً من محارف newline حرفية.
+- أُصلح اختبار قائمة Checklist متعددة النوافذ ليستعمل await _checklistAdd() قبل فحص الحالة المحفوظة.
+
+### رأس المصدر والاختبارات
+- رأس الكود الذي اجتاز الفحوص الثلاثة: [6c7021ec3a62086ffbdd5e4f1f749d4f91024f49](https://github.com/abac332211-droid/time-tasks-app1/commit/6c7021ec3a62086ffbdd5e4f1f749d4f91024f49).
+- Verify PWA / regression — [run 48246280578](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280578): PASS، 565/565، 0 فشل، 0 تخطٍ.
+- Dependency audit — [run 48246279452](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246279452): PASS؛ npm audit exit code: 0. تقرير [artifact 16256860940](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246279452/artifacts/16256860940) فُكّ وفُحص، ويحتوي vulnerabilities: {} و0 لكل من critical/high/moderate/low.
+- Build APK — [run 48246280073](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280073): PASS؛ BUILD SUCCESSFUL، وفحوص AAPT وManifest والأذونات كلها ناجحة، ثم رُفع artifact.
+
+### تفاصيل APK — Debug فقط
+- Artifact: [time-tasks-app-apk، ID 16257076239](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280073/artifacts/16257076239).
+- اسم الملف: app-debug.apk، الحجم 6,577,577 بايت.
+- package/applicationId: com.abac332211.timetasks.debug.
+- versionName: 2.9.0-debug، versionCode: 2009000، compileSdk 36 / platform build 36.
+- تحققت خطوة CI من الأذونات: POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK، FOREGROUND_SERVICE، FOREGROUND_SERVICE_SPECIAL_USE، ومن foregroundServiceType="specialUse" وبيان subtype في Manifest.
+- SHA-256 لملف APK: b7fdd216c8e203646b28d96a7723b79ce195dd8954d56322c792585bcfc6f246.
+- SHA-256 لأرشيف artifact ZIP: 60d1cb0e4ce8942a87a08a64333ed7da5ddd89ab322ac4b6180a9cd823b4499d.
+- هذا Debug APK للاختبار؛ ليس Release إنتاجياً ولا دليلاً على توقيع الإصدار النهائي أو جاهزية النشر.
+
+### الحالة والقيود المتبقية
+- PR #64 ما زال Open / Draft / Not merged. لم يُعدّل main، ولم يُدمج PR #62 أو PR آخر.
+- رقم التطبيق في المصادر ما زال 2.9.0؛ لا tag أو Release أو Release signing أو نشر إنتاجي في هذه الخطوة.
+- Gate 1A في Restore Lab ما زالت NOT APPROVED بانتظار قرار المنسق على SHA كامل؛ Gate 1B BLOCKED / NOT STARTED؛ Production HOLD.
+- هذا البناء لا ينفذ ملف Cloud payload ولا Native Backup/Restore bridge ولا startup restore coordinator ولا Android Cloud Backup round-trip. لم تُجرَ اختبارات جهاز فعلية أو GMS cloud restore.
+- مراجعة GitHub الرسمية الموجودة على PR #64 هي COMMENTED من حساب المالك على رأس أقدم؛ لا توجد APPROVED لهذا الرأس.
+- الخطوة التالية المصرح بها: إبقاء التطبيق الإنتاجي دون تغيير إلى أن يعتمد المنسق Gate 1A صراحةً على SHA محدد؛ وبعدها فقط تبدأ أعمال Restore Lab المعزولة وفق الخطة واختبارات Gate 1B. لا تستخدم Debug APK لإثبات جاهزية النسخ/الاستعادة أو الإنتاج.
+
+### متابعة السجل
+هذا الإدخال توثيقي فقط ويأتي بعد نجاح CI على SHA الكود أعلاه؛ لا يعدّل سلوك التطبيق أو ملف APK الناتج.
+
+
+
+---
+
+## 2026-12-09 — Restore Lab pre-approval audit, manifest correction and remaining blockers
+
+### نطاق المراجعة وربط النتائج
+- تمت مراجعة PR #64 على الرأس السابق للتصحيحات الوثائقية: `e0e1e4865d59e5576a619853ac3023cb5b58d633`.
+- خط أساس فحص المصدر المنفصل: `38cf30d97056f667ebc2e9d7b64fb2934ad74044`.
+- فحوص CI الثلاثة كانت ناجحة على الرأس `e0e1e48...` نفسه:
+  - Verify: [48246944702](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944702) — Success.
+  - Dependency audit: [48246944694](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944694) — Success؛ npm audit exit 0 ولا توجد ثغرات مُبلّغ عنها.
+  - Android Build APK: [48246944777](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246944777) — Success.
+- هذه النتائج تخص تحقق التطبيق الاعتيادي وDebug APK؛ لا تثبت تنفيذ Restore Lab أو نجاح Android Journal أو الاستعادة بين الأجهزة أو Cloud transport.
+
+### تصحيح Manifest وقرار أحجام البيانات
+- عند الرأس `e0e1e48...` كان PR يحتوي 29 مسارًا متغيرًا: 20 مسارًا ضمن حزمة تصميم Restore Lab التي يديرها Manifest، و9 مسارات خارج نطاق ذلك Manifest (سجل التقدم و8 مسارات مستقلة للاعتماديات/CI/مولدات Android/الاختبارات).
+- كان Manifest يسرد 19 ملفًا شقيقًا، لكن أوامر التحقق داخله ما زالت تتوقع 13 صفًا و14 ملفًا إجمالاً، كما كانت ترفض كل الملفات غير الموجودة تحت docs/. هذا التحقق لم يعد صالحًا مع نطاق PR الفعلي.
+- تم إصلاح verifier ليطابق 19 sibling blob و20 مسارًا في حزمة التصميم، ويتحقق من وجود تلك المسارات في diff دون افتراض أن PR بأكمله docs-only أو أن جميع مساراته ضمن الحزمة.
+- تم التحقق من 19/19 blob rows في Manifest السابق عند الرأس `e0e1e48...` دون أي اختلاف. كما تم تحديث صف Decision Register بعد تعديل سجل القرار.
+- صُحح D-10: الأرقام 12,925 / 141,069 / 419,585 بايت أصبحت مصنفة LEGACY HISTORICAL / NOT REPRODUCED، بينما 12,921 / 141,073 / 419,589 بايت من GV-SIZE-SCENARIOS-002 تبقى CANDIDATE وليست normative إلى أن ينجح clean-checkout replay ويعتمدها المنسق صراحةً.
+- محاولة clean checkout السابقة فشلت عند DNS قبل جلب Git objects؛ لذلك clean-checkout replay لا يزال NOT RUN. لا تُسوّى هذه الحالة مع تحقق blob أو downloaded-file workspace.
+
+### نتائج تدقيق Workstream A
+- ملف CSV يحتوي 64 حالة بحدود limit/limit+1؛ تم التحقق من 64 ID فريدًا و64 حالة NOT RUN. لم يُشغّل أي منها على parser implementation.
+- أضيفت إلى Decision Register أسئلة مفتوحة قبل Freeze: entropy سياسة عبارة المرور، إصدار/استقرار NFC عبر Node وAndroid، اختلاف bytes لضغط GZIP بين Python وNode، الاستهلاك الصارم لكل بايت من GZIP، رفض duplicate JSON keys وفرض canonical Base64، ترتيب Ledger العالمي، واعتماد parser resource limits.
+- الاختبارات السابقة المسجلة على Node v22.16.0 أظهرت أن default gunzip يقبل أعضاء متتابعة وقد يتجاهل trailing zero، وأن ضغط GZIP للمتجه نفسه لم يكن byte-identical مع Python. Node v24.23.0 وKotlin/JVM ما زالا NOT RUN؛ لا تعمم نتائج Node 22 على الإصدار المستهدف.
+- حدود parser العامة وقياسات الذاكرة الجديدة ما تزال proposals وليست normative؛ الحساب التحليلي للذاكرة ليس قياس heap/RSS ولا قياس Android.
+
+### نتائج تدقيق Workstream B
+- D-16 إلى D-26 في Decision Register هي مقترحات تصميم AI-assisted وليست قرارات منسق مقبولة ولا اختبارات.
+- أهم مسائل التصميم: التمييز بين first install وفقد Journal، أولوية Journal الأساسي على temp، صيغة AEAD/AAD/nonce للسجل المحلي، fsync للملف والمجلد والقراءة بعد الاستبدال، بوابة الكتابة BLOCKED/RELEASED، دلالات الإيصال النهائي بعد بدء الكتابة الطبيعية، القفل والتزامن لكل مسارات الكتابة، حفظ حالات ABSENT/EMPTY/NULL/INVALID/READ_ERROR، تصحيحات Field Map، وفصل حماية إعادة تشغيل Journal عن تشفيره.
+- لا توجد بعد أدلة تنفيذ على Keystore أو Journal أو localStorage durability أو rollback/cleanup أو Process Death أو reboot أو A→B أو GMS Cloud transport. لا يوجد جهاز Android فعلي متاح ضمن هذا الفحص.
+
+### الالتزامات والتغييرات المرفوعة
+- الالتزام `a3d051c179a669cb260aacdfc76d461c46b0daaa`: تصحيح D-10 للفصل بين legacy values وcandidate values.
+- الالتزام `07dc125d347c26adaf9a9e129dcf63e1686d5cea`: توسيع نطاق Manifest وإصلاح verifier وأقسام provenance.
+- الالتزام `50b37e051f0064652b0da366351158dd1264de69`: إضافة A-OPEN-01 إلى A-OPEN-07 كمسائل ما قبل Freeze، دون اعتمادها أو تنفيذها.
+- الالتزام `0c7fd297dba917372ed00eddb8d5b17bd543ba9b`: مزامنة Manifest blob row وتحديث حدود النطاق.
+- لا تعديل في main أو فرع الاستقرار، ولم يبدأ تنفيذ Restore Lab أو أي تعديل على production storage أو user data أو secrets.
+
+### القرار الحالي والخطوة التالية
+- Gate 1A: **NOT APPROVED**. القرار للمنسق وحده وعلى SHA نهائي واحد بعد معالجة/قبول الأسئلة المفتوحة.
+- Gate 1B: **BLOCKED / NOT STARTED**؛ لا تنفيذ Node/Kotlin قبل Gate 1A.
+- Production: **HOLD**.
+- تبقى BC 1.87 checksum/signature، Node v24.23/Kotlin cross-KAT، Gradle/D8/R8/minSdk، مختبر APK/sandbox، Journal durability/failure injection، الأجهزة الفعلية، A→B وGMS Cloud transport NOT RUN.
+- PR #64 يبقى OPEN / DRAFT / NOT MERGED. بناء Debug السابق ليس Release إنتاجيًا ولا Restore Lab APK.
+
+
+---
+
+## 2026-12-09 — Exact-head CI audit and Restore Lab attempt reconciliation
+
+### Exact Git references and scope
+- PR #64 CI checkout reviewed here: `414081d86283b9cd029f644a7ff033d84a5b4158`; branch: `codex/2026-12-07-backup-restore-design-review`; base branch: `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`.
+- `414081d` is a direct child of application-source predecessor `47a72eb3bc240068802c1ef8740c949e8a20ef8f`. GitHub compare confirms one changed path only: `ROADMAP.md` (13 additions, 17 deletions). No app source, Android project, dependencies or workflow changed in that commit.
+- `main` remained at `960d5286c70f8590feddfcf5cbd107de695970d5` during this audit. PR #64 remains OPEN / DRAFT / NOT MERGED. PR #6 is CLOSED / NOT MERGED (verified from the live PR endpoint).
+- The 20-path Restore Lab design Manifest scope remains distinct from the wider PR. The Manifest blob after this documentation correction is `235f61663cc72734080137b0a2c6c539d4e0cae8`; its 19 sibling blob rows were checked at parent SHA `414081d` and matched 19/19.
+
+### CI results — exact checkout SHA `414081d`
+- Verify PWA / regression — [run 48275545464](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464): **SUCCESS**; the job log reports 565 tests, 565 pass, 0 fail, 0 skipped.
+- Clean-checkout fixture job in that Verify run: pinned source commit `a518a7fa273095f46e5ba617e6b54cf58cdae761`, reference-source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** exact stage comparisons. This is limited to the synthetic Python candidate fixture; it is not Node/Kotlin compatibility evidence and does not make the size figures normative.
+- Dependency Audit — [run 48275545515](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545515): **SUCCESS**, `npm audit exit code: 0`. The conditional enforcement step was skipped because its trigger condition (non-zero audit result) was false.
+- Android Build APK — [run 48275545611](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT reports `com.abac332211.timetasks.debug`, `2.9.0-debug`, versionCode `2009000`, compileSdk 36 and `POST_NOTIFICATIONS`.
+- Debug artifact [16270396641](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611/artifacts/16270396641): ZIP size 5,961,255 bytes; SHA-256 `a6cb02f269c4faf436b3ca13f1faa76262bb2c6109478afd956e08bae9d538e9`. It is a Debug test APK. The build log states `payload bridge not installed`; no Android restore claim follows from this APK.
+- No local tests were run during this review; all test/build results above are from the exact GitHub Actions jobs linked.
+
+### Historical Restore Lab attempt — explicitly not Gate 1B evidence
+- The separate branch `codex/2026-12-07-restore-lab-isolated` exists at `7f141ef25dd99aac3eed79c593b0b4044470c431`; it is not PR #64 and was not coordinator-authorized as Gate 1B.
+- Workflow [run 47809845468](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47809845468) failed in both `node-and-archive` and `kotlin-compile` jobs at `sha256sum -c` for `restore-lab/time-tasks-restore-lab.zip`. The failure occurred before unpacking; Node tests, capacity/XML checks, Kotlin toolchain/setup/compile and artifact uploads were skipped.
+- The archive contents remain unverified because its recorded checksum did not match. No verified Lab APK or accepted Node/Kotlin implementation evidence resulted. This failed preflight is not a Gate 1B start/pass and cannot be used to close any Gate 1B criterion.
+
+### Current gate decision
+- Gate 1A: **NOT APPROVED**; the seven A-OPEN questions and Workstream B D-16…D-26 still require coordinator disposition.
+- Gate 1B: **BLOCKED / NOT STARTED**; the historical checksum-failed attempt is recorded separately and does not authorize implementation.
+- Production / release: **HOLD**. No decision on entropy, NFC, GZIP equivalence, JSON/Base64 strictness, Ledger ordering, resource limits, Journal semantics or size-vector normativity was made by this audit.
+- This synchronization is documentation-only. No merge, no release, no main-branch change and no application behavior change.
+
+
+---
+
+## 2026-12-09 — Completion of CI for documentation head 83a3054
+
+### Exact-head status
+- Exact PR checkout SHA: `83a3054682874e44a2d49b272d012b9c71f9f92e`; PR #64 remains OPEN / DRAFT / NOT MERGED. This is a documentation synchronization; application source remains unchanged at `47a72eb3bc240068802c1ef8740c949e8a20ef8f`.
+- Verify PWA / regression — [run 48344564972](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972): **SUCCESS**; exact SHA verified, 565 tests, 565 pass, 0 fail, 0 skipped.
+- Clean-checkout fixture job: Python 3.13.5, source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** exact stage-byte/SHA matches. Artifact [16305990022](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972/artifacts/16305990022), ZIP SHA-256 `fa73b3f6db433faa0be820aa3b535b2968cef2bef68105f8101b96303e6fdb61`. This is synthetic Python reference evidence only; it does not establish Node/Kotlin or Android parity.
+- Dependency Audit — [run 48344564914](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914): **SUCCESS**, `npm audit exit code: 0`; downloaded JSON artifact [16304422620](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914/artifacts/16304422620) reports an empty vulnerabilities object and zero vulnerability counts.
+- Android Build APK — [run 48344564803](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803): **SUCCESS**, Gradle BUILD SUCCESSFUL. AAPT: `com.abac332211.timetasks.debug`, `2.9.0-debug`, versionCode `2009000`, compileSdk 36, `POST_NOTIFICATIONS`. The log explicitly says `payload bridge not installed`.
+- APK artifact [16303374637](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803/artifacts/16303374637): ZIP 5,961,253 bytes, SHA-256 `3d0e73b4ec2886d306510aad05102832dcb8b3d1a840a966e721bb79a2147491`. Independently downloaded ZIP hash matched; contained APK is 6,577,577 bytes, SHA-256 `ec6ae4ad7b691177fb0133df1f6c86408f720985cc60aa25d5dc56ba9db5e267`; APK ZIP integrity check passed.
+- No local app/Android runtime tests were run; the completed workflow evidence is from GitHub Actions. No emulator/device restore, A→B transfer or Cloud round-trip is claimed.
+
+### Decision unchanged
+- Gate 1A: **NOT APPROVED**; the seven A-OPEN questions and Workstream B D-16…D-26 remain subject to coordinator disposition.
+- Gate 1B: **BLOCKED / NOT STARTED**; the earlier historical ZIP-checksum-failed branch is not implementation acceptance.
+- Production / Release: **HOLD**. No protocol, Journal or size-vector normative decision is made by the CI results.
+- This completion note is documentation-only. No application behavior, production data, secrets, signing materials or `main` were changed.

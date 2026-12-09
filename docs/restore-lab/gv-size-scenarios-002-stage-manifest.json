@@ -1,0 +1,246 @@
+{
+  "vector_family": "GV-SIZE-SCENARIOS-002",
+  "status": "CANDIDATE_NOT_COORDINATOR_APPROVED",
+  "source_head_evidence": "a518a7fa273095f46e5ba617e6b54cf58cdae761",
+  "source_path": "docs/restore-lab/gate1a_reference.py",
+  "source_blob_sha1": "e7dc903875ad7a95be1753aeac2cd6724087321d",
+  "execution_environment": {
+    "python": "3.13.5",
+    "argon2_cffi": "25.1.0",
+    "cryptography": "46.0.4",
+    "zlib_compile": "1.3.1",
+    "zlib_runtime": "1.3.1"
+  },
+  "crypto_test_inputs": {
+    "password_nfc_utf8_hex": "526573746f72654c61622d436166c3a92d32303236",
+    "salt_hex": "000102030405060708090a0b0c0d0e0f",
+    "argon2id_key_hex": "b95ba8e9b81dd08037d8441ba89e373296f5ebd58be6c6a517c0b2b8258b45d1",
+    "aad_bytes": 342,
+    "aad_sha256": "d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce",
+    "kdf": {
+      "algorithm": "ARGON2ID",
+      "memoryKiB": 19456,
+      "parallelism": 1,
+      "saltLengthBytes": 16,
+      "timeCost": 2,
+      "version": 19
+    },
+    "compression": {
+      "algorithm": "GZIP",
+      "level": 6,
+      "maxExpansionRatio": 64,
+      "maxUncompressedBytes": 10485760
+    },
+    "cipher": {
+      "name": "AES-256-GCM",
+      "tagLengthBits": 128
+    }
+  },
+  "disclaimer": "Synthetic test-only passphrase/key/salt/nonces. Do not use for real/user data or runtime defaults. First execution was not a Clean Checkout.",
+  "scenarios": {
+    "small": {
+      "counts": {
+        "tasks": 3,
+        "operations": 120,
+        "sessions": 30,
+        "dailyLogs": 14,
+        "projects": 2,
+        "thoughts": 3,
+        "mentalInbox": 4
+      },
+      "operationKinds": {
+        "session": 113,
+        "manual_adjustment": 7
+      },
+      "operationSources": {
+        "measured": 97,
+        "user_adjusted": 16,
+        "manual_adjustment": 7
+      },
+      "uniqueLedgerTimestamps": 120,
+      "payloadBytes": 77988,
+      "payloadSha256WithoutSelfMember": "5f17145f9a50c501feacbc41d9a79e423418cfe64b981980538cd7925e8a4d6e",
+      "gzipBytes": 9294,
+      "gzipSha256": "890be8a710898bc19836ae7544269aad70bb2c54e06338401848d16c9997bf1f",
+      "gzipExpansionRatio": 8.39122,
+      "nonceHex": "a0a1a2a3a4a5a6a7a8a9aaab",
+      "ciphertextBytes": 9294,
+      "tagHex": "ad14a8e06471cb2a0be69c2e6ee6675f",
+      "ciphertextPlusTagBytes": 9310,
+      "ciphertextPlusTagSha256": "5ca274e886ac2bdfb822b409a677358f85b2c01ad50e599081588ca151a69516",
+      "base64Characters": 12416,
+      "finalEnvelopeBytes": 12921,
+      "finalEnvelopeSha256": "88108b97c63b45a2c84927674ae4bdf85f8c3d2b52d490bd7c440171224c6837",
+      "stages": {
+        "payload.jcs.json": {
+          "bytes": 77988,
+          "sha256": "01075298254d773f9607707f8875a15e66678653fb74e9c96200b398f76d59f7"
+        },
+        "gzip.member.gz": {
+          "bytes": 9294,
+          "sha256": "890be8a710898bc19836ae7544269aad70bb2c54e06338401848d16c9997bf1f"
+        },
+        "ciphertext.bin": {
+          "bytes": 9294,
+          "sha256": "ddadb78655008b57f658dcc1150ff774356d26875df643a61ad3c1df86792c55"
+        },
+        "tag.bin": {
+          "bytes": 16,
+          "sha256": "6cd8234682c0585baa6385b114db87aae71b31ee718830a91c9409db8ce7efd3"
+        },
+        "ciphertext-and-tag.bin": {
+          "bytes": 9310,
+          "sha256": "5ca274e886ac2bdfb822b409a677358f85b2c01ad50e599081588ca151a69516"
+        },
+        "ciphertext-and-tag.base64.txt": {
+          "bytes": 12416,
+          "sha256": "b2e68e0efeba75c69907f801c00898765f57ec7b3a8fc3b4cd7ca6addda533b2"
+        },
+        "envelope.canonical.json": {
+          "bytes": 12921,
+          "sha256": "88108b97c63b45a2c84927674ae4bdf85f8c3d2b52d490bd7c440171224c6837"
+        },
+        "aad.canonical.json": {
+          "bytes": 342,
+          "sha256": "d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce"
+        }
+      }
+    },
+    "representative": {
+      "counts": {
+        "tasks": 12,
+        "operations": 2500,
+        "sessions": 240,
+        "dailyLogs": 180,
+        "projects": 12,
+        "thoughts": 25,
+        "mentalInbox": 25
+      },
+      "operationKinds": {
+        "session": 2353,
+        "manual_adjustment": 147
+      },
+      "operationSources": {
+        "measured": 2017,
+        "user_adjusted": 336,
+        "manual_adjustment": 147
+      },
+      "uniqueLedgerTimestamps": 2500,
+      "payloadBytes": 1139226,
+      "payloadSha256WithoutSelfMember": "384a64264593e68167923282bbbb4c0966cd83e7060f92d151b02fbeb3d9dabf",
+      "gzipBytes": 105408,
+      "gzipSha256": "15752c3cad7e379bb9dc0411f99c7fec3cf49d3cb46bab67afaeee2d7c6a4b35",
+      "gzipExpansionRatio": 10.807776,
+      "nonceHex": "b0b1b2b3b4b5b6b7b8b9babb",
+      "ciphertextBytes": 105408,
+      "tagHex": "d58fd02979dad91002bca01e7835efac",
+      "ciphertextPlusTagBytes": 105424,
+      "ciphertextPlusTagSha256": "062646f8ea2be54aa35629db1fad27bf93efb7b92f30ff2a3f08f089751f465f",
+      "base64Characters": 140568,
+      "finalEnvelopeBytes": 141073,
+      "finalEnvelopeSha256": "fffa0b9e8d6a0cc949f38a6342807518f82cefd998e1bb6030340421d262334a",
+      "stages": {
+        "payload.jcs.json": {
+          "bytes": 1139226,
+          "sha256": "3c384fbe815a729992a349807debf15f29712451bb18f3d6b1dc38e4affa1e11"
+        },
+        "gzip.member.gz": {
+          "bytes": 105408,
+          "sha256": "15752c3cad7e379bb9dc0411f99c7fec3cf49d3cb46bab67afaeee2d7c6a4b35"
+        },
+        "ciphertext.bin": {
+          "bytes": 105408,
+          "sha256": "cf4b21f474bd1c26f33ed38abc4d6aacd5f4328a7d3f19111a4f11374ff556cd"
+        },
+        "tag.bin": {
+          "bytes": 16,
+          "sha256": "1338ebdd486371292a829902d92d204d253479b463f047297fd9daf4e6314925"
+        },
+        "ciphertext-and-tag.bin": {
+          "bytes": 105424,
+          "sha256": "062646f8ea2be54aa35629db1fad27bf93efb7b92f30ff2a3f08f089751f465f"
+        },
+        "ciphertext-and-tag.base64.txt": {
+          "bytes": 140568,
+          "sha256": "59fc51aaddae044645520e4eaa08dc3657187e9fa852ab02901faa6026b38bbb"
+        },
+        "envelope.canonical.json": {
+          "bytes": 141073,
+          "sha256": "fffa0b9e8d6a0cc949f38a6342807518f82cefd998e1bb6030340421d262334a"
+        },
+        "aad.canonical.json": {
+          "bytes": 342,
+          "sha256": "d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce"
+        }
+      }
+    },
+    "large": {
+      "counts": {
+        "tasks": 40,
+        "operations": 10000,
+        "sessions": 500,
+        "dailyLogs": 365,
+        "projects": 30,
+        "thoughts": 50,
+        "mentalInbox": 50
+      },
+      "operationKinds": {
+        "session": 9414,
+        "manual_adjustment": 586
+      },
+      "operationSources": {
+        "measured": 8070,
+        "user_adjusted": 1344,
+        "manual_adjustment": 586
+      },
+      "uniqueLedgerTimestamps": 10000,
+      "payloadBytes": 3895014,
+      "payloadSha256WithoutSelfMember": "f6cfe38c87c67af05129815312468f204e41da39a2b92cf2f81443fde73a6e75",
+      "gzipBytes": 314296,
+      "gzipSha256": "30bd9960ccf13bb3e89b1ee6abc3e4cae14718597824fef0f37297b379d4787d",
+      "gzipExpansionRatio": 12.392821,
+      "nonceHex": "c0c1c2c3c4c5c6c7c8c9cacb",
+      "ciphertextBytes": 314296,
+      "tagHex": "79d321ddf105ef30294770c976b504d1",
+      "ciphertextPlusTagBytes": 314312,
+      "ciphertextPlusTagSha256": "94fb874fc342bf3c19c9f71d71acabe6f9342b997132b66c58db7f2f6c95b1a0",
+      "base64Characters": 419084,
+      "finalEnvelopeBytes": 419589,
+      "finalEnvelopeSha256": "73e766508d4b783951ae0448336009757f38f33b92ba5144ff74d5137738621d",
+      "stages": {
+        "payload.jcs.json": {
+          "bytes": 3895014,
+          "sha256": "be483f08d6835b5d8452ea5a5c5a72b88b3e60ca02e9e9d5ce4bc5c4ee6957e6"
+        },
+        "gzip.member.gz": {
+          "bytes": 314296,
+          "sha256": "30bd9960ccf13bb3e89b1ee6abc3e4cae14718597824fef0f37297b379d4787d"
+        },
+        "ciphertext.bin": {
+          "bytes": 314296,
+          "sha256": "da8953e24c66127d8a3c48be90af7ad7d34463f71fdaebf5636707cc8f6caf50"
+        },
+        "tag.bin": {
+          "bytes": 16,
+          "sha256": "c8922834f0c8451b63f93c9a333cc66cf21d511f6048712652436980e00dda63"
+        },
+        "ciphertext-and-tag.bin": {
+          "bytes": 314312,
+          "sha256": "94fb874fc342bf3c19c9f71d71acabe6f9342b997132b66c58db7f2f6c95b1a0"
+        },
+        "ciphertext-and-tag.base64.txt": {
+          "bytes": 419084,
+          "sha256": "bdc2d9e4d2c66918c0feef2840a553ff9e60184538e568fc18fb87bfbdd7e083"
+        },
+        "envelope.canonical.json": {
+          "bytes": 419589,
+          "sha256": "73e766508d4b783951ae0448336009757f38f33b92ba5144ff74d5137738621d"
+        },
+        "aad.canonical.json": {
+          "bytes": 342,
+          "sha256": "d17897ec12a7182649736aa023c909fd4e00b1c0df1728718dd7bcba435afcce"
+        }
+      }
+    }
+  }
+}

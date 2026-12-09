@@ -1,0 +1,74 @@
+# GV-FULL-PIPELINE-001 — deterministic Cloud Envelope v1 vector
+
+Status: Gate 1A independent reference vector; synthetic only. Expected values were calculated with Python 3.13.5, argon2-cffi 25.1.0 and cryptography 46.0.4, independently of Node/Kotlin. No Node or Kotlin result is represented here.
+
+## Fixed input and parameters
+
+Pipeline: passphrase NFC → Argon2id → canonical payload bytes → GZIP → AES-256-GCM → Base64 → canonical envelope.
+
+- Passphrase input (contains e + U+0301): `RestoreLab-Golden-Café-2026`
+- NFC passphrase: `RestoreLab-Golden-Café-2026`
+- NFC UTF-8 hex: `526573746f72654c61622d476f6c64656e2d436166c3a92d32303236`
+- Argon2id: v=19, memoryKiB=19456, timeCost=2, parallelism=1, output=32 bytes
+- Salt hex: `000102030405060708090a0b0c0d0e0f` (16 bytes)
+- Nonce hex: `303132333435363738393a3b` (12 bytes)
+- AES-256-GCM tag: 128 bits
+- GZIP: RFC1952 level 6, mtime=0, exactly one member, OS header byte 255
+- AAD is exact compact JCS UTF-8, with no BOM, whitespace or trailing newline:
+
+```json
+{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"compression":{"algorithm":"GZIP","level":6,"maxExpansionRatio":64,"maxUncompressedBytes":10485760},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"saltLengthBytes":16,"timeCost":2,"version":19}}
+```
+
+## Synthetic payload
+
+The payload is a small, all-groups fixture: one task, one time-credit session operation (opening balance 0 seconds, target 2 seconds), one daily log, one project, one thought, one mental-inbox item, one legacy focus session, plus settings, stopped focusTimer, focusSettings and notifications. It contains no real user data. All operation IDs and timestamps are fixed. The payload is RFC 8785-style canonical UTF-8 using the fixture's ASCII keys and integer values.
+
+- Payload bytes including `payloadSha256`: **2,536**
+- `payloadSha256` (computed over canonical payload before adding the hash member): `9dd74cd45d352ff08ae2405aff6106bba1be35601f05b46bb078184a38fcd010`
+- SHA-256 of the final canonical payload bytes including the hash member: `5d87df297e7cfc5388811af84c92d0f63f27ab68b76cf6eeb438b756abed24ab`
+
+## Expected bytes and digests
+
+| Stage | Expected bytes | SHA-256 |
+|---|---:|---|
+| Argon2id key | 32 | `588ae2abb19699b7d1efffde2452f215349d407f75f656fdf7059ec5912a70dd` |
+| Canonical payload | 2,536 | `5d87df297e7cfc5388811af84c92d0f63f27ab68b76cf6eeb438b756abed24ab` |
+| GZIP member | 1,065 | `d27133bfdab04f7a537362d52562d55471ed3e432c6c1b54ddb698d0250f6139` |
+| AES-GCM ciphertext || tag | 1,081 | `a2f3ec75c6806ac77d32d1a7f472fa241d36a952c21b06639117442df15676c7` |
+| Base64(ciphertext || tag) | 1,444 characters | Included in the envelope below |
+| Canonical outer envelope | 1,949 | `d855d6e22103d40fe1856b8e0095535db4fa46272c44430f170a7401f5d81657` |
+
+Argon2id output key hex:
+`588ae2abb19699b7d1efffde2452f215349d407f75f656fdf7059ec5912a70dd`
+
+Ciphertext||tag Base64:
+```
+/uo1JMbAYA/j/ZE+bBmHNzC1b0Q/H/GAAiItzwfGngTwhbkrurTToAEjQvdv2PMN92NOq+8a0fkoRfoGH2Y6siL+AbMIdF9rFIHw0ortF4gvzKiuuaXZ3OpqN8WJ8oGOz6spoT5NWpZyd+tveug2lk7Hzh/dWW59b9fwZWe9tA6fwAxlp8v5y+8MW7EVxn4mz1ClLEtdGavPUcTCQTi+nojaK+kHiqIcre1ZM//PCMvVYoxV3A+yZq2SP1jyHh2xpugfKD1S3EsI6X7/nPYtzP3kRZOZ0eSoutKxVG0s1Gt0X+jciKuGRwTZfnjsJoawNOiqlKjLErBofkbJwp/VykNXiwDn1rdRFoMcJ6enxksqT7iJSSL8SSjCBxxBKD1BCBylG0vU1RGTDBHwSSG0GC0PvBhZu/rAuRh2VaCNRV4VCt+MbnQKoLbPsYDlbihpvW3DfypqLu1sneB2Ue2z91VfcOQWFZ7+jZu+EJobxveYeuLgjKkjTv07C7yG3gWidph4rFUwd/dRBivti57UsbTqV6YV91OfVBw7BiXb25GLYq+7IGLgJJy0hNb/j9m6HFVLTPXwo9RfzSJDKPlyZfBhUc9wZ2H/uC09sassk+O9syUz6R88YOWahBYwbFeQGwpTVRrdp0WT3FFOIlWz75MwsmJB3C7pu1nOFd81E1S/ZNSSo3HX3R34Cy9OYqW0bvgp+0g9dYzRCg7q1qsUot9GqtJE9ocKKQf44mX0hjpzVxxSQe3tkPPlg/ntF+7vF3Z0baw/gIryu0auAzC4h7oU7aC8k1ciUr/vuW6sPE0oPPpzdKQlt3DDw+4gr9mb1BndutHrQf21b6NGQiz7OkeFxYHW5936MhWajR2wZ2YFEHIY9b+4bNS9o07H7pFcotLQbvZfX/vIx4bvge1mqV0j0z64pJz4eE58LkGogOgUXku7kBxFTPZCXGHUMRBhKZU5l1/CN1K4FgIooHzYBCuaPW9/YJPoo6N/9yORKJvNO7kFR47xepkpfrNoTRxoCrCXZE+b1kdX2XyfGhLBtW0UzdHRMorrvEHFae0ks5Gehn+jKwZo7u2fBA+et9LznCPJl1Ug4JllE9tGgI1ewh7TbPuJsUoT2DuN7bwI63OvDT6pmLg1XJPi3SQbpb7jvH/V+QqykR7XSRKZZ9VqDSISvJsykw4UxoRK0Ad5l4jnUKRtEs8hMJ065W/qMFbSkmlKmYvKe29C2odvxZTnwlmaaHv8B1YevwBUzBfF9hy13KE5DPdeQhdiLTjCkBOdJ70/rz/nzdTxMZsBTbiOeeJZn22lDp+KRAzqQydu75Jsu2a86Ew3ST57EQViFS8gAZSV9d4KOAwBC19peJSQE6lcXYLM6oo+793Ll7CA6b9LNuiYQ40SkNuPPMMAbrYloHa9H4VYL2HzEzOQJeZ0OeeKrO1+nF55uQ==
+```
+
+Canonical envelope UTF-8:
+```json
+{"cipher":{"name":"AES-256-GCM","tagLengthBits":128},"ciphertext":"/uo1JMbAYA/j/ZE+bBmHNzC1b0Q/H/GAAiItzwfGngTwhbkrurTToAEjQvdv2PMN92NOq+8a0fkoRfoGH2Y6siL+AbMIdF9rFIHw0ortF4gvzKiuuaXZ3OpqN8WJ8oGOz6spoT5NWpZyd+tveug2lk7Hzh/dWW59b9fwZWe9tA6fwAxlp8v5y+8MW7EVxn4mz1ClLEtdGavPUcTCQTi+nojaK+kHiqIcre1ZM//PCMvVYoxV3A+yZq2SP1jyHh2xpugfKD1S3EsI6X7/nPYtzP3kRZOZ0eSoutKxVG0s1Gt0X+jciKuGRwTZfnjsJoawNOiqlKjLErBofkbJwp/VykNXiwDn1rdRFoMcJ6enxksqT7iJSSL8SSjCBxxBKD1BCBylG0vU1RGTDBHwSSG0GC0PvBhZu/rAuRh2VaCNRV4VCt+MbnQKoLbPsYDlbihpvW3DfypqLu1sneB2Ue2z91VfcOQWFZ7+jZu+EJobxveYeuLgjKkjTv07C7yG3gWidph4rFUwd/dRBivti57UsbTqV6YV91OfVBw7BiXb25GLYq+7IGLgJJy0hNb/j9m6HFVLTPXwo9RfzSJDKPlyZfBhUc9wZ2H/uC09sassk+O9syUz6R88YOWahBYwbFeQGwpTVRrdp0WT3FFOIlWz75MwsmJB3C7pu1nOFd81E1S/ZNSSo3HX3R34Cy9OYqW0bvgp+0g9dYzRCg7q1qsUot9GqtJE9ocKKQf44mX0hjpzVxxSQe3tkPPlg/ntF+7vF3Z0baw/gIryu0auAzC4h7oU7aC8k1ciUr/vuW6sPE0oPPpzdKQlt3DDw+4gr9mb1BndutHrQf21b6NGQiz7OkeFxYHW5936MhWajR2wZ2YFEHIY9b+4bNS9o07H7pFcotLQbvZfX/vIx4bvge1mqV0j0z64pJz4eE58LkGogOgUXku7kBxFTPZCXGHUMRBhKZU5l1/CN1K4FgIooHzYBCuaPW9/YJPoo6N/9yORKJvNO7kFR47xepkpfrNoTRxoCrCXZE+b1kdX2XyfGhLBtW0UzdHRMorrvEHFae0ks5Gehn+jKwZo7u2fBA+et9LznCPJl1Ug4JllE9tGgI1ewh7TbPuJsUoT2DuN7bwI63OvDT6pmLg1XJPi3SQbpb7jvH/V+QqykR7XSRKZZ9VqDSISvJsykw4UxoRK0Ad5l4jnUKRtEs8hMJ065W/qMFbSkmlKmYvKe29C2odvxZTnwlmaaHv8B1YevwBUzBfF9hy13KE5DPdeQhdiLTjCkBOdJ70/rz/nzdTxMZsBTbiOeeJZn22lDp+KRAzqQydu75Jsu2a86Ew3ST57EQViFS8gAZSV9d4KOAwBC19peJSQE6lcXYLM6oo+793Ll7CA6b9LNuiYQ40SkNuPPMMAbrYloHa9H4VYL2HzEzOQJeZ0OeeKrO1+nF55uQ==","ciphertextSha256":"a2f3ec75c6806ac77d32d1a7f472fa241d36a952c21b06639117442df15676c7","compression":{"algorithm":"GZIP","level":6,"maxExpansionRatio":64,"maxUncompressedBytes":10485760},"envelopeVersion":1,"format":"com.abac332211.timetasks.android-cloud-backup","kdf":{"algorithm":"ARGON2ID","memoryKiB":19456,"parallelism":1,"saltLengthBytes":16,"timeCost":2,"version":19},"nonce":"MDEyMzQ1Njc4OTo7","salt":"AAECAwQFBgcICQoLDA0ODw=="}
+```
+
+## Reproduction and interpretation
+
+Use Python 3.13.5, `argon2-cffi==25.1.0`, `cryptography==46.0.4`. Derive the key from NFC UTF-8 and the fixed salt; verify the payload hash before adding `payloadSha256`; GZIP with level 6, mtime=0 and OS byte 255; authenticate/encrypt the GZIP member using the fixed AAD and nonce; Base64 encode ciphertext||tag; serialize the outer envelope using compact key-sorted UTF-8.
+
+This vector is a deterministic known-answer test. Production exports use fresh random salt and nonce; two independent exports are **not expected to have identical ciphertext or envelope bytes**. Interoperability compares successful decrypt/verify and exact canonical payload bytes/hash, not ciphertext equality.
+
+Node↔Kotlin tests in both directions remain Gate 1B and are NOT RUN.
+
+
+## Exact intermediate byte strings (Base64)
+
+Canonical payload UTF-8, including the `payloadSha256` member (2,536 bytes):
+```
+eyJhcHBWZXJzaW9uIjoiMi45LjAiLCJiYWNrdXAiOnsiYXBwVmVyc2lvbiI6IjIuOS4wIiwiYmFja3VwRm9ybWF0VmVyc2lvbiI6MiwiZGF0YSI6eyJjcmVkaXRPcGVyYXRpb25zIjpbeyJjcmVhdGVkQXQiOiIyMDI2LTEyLTA3VDAwOjAwOjAxLjAwMFoiLCJjcmVkaXRlZFNlY29uZHMiOjIsImtpbmQiOiJzZXNzaW9uIiwibWVhc3VyZWRTZWNvbmRzIjoyLCJvcGVyYXRpb25JZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInByZXZpb3VzU2Vjb25kcyI6MCwicmVjb3JkVmVyc2lvbiI6MSwicmV2aXNpb24iOjEsInNlc3Npb25JZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInNvdXJjZSI6Im1lYXN1cmVkIiwidGFyZ2V0U2Vjb25kcyI6MiwidGFza0lkIjoxfV0sImRhaWx5TG9ncyI6W3siYnVmZmVyVXNlZCI6Im5vbmUiLCJjb250cm9sIjozLCJjcmVhdGVkQXQiOjE3OTY2MDE2MDAwMDAsImRhdGUiOiIyMDI2LTEyLTA3IiwiZGlzdHJhY3Rpb25zIjoxLCJlbmVyZ3kiOiLZhdix2KrZgdi5IiwiZXhlY3V0aW9uIjo0LCJtZW50YWxOZXh0IjoiY29udGludWUiLCJtZW50YWxUYXNrIjoicmV2aWV3Iiwid2VsbGJlaW5nIjo1fV0sImZvY3VzU2Vzc2lvbnMiOlt7ImNsb2NrQWRqdXN0ZWQiOmZhbHNlLCJjb21wbGV0ZWQiOnRydWUsImR1cmF0aW9uU2VjIjoyLCJlbmRlZEF0IjoiMjAyNi0xMi0wN1QwMDowMDowMi4wMDBaIiwiaWQiOjEsIm1vZGUiOiJwb21vZG9ybyIsInBoYXNlIjoid29yayIsInJlY29yZFZlcnNpb24iOjEsInN0YXJ0ZWRBdCI6IjIwMjYtMTItMDdUMDA6MDA6MDAuMDAwWiIsInRhc2tJZCI6MSwidGFza05hbWUiOiJTeW50aGV0aWMgS0FUIHRhc2sifV0sImZvY3VzU2V0dGluZ3MiOnsibG9uZ01pbiI6MTUsInNob3J0TWluIjo1LCJ3b3JrTWluIjoyNX0sImZvY3VzVGltZXIiOnsiYXdhaXRpbmdDb25maXJtYXRpb24iOmZhbHNlLCJiYXNlRWxhcHNlZCI6MCwiY2xvY2tBZGp1c3RlZCI6ZmFsc2UsImN5Y2xlUG9zaXRpb24iOjAsImVsYXBzZWRSZW1haW5kZXJNcyI6MCwibW9kZSI6InN0b3B3YXRjaCIsInBlbmRpbmdQaGFzZUVuZGVkQXQiOm51bGwsInBoYXNlIjoid29yayIsInJ1bm5pbmciOmZhbHNlLCJzZXNzaW9uU3RhcnRBdCI6bnVsbCwic3RhcnRlZEF0IjpudWxsLCJ0YXNrSWQiOm51bGx9LCJtZW50YWxJbmJveCI6W3siY29udmVydGVkVGFza0lkIjoxLCJjcmVhdGVkQXQiOiIyMDI2LTEyLTA3VDAwOjAwOjAwLjAwMFoiLCJpZCI6MSwibmV4dCI6Im5leHQiLCJyZXNvbHZlZEF0IjpudWxsLCJ0ZXh0Ijoic3ludGhldGljIGluYm94In1dLCJub3RpZmljYXRpb25zIjp7ImVuYWJsZWQiOnRydWV9LCJwcm9qZWN0cyI6W3siY29tcGxldGVkQXQiOm51bGwsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDdUMDA6MDA6MDAuMDAwWiIsImRlc2NyaXB0aW9uIjoic3ludGhldGljIiwiaWQiOjEsIm5hbWUiOiJQcm9qZWN0IEtBVCIsInN0YXR1cyI6ImFjdGl2ZSIsInRhcmdldERhdGUiOiIyMDI3LTAxLTAxIiwidXBkYXRlZEF0IjpudWxsfV0sInNldHRpbmdzIjp7ImRhcmtNb2RlIjpmYWxzZSwiZmlyc3RVc2VEYXRlIjoiMjAyNi0wMS0wMSIsImxhc3RSZWN1cnJpbmdEYXRlcyI6e30sImxhc3RUYXNrSWQiOjEsIm9wZXJhdGlvbmFsRGF5U3RhcnQiOjQsInRoZW1lTW9kZSI6InN5c3RlbSJ9LCJ0YXNrcyI6W3siYWN0dWFsIjowLCJhY3R1YWxTZWNvbmRzIjoyLCJjaGVja2xpc3QiOlt7ImRvbmUiOnRydWUsInRleHQiOiJjaGVjayJ9XSwiY29tcGxldGVkQXQiOiIyMDI2LTEyLTA3VDAwOjAwOjAwIiwiY3JlYXRlZEF0IjoxNzk2NjAxNjAwMDAwLCJjcmVkaXRSZXZpc2lvbiI6MSwiY3JlZGl0U2NoZW1hVmVyc2lvbiI6MSwiZXhwZWN0ZWQiOjEsImlkIjoxLCJsYXN0Q3JlZGl0T3BlcmF0aW9uSWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJuYW1lIjoiU3ludGhldGljIEtBVCB0YXNrIiwicGxhbm5lZERhdGUiOiIyMDI2LTEyLTA3IiwicGxhbm5lZFRpbWUiOiIwOTowMCIsInByaW9yaXR5IjoiaGlnaCIsInByb2plY3RJZCI6MSwicmVjdXJyZW5jZSI6bnVsbCwic3RhdHVzIjoiZG9uZSIsInRhZ3MiOlsic3ludGhldGljIl0sInR5cGUiOiLZhdi52LHZgdmK2KkifV0sInRob3VnaHRzIjpbeyJjcmVhdGVkQXQiOiIyMDI2LTEyLTA3VDAwOjAwOjAwLjAwMFoiLCJpZCI6MSwidGV4dCI6InN5bnRoZXRpYyB0aG91Z2h0In1dfSwiZXhwb3J0ZWRBdCI6IjIwMjYtMTItMDdUMDA6MDA6MDAiLCJzY2hlbWFWZXJzaW9uIjoyfSwiYmFja3VwSWQiOiIxMjNlNDU2Ny1lODliLTQyZDMtYTQ1Ni1hNDU2LTQyNjYxNDE3NDAwMCIsImNyZWF0ZWRBdCI6IjIwMjYtMTItMDdUMDA6MDA6MDAuMDAwWiIsInBheWxvYWRTY2hlbWFWZXJzaW9uIjoxLCJwYXlsb2FkU2hhMjU2IjoiOWRkNzRjZDQ1ZDM1MmZmMDhhZTI0MDVhZmY2MTA2YmJhMWJlMzU2MDFmMDViNDZiYjA3ODE4NGEzOGZjZDAxMCIsInNvdXJjZSI6ImFuZHJvaWQtY2xvdWQtYmFja3VwIiwic3RvcmFnZVNjaGVtYVZlcnNpb24iOjJ9
+```
+
+GZIP member bytes (1,065 bytes):
+```
+H4sIAAAAAAAA/5VWzW4bNxB+lYBny+Cufq2bEadA0Do1bLeHBD1wl7MSI4pckFzbgqFDDr30TdpbjnkT+206Q+7KK//BEQyZHJIznO/7ZqhbJur6T3BeWcPmLD88OuTsgBWiXDU1m9++tvyLdWsRdqv5AZMiCDpUOpAq/F6DEwHXPJt/iUYRQB4HcsTzySDLB3x6yfmc/rJDzvln9J3OgryA0hrpo9+VMhJPefAx1AFbg/CN299ku3AfaS9vP4P4NaKvWTdtPxk6qh1cKdv4nSN+wByOndzllZHlSu0m7S1+Joq3jSsB93f3RlsQbgGhn0AQfkVes+1fBKXSm9/sImFXNFUF7g8PFNRYAwSUNcFZzebDgz622fRoMuHZJAaPlMAe4HhSKh+cKFtqMCUw4BYb3Hb/9933u//uv939wG1wA2UTYtojgtwEoT/BDfFHsZVpgHX2S7w72gkouEbrNWhdgDILNh9TOpUtCeSIXCsHbcvVsfza+EBZVUJ7oKTWtYZoCa5Bg2wSqQhUBAmMfFFDeachJWNaaysp99riwDpLdC+FJ9O1dSv2HNMeaXlZpLwLsKMqDT+JNXm92JiwhKDKd78eX76jBdbLPSBiROct09YsThUFHGPEpXUhznBC94rjfLxtD16qNbhYiddCkYv31lSKKi/eucWtwLw+aFFHhSDtL6C7KTWcWa/SWdwH6cw5rAXWGLjTVAItcj7Y+lqEcknQIfIY/YwQ/NCRYBqtn6LaGBOZb6O2BXNB0D4c6iGdDB2mNNt2uvpoCnuT9GLNFdCJywfsX28p/JEcTNJu/Efce6uv9i6Q1v2ORRWDE4XGBlWpsutmtyhDUehOpVvqI/YrlKGVdifiB99vvKkEXzpVJ3oebtLLISntLIUjnbEIZWgwNKOavoJdcznZ1f50wLNBbEVNLUXvZpSc70lTChRgJL8lD6XmAzaek14f6Xxp4cM59gjn8DhtIBfbZO+xtGvMQp+ITZRB7CiY2xpOW6VtUKhrtk0ySDBiNo3QUY9p2G+W5RLKlcZGFrdKaoltx2hpjBsieXt0PIc+e62BpvfovP8CJNMFRliLfvOAmxpJgZR1Sxhh8X7/OfyZl8O82FlQc1oYA/LkmQ7fLlHvoFhHKcnaKetUoEa/VItY1ElHLVEucgmGnqpdkSZlyfTmBBEfpJ4yEd+wqSG9HT/uvt9/u//n7t+Ie1jaZrEMb3n9H5fqk1JsfaHfbcTZvtalqST2ycm33Y+WCH6WD2E0nkwHMDsqBqNcDgcC5ziaTLJRNiU62JuLthYbbYV8qoduYSny8QR9HEk5HZVyNJbDcV5VfCYgH/GxqKpJxidFIbIChmPUXsXHxQgNfDrLZiMxnFWl5Bnv/5IQRjqr5AAbfSMH7e81Isw6sYCLx+n/D3ZMBVHoCQAA
+```
