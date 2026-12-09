@@ -1511,3 +1511,37 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الرابط
 سيُنشأ commit توثيقي صغير على فرع `codex/v2.9.1-stability`، دون فتح PR أو دمج أي PR في هذا التشغيل.
+
+---
+
+## 2026-12-09 — Daily run: fix nested Android backup XML regression test
+
+### الخطوة المنفذة
+- راجعت خطة الإصدار وسجل التقدم وحالة الفروع وPR #6 وPR #4 وPR #64 ومراجعته وتعليقاته وتشغيلات GitHub Actions.
+- اخترت ملاحظة P0 قابلة للإصلاح ولا تتطلب قرار سياسة بيانات أو تعديل سلوك التطبيق: اختبار Android Backup كان يبني تمثيلاً XML لجذر المستند وأبنائه المباشرين فقط، ثم يفحص أبناء العناصر المتداخلة `cloud-backup` و`device-transfer` و`cross-platform-transfer`.
+- أصلحت دالة المساعدة `xml()` في الاختبار لتبني شجرة العناصر تكرارياً. لم أغيّر مولّد سياسة النسخ أو ملفات التطبيق أو بيانات المستخدم.
+
+### الملفات والالتزام
+- `tests/android-backup-policy.test.cjs` — تعديل محدود: 2 إضافات و2 حذف في دالة قارئ XML.
+- الالتزام: [45463665829a381ed331f3b90ddcc45b803d9ae2](https://github.com/abac332211-droid/time-tasks-app1/commit/45463665829a381ed331f3b90ddcc45b803d9ae2).
+- فرع العمل: `codex/2026-12-07-backup-restore-design-review`، وهو متقدم من `codex/v2.9.1-stability` دون تأخر وقت المقارنة.
+- PR #64: [docs: define Gate 1A Backup/Restore contract and KDF ADR](https://github.com/abac332211-droid/time-tasks-app1/pull/64)؛ ما زال Open / Draft / Not merged.
+
+### الاختبارات وCI — مرتبطة بالـSHA نفسه
+- Verify PWA / regression — [run 48244016099](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016099): **PASS، 563/563، 0 فشل، 0 تخطٍ**. يؤكد سجل التشغيل أن الاختبار الخاص بتوليد قواعد النسخ المتداخلة نجح بعد إصلاح المحلّل.
+- Build APK — [run 48244016044](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016044): عند تدوين هذا السجل كان في خطوة `Build APK` بعد نجاح الاختبارات، وإعداد Java، ومزامنة Capacitor وتوليد قواعد Android؛ لا أسجل نجاح بناء أو رفع APK قبل اكتمال التشغيل.
+- Dependency audit — [run 48244016137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137): **FAIL**؛ `npm audit` أعاد exit code 1. رُفع تقرير JSON كـartifact [16255682030](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137/artifacts/16255682030). لم أغيّر الاعتماديات أو lockfile ولم أستخدم `--force`.
+- لم تُشغّل اختبارات محلية في هذه البيئة؛ نتائج 563/563 أعلاه من GitHub Actions، ومربوطة صراحةً بالـSHA المسجل.
+
+### الحالة والمراجعة
+- PR #6: مغلق وغير مدمج. PR #4: مفتوح كمسودة وغير مدمج. PR #64: مفتوح كمسودة وغير مدمج.
+- مراجعة PR #64 الظاهرة رقم 6240195630 حالتها `COMMENTED` ومن حساب مالك المستودع نفسه (`OWNER`)، وليست موافقة مستقلة أو `APPROVED`. لا أدعي وجود مراجعة خبير مستقلة.
+- تم إصلاح ملاحظة الاختبار P0 المحددة أعلاه؛ لا يعني ذلك إغلاق ملاحظة التدقيق الأمني أو قبول بوابة النسخ والاستعادة.
+- Gate 1A: **NOT APPROVED**. Gate 1B: **BLOCKED / NOT STARTED**. Production: **HOLD**.
+- تكامل Android Auto Backup الفعلي ما زال غير مكتمل: ملف payload وNative bridge ومنسق الاستعادة/بدء التشغيل واختبار Cloud Backup round-trip ليست مثبتة. مسار JSON اليدوي الحالي لا يثبت تكامل Android هذا.
+
+### القيود والخطوة التالية
+- الخطوة التالية: تثبيت نتيجة Build APK بعد اكتمالها، ثم تحليل تقرير `npm audit` وتحديد إصلاحات متوافقة مع إصدار Capacitor دون ترقية major تخمينية أو `--force`.
+- لا يبدأ تنفيذ مسار بيانات Android أو يتغير عقد النسخ قبل اعتماد المنسق للـGate 1A على SHA كامل محدد، وإتاحة اختبار أجهزة Android المطلوب.
+- لم يُعدّل `main`، ولم يُدمج أي PR، ولم يُنشر إصدار، ولم يتغير رقم الإصدار أو مفاتيح/أسرار التوقيع.
+
