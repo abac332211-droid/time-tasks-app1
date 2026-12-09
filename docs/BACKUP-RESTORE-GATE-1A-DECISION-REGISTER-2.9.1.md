@@ -15,7 +15,7 @@ Status: REVISED DRAFT / NOT APPROVED. Exact baseline for source mapping: `38cf30
 | D-07 | JCS vectors cover numeric/scientific form, safe-integer/-0 boundaries, UTF-16 ordering, Unicode non-normalization, escaping and nested objects/arrays |
 | D-08 | Raw parser rejects duplicate keys, malformed UTF-8, lone surrogate and BOM; JCS rules are distinguished from schema Validator rules |
 | D-09 | GZIP RFC1952 level6 required; one member; inflate <=10MiB and ratio<=64:1; project envelope cap=1,900,000 bytes |
-| D-10 | Full synthetic 10,000-op Ledger kept; revised large reference envelope=419,585 bytes across 40 tasks with populated groups; small=12,925, representative=141,069; no pruning/truncation/splitting |
+| D-10 | Preserve the full synthetic 10,000-op Ledger; no pruning/truncation/splitting. The earlier 12,925 / 141,069 / 419,585-byte figures are LEGACY HISTORICAL / NOT REPRODUCED. The separate GV-SIZE-SCENARIOS-002 figures (12,921 / 141,073 / 419,589 bytes) remain CANDIDATE / NOT COORDINATOR-APPROVED; no normative size set until clean-checkout replay and explicit coordinator approval. |
 | D-11 | Journal is sole transaction truth; no Marker |
 | D-12 | Lab package literal is com.abac332211.timetasks.restorelab.debug in this decision register, package plan, contract and all tracking issues; production ID remains separate |
 | D-13 | Closed Field-to-Source allowlist; unknowns reject; missing and null are distinct |
