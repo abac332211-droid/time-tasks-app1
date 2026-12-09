@@ -28,12 +28,12 @@ The manifest-controlled Restore Lab design package contains **20 paths**: this M
 | docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 3a1f8d3f4e94e761347766258b9157b7dac31872 |
 | docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
 | docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
-| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | a4a53ebd8534f609ecdcd9f2af75dd5b3587ab52 |
+| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | 75da2f8507386fa01848ae652ef0837224d76110 |
 | docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 4958012037342ae98138a89e9253947a760d187b |
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | a6170026b9f32898dfa0da95d9f2e7a1aa0a19bf |
 | docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
 | docs/RESTORE-LAB-REVIEWER-WAIVER-AND-AI-TASKING-2026-12-08.md | 11d3f65e441f1237600f3f6173af90fb461914ff |
-| docs/BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md | b402b172213cae0df4beff515ff4071ce7f84630 |
+| docs/BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md | c8268f7049ac9ab5a610de369985678435ec4813 |
 | docs/RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md | 28d2e16e95dce944e5fe76e28ca9121c320905d1 |
 | docs/RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv | 608a22d6a754e21b2c03aa2cc9cdee7a8595ea46 |
 | docs/RESTORE-LAB-WORKSTREAM-A-CI-COMPARISON-2026-12-08.md | 0b5769cc7c3b53af06fba49ee5598f9c41fb2a8e |
@@ -76,13 +76,13 @@ The separate candidate family uses populated synthetic collections, a distribute
 | Representative | 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows | 141,073 bytes |
 | Large | 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows | 419,589 bytes |
 
-These candidate outputs are below the 1,900,000-byte project cap. The full stage counts and SHA-256 values are recorded in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`, `gv-size-scenarios-002-stage-manifest.json` and the regeneration helper. The source script blob is `e7dc903875ad7a95be1753aeac2cd6724087321d`; the source evidence head recorded by the candidate publication is `a518a7fa273095f46e5ba617e6b54cf58cdae761`. The candidate run was performed in a downloaded-file workspace without Git metadata. It is **not a clean Git checkout** and must not be represented as one.
+These candidate outputs are below the 1,900,000-byte project cap. The full stage counts and SHA-256 values are recorded in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`, `gv-size-scenarios-002-stage-manifest.json` and the regeneration helper. The source script blob is `e7dc903875ad7a95be1753aeac2cd6724087321d`; the source evidence head recorded by the candidate publication is `a518a7fa273095f46e5ba617e6b54cf58cdae761`. The initial candidate run was performed in a downloaded-file workspace without Git metadata. A subsequent pinned clean-checkout replay is documented below; the initial run itself remains a non-clean historical execution.
 
-A later exact-script replay at the earlier PR head `1795f16d6d05a36f0a97ff680cbd3edef2f9bc68` produced the same candidate byte counts and stage hashes from the fetched script blob, but the clone attempt failed at DNS before fetching Git objects. This strengthens exact-file reproducibility; it still does not satisfy the clean-checkout requirement. Current PR head contains the same reference-script blob, and the Manifest verifies its blob identity; no new clean-checkout run is claimed.
+A later exact-script replay at PR head `1795f16d6d05a36f0a97ff680cbd3edef2f9bc68` produced the same candidate byte counts and stage hashes from the fetched script blob, but the clone attempt failed at DNS before fetching Git objects. That earlier attempt did not satisfy the clean-checkout requirement. The gap was subsequently closed by GitHub Actions run [48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710): detached clean checkout at `a518a7fa273095f46e5ba617e6b54cf58cdae761`, clean Git status at start and helper execution, exact source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3 compile/runtime, and **24/24 exact stage byte/SHA comparisons PASS**. Evidence artifact: [16267693071](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710/artifacts/16267693071).
 
 Environment recorded for the candidate workspace: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1. The fixture canonicalizer is limited to ASCII object keys and integer numbers; it is not a general RFC 8785 implementation. Separate Golden Vectors cover general JCS behavior. Candidate size results do not constitute Node/Kotlin, app, Android or Cloud-transport evidence.
 
-The candidate family becomes normative only after a clean-checkout replay, reconciliation of every stage hash, and explicit coordinator approval of the exact package SHA. Until then, both the legacy and candidate numbers are non-normative (legacy values NOT REPRODUCED; candidate values CANDIDATE only).
+The clean-checkout replay and all 24 stage reconciliations are now PASS. The candidate family becomes normative only after explicit coordinator approval of the exact package SHA. Until that decision, both the legacy and candidate numbers remain non-normative (legacy values NOT REPRODUCED; candidate values CANDIDATE only).
 
 ## 5. Reverification commands
 
@@ -194,7 +194,7 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - Added parser resource-limit proposal and 64-row boundary matrix. Every new parser boundary case remains NOT RUN; limits are not normative until coordinator approval.
 - Added Base-versus-PR CI comparison. The same regression failure and audit failure exist at the Base snapshot; Build skips Java/Gradle/APK in both.
 - No Cloud Envelope v1 wire field, AAD, Argon2id, GZIP, AES-GCM, app source, app test, dependency file, Android/Gradle file or production data was changed.
-- The initial candidate fixture execution verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` at source evidence head `a518a7fa273095f46e5ba617e6b54cf58cdae761`, but occurred in a downloaded-file workspace without Git metadata. Clean Checkout remains BLOCKED / NOT RUN.
+- The initial candidate fixture execution used a downloaded-file workspace without Git metadata. A subsequent pinned clean-checkout replay is PASS: Actions run `48272405710`, source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and 24/24 stage hash/byte comparisons. Artifact `16267693071` preserves the generated stages.
 - Gate authority remains with coordinator: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD.
 
 
@@ -203,3 +203,11 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - No protocol wire field, exact AAD, KDF/GZIP/AES-GCM parameter, application source, executable test, dependency, Android/Gradle configuration or production file was changed.
 
 - CSV integrity correction: boundary descriptions containing thousands separators are now correctly quoted. All 64 data rows parse as exactly seven columns, have unique test IDs, and retain the explicit NOT RUN status.
+
+
+## 8. Clean-checkout reproduction update — 2026-12-09
+
+- The earlier DNS-limited clone attempt is superseded by the successful pinned Actions checkout in run [48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710).
+- Exact source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`; source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`; clean Git status verified before and during helper execution.
+- Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3 compile/runtime. All 24 stage byte counts and SHA-256 values matched; artifact [16267693071](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710).
+- This closes only the candidate Python fixture's clean-checkout reproducibility item. It does not explain the unrecovered historical payload SHA discrepancy, approve candidate values, close A-OPEN-01..07, or provide Node/Kotlin/Android/transport evidence.

@@ -122,19 +122,19 @@ The decisions cover:
 
 - Historical size figures **12,925 / 141,069 / 419,585 bytes** remain **LEGACY HISTORICAL / NOT REPRODUCED**. Do not treat them as normative expected outputs.
 - `GV-SIZE-SCENARIOS-002` figures **12,921 / 141,073 / 419,589 bytes** remain **CANDIDATE ONLY / NOT COORDINATOR-APPROVED**.
-- The candidate reference script has been replayed from the exact fetched source file and its stage outputs recorded, but the clean Git checkout attempt failed before fetching Git objects due to DNS. Therefore **clean-checkout replay remains NOT RUN**.
-- Before making the candidate family normative: perform a detached clean checkout at the exact source/package SHA, record clean pre-run Git status, run the helper, and compare every stage byte count and SHA-256. Preserve unexplained discrepancies; do not regenerate expected values from the implementation under test.
+- The clean-checkout replay is now **PASS**: [GitHub Actions run 48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710) checked out exact source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` and clean Git status, then matched **24/24** stage byte counts and SHA-256 values. Runtime: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3. Evidence: [artifact 16267693071](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710).
+- This closes reproducibility for the synthetic Python candidate fixture only. The candidate remains **NOT COORDINATOR-APPROVED**; the historical payload SHA discrepancy remains unexplained. Node/Kotlin parity and Android/Cloud evidence are separate Gate 1B work.
 
 ### 1A.4 — Synchronize and approve the package
 
-The current Restore Lab design Manifest at PR head `d582bc1...` has 19 sibling blob rows, all verified **19/19**. The manifest-managed design package is 20 paths (Manifest + 19 siblings). Other app-stabilization paths in PR #64 are outside that package by design.
+The Restore Lab design Manifest has 19 sibling blob rows; the package verification is rerun against the exact synchronized package SHA after each manifest update. The manifest-managed design package is 20 paths (Manifest + 19 siblings). Other app-stabilization paths and the root roadmap/CI workflow are outside that package by design.
 
 Before Gate 1A can close:
 
 1. Update the design documents and decision register with accepted dispositions for all material open items.
 2. Run spelling/link/consistency checks and reconcile every Golden Vector, size table, Field Map and Decision Register statement.
 3. Rebuild the Manifest and verify every sibling Git blob against one exact full commit SHA.
-4. Run the clean-checkout reproduction where applicable and mark any unavailable evidence NOT RUN, not PASS.
+4. Retain the successful clean-checkout replay for `GV-SIZE-SCENARIOS-002`; rerun it if its source/helper/expected manifest changes. Keep every other unavailable test explicitly NOT RUN, not PASS.
 5. Ensure PR #64 and Issues #65–#69 all cite the same package SHA and Manifest blob.
 6. The coordinator records the exact phrase **`APPROVE GATE 1A`** against the exact full SHA.
 
