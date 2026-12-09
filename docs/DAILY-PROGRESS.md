@@ -1559,3 +1559,41 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 يبقى [Dependency audit run 48244016137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137) فاشلاً (`npm audit` exit code 1؛ artifact 16255682030). لم تُعالج التبعيات في هذه الخطوة.
 
+---
+
+## 2026-12-09 — Daily run: Capacitor 8 dependency remediation and Android Debug APK
+
+### التغيير المنفذ
+- نُقلت حزمة ترقية Capacitor التي سبق اختبارها في PR #62 إلى فرع PR #64 دون دمج PR #62 أو تعديل فرع الاستقرار أو main.
+- الإصدارات المباشرة: @capacitor/android و@capacitor/core و@capacitor/cli = 8.6.3، و@capacitor/local-notifications = 8.3.1. Node engine >=22، وoverride لـtar 8.1.3 داخل @capacitor/cli فقط.
+- أُعيد توليد package-lock.json وفق الشجرة المجربة، واعتمد Workflow بناء Android فحص SHA رأس PR الفعلي وJDK 21.
+- تم تحديث محلّلي Gradle في مولّد Stopwatch وسياسة Backup لقبول صيغة namespace = "…"؛ وأضاف الاختباران fixtures لصيغة Capacitor 8. صُححت fixtures نفسها لتحتوي أسطر Gradle حقيقية بدلاً من محارف newline حرفية.
+- أُصلح اختبار قائمة Checklist متعددة النوافذ ليستعمل await _checklistAdd() قبل فحص الحالة المحفوظة.
+
+### رأس المصدر والاختبارات
+- رأس الكود الذي اجتاز الفحوص الثلاثة: [6c7021ec3a62086ffbdd5e4f1f749d4f91024f49](https://github.com/abac332211-droid/time-tasks-app1/commit/6c7021ec3a62086ffbdd5e4f1f749d4f91024f49).
+- Verify PWA / regression — [run 48246280578](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280578): PASS، 565/565، 0 فشل، 0 تخطٍ.
+- Dependency audit — [run 48246279452](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246279452): PASS؛ npm audit exit code: 0. تقرير [artifact 16256860940](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246279452/artifacts/16256860940) فُكّ وفُحص، ويحتوي vulnerabilities: {} و0 لكل من critical/high/moderate/low.
+- Build APK — [run 48246280073](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280073): PASS؛ BUILD SUCCESSFUL، وفحوص AAPT وManifest والأذونات كلها ناجحة، ثم رُفع artifact.
+
+### تفاصيل APK — Debug فقط
+- Artifact: [time-tasks-app-apk، ID 16257076239](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48246280073/artifacts/16257076239).
+- اسم الملف: app-debug.apk، الحجم 6,577,577 بايت.
+- package/applicationId: com.abac332211.timetasks.debug.
+- versionName: 2.9.0-debug، versionCode: 2009000، compileSdk 36 / platform build 36.
+- تحققت خطوة CI من الأذونات: POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK، FOREGROUND_SERVICE، FOREGROUND_SERVICE_SPECIAL_USE، ومن foregroundServiceType="specialUse" وبيان subtype في Manifest.
+- SHA-256 لملف APK: b7fdd216c8e203646b28d96a7723b79ce195dd8954d56322c792585bcfc6f246.
+- SHA-256 لأرشيف artifact ZIP: 60d1cb0e4ce8942a87a08a64333ed7da5ddd89ab322ac4b6180a9cd823b4499d.
+- هذا Debug APK للاختبار؛ ليس Release إنتاجياً ولا دليلاً على توقيع الإصدار النهائي أو جاهزية النشر.
+
+### الحالة والقيود المتبقية
+- PR #64 ما زال Open / Draft / Not merged. لم يُعدّل main، ولم يُدمج PR #62 أو PR آخر.
+- رقم التطبيق في المصادر ما زال 2.9.0؛ لا tag أو Release أو Release signing أو نشر إنتاجي في هذه الخطوة.
+- Gate 1A في Restore Lab ما زالت NOT APPROVED بانتظار قرار المنسق على SHA كامل؛ Gate 1B BLOCKED / NOT STARTED؛ Production HOLD.
+- هذا البناء لا ينفذ ملف Cloud payload ولا Native Backup/Restore bridge ولا startup restore coordinator ولا Android Cloud Backup round-trip. لم تُجرَ اختبارات جهاز فعلية أو GMS cloud restore.
+- مراجعة GitHub الرسمية الموجودة على PR #64 هي COMMENTED من حساب المالك على رأس أقدم؛ لا توجد APPROVED لهذا الرأس.
+- الخطوة التالية المصرح بها: إبقاء التطبيق الإنتاجي دون تغيير إلى أن يعتمد المنسق Gate 1A صراحةً على SHA محدد؛ وبعدها فقط تبدأ أعمال Restore Lab المعزولة وفق الخطة واختبارات Gate 1B. لا تستخدم Debug APK لإثبات جاهزية النسخ/الاستعادة أو الإنتاج.
+
+### متابعة السجل
+هذا الإدخال توثيقي فقط ويأتي بعد نجاح CI على SHA الكود أعلاه؛ لا يعدّل سلوك التطبيق أو ملف APK الناتج.
+
