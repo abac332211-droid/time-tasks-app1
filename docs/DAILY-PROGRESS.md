@@ -1644,3 +1644,33 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Production: **HOLD**.
 - تبقى BC 1.87 checksum/signature، Node v24.23/Kotlin cross-KAT، Gradle/D8/R8/minSdk، مختبر APK/sandbox، Journal durability/failure injection، الأجهزة الفعلية، A→B وGMS Cloud transport NOT RUN.
 - PR #64 يبقى OPEN / DRAFT / NOT MERGED. بناء Debug السابق ليس Release إنتاجيًا ولا Restore Lab APK.
+
+
+---
+
+## 2026-12-09 — Exact-head CI audit and Restore Lab attempt reconciliation
+
+### Exact Git references and scope
+- PR #64 CI checkout reviewed here: `414081d86283b9cd029f644a7ff033d84a5b4158`; branch: `codex/2026-12-07-backup-restore-design-review`; base branch: `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`.
+- `414081d` is a direct child of application-source predecessor `47a72eb3bc240068802c1ef8740c949e8a20ef8f`. GitHub compare confirms one changed path only: `ROADMAP.md` (13 additions, 17 deletions). No app source, Android project, dependencies or workflow changed in that commit.
+- `main` remained at `960d5286c70f8590feddfcf5cbd107de695970d5` during this audit. PR #64 remains OPEN / DRAFT / NOT MERGED. PR #6 is CLOSED / NOT MERGED (verified from the live PR endpoint).
+- The 20-path Restore Lab design Manifest scope remains distinct from the wider PR. The Manifest blob after this documentation correction is `235f61663cc72734080137b0a2c6c539d4e0cae8`; its 19 sibling blob rows were checked at parent SHA `414081d` and matched 19/19.
+
+### CI results — exact checkout SHA `414081d`
+- Verify PWA / regression — [run 48275545464](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464): **SUCCESS**; the job log reports 565 tests, 565 pass, 0 fail, 0 skipped.
+- Clean-checkout fixture job in that Verify run: pinned source commit `a518a7fa273095f46e5ba617e6b54cf58cdae761`, reference-source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** exact stage comparisons. This is limited to the synthetic Python candidate fixture; it is not Node/Kotlin compatibility evidence and does not make the size figures normative.
+- Dependency Audit — [run 48275545515](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545515): **SUCCESS**, `npm audit exit code: 0`. The conditional enforcement step was skipped because its trigger condition (non-zero audit result) was false.
+- Android Build APK — [run 48275545611](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT reports `com.abac332211.timetasks.debug`, `2.9.0-debug`, versionCode `2009000`, compileSdk 36 and `POST_NOTIFICATIONS`.
+- Debug artifact [16270396641](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611/artifacts/16270396641): ZIP size 5,961,255 bytes; SHA-256 `a6cb02f269c4faf436b3ca13f1faa76262bb2c6109478afd956e08bae9d538e9`. It is a Debug test APK. The build log states `payload bridge not installed`; no Android restore claim follows from this APK.
+- No local tests were run during this review; all test/build results above are from the exact GitHub Actions jobs linked.
+
+### Historical Restore Lab attempt — explicitly not Gate 1B evidence
+- The separate branch `codex/2026-12-07-restore-lab-isolated` exists at `7f141ef25dd99aac3eed79c593b0b4044470c431`; it is not PR #64 and was not coordinator-authorized as Gate 1B.
+- Workflow [run 47809845468](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/47809845468) failed in both `node-and-archive` and `kotlin-compile` jobs at `sha256sum -c` for `restore-lab/time-tasks-restore-lab.zip`. The failure occurred before unpacking; Node tests, capacity/XML checks, Kotlin toolchain/setup/compile and artifact uploads were skipped.
+- The archive contents remain unverified because its recorded checksum did not match. No verified Lab APK or accepted Node/Kotlin implementation evidence resulted. This failed preflight is not a Gate 1B start/pass and cannot be used to close any Gate 1B criterion.
+
+### Current gate decision
+- Gate 1A: **NOT APPROVED**; the seven A-OPEN questions and Workstream B D-16…D-26 still require coordinator disposition.
+- Gate 1B: **BLOCKED / NOT STARTED**; the historical checksum-failed attempt is recorded separately and does not authorize implementation.
+- Production / release: **HOLD**. No decision on entropy, NFC, GZIP equivalence, JSON/Base64 strictness, Ledger ordering, resource limits, Journal semantics or size-vector normativity was made by this audit.
+- This synchronization is documentation-only. No merge, no release, no main-branch change and no application behavior change.

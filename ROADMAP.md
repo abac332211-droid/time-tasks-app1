@@ -3,7 +3,8 @@
 **Last verified:** 2026-12-09  
 **Repository:** [abac332211-droid/time-tasks-app1](https://github.com/abac332211-droid/time-tasks-app1)  
 **Tracking PR:** [#64 — stabilization and Restore Lab design](https://github.com/abac332211-droid/time-tasks-app1/pull/64)  
-**Latest fully verified application/CI head:** `47a72eb3bc240068802c1ef8740c949e8a20ef8f`  
+**Latest exact PR CI checkout:** `414081d86283b9cd029f644a7ff033d84a5b4158`  
+**Application-source predecessor:** `47a72eb3bc240068802c1ef8740c949e8a20ef8f` (direct parent; `414081d` changed only `ROADMAP.md`).  
 **Current PR base:** `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`  
 **Production status:** **HOLD** — no production release is approved.
 
@@ -13,30 +14,29 @@ This is the public entry point for contributors. It states what is finished, wha
 
 | Area | Status | What the status means |
 |---|---|---|
-| Existing-app stabilization in PR #64 | **DONE — CI verified** | The current PR head passed Verify, Dependency Audit and Android Debug Build. |
+| Existing-app stabilization in PR #64 | **DONE — source CI verified** | The application source at `47a72eb` is unchanged in the exact CI checkout `414081d`; Verify, Dependency Audit and Android Debug Build all passed on that checkout. |
 | Debug APK | **AVAILABLE — TEST ONLY** | A debug package was built and its artifact downloaded/hashed. It is not a signed release and does not include Restore Lab. |
 | Restore Lab Gate 1A | **OPEN — NOT APPROVED** | The design package still has unresolved protocol and Journal decisions. Only documentary/review work is allowed. |
-| Restore Lab Gate 1B | **BLOCKED — NOT STARTED** | No Node/Kotlin Restore Lab implementation or execution branch may begin before explicit Gate 1A approval. |
+| Restore Lab Gate 1B | **BLOCKED — NOT STARTED** | No approved or verified Gate 1B implementation/evidence exists. A separate historical, unapproved attempt at `7f141ef` failed ZIP SHA-256 preflight before unpack/tests/compile; it is not Gate 1B evidence. |
 | Production Backup/Restore integration | **HOLD — NOT APPROVED** | The production Android payload, native bridge and startup restore coordinator are not proven implemented. |
 | Production release | **HOLD — NOT APPROVED** | No release signing, release APK verification or production approval has occurred. |
 
-### Latest complete app/CI evidence — exact tested app source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`
+### Latest exact-head CI evidence — checkout SHA `414081d86283b9cd029f644a7ff033d84a5b4158`
 
-All three GitHub Actions runs below report the same PR head `47a72eb3bc240068802c1ef8740c949e8a20ef8f`:
+All three GitHub Actions runs below checked out and verified the same full PR source SHA `414081d86283b9cd029f644a7ff033d84a5b4158`. Its direct parent is application-source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`; the parent-to-checkout comparison confirms the only changed path was this roadmap (`ROADMAP.md`, 13 additions / 17 deletions). No application, Android, dependency or workflow source changed in that one-commit difference.
 
-- [Verify / regression — run 48273153137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137): **SUCCESS**, 565 passed, 0 failed, 0 skipped. The same run's clean-checkout fixture job also passed **24/24** stage comparisons.
-- [Dependency audit — run 48273153130](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153130): **SUCCESS**, `npm audit` exit code 0; downloaded audit JSON reports **0 vulnerabilities**.
-- [Android Debug build — run 48273153146](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153146): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT package and permission checks completed.
+- [Verify PWA / regression — run 48275545464](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464): **SUCCESS**, **565/565 passed**, 0 failed, 0 skipped.
+- The dedicated clean-checkout job in that same Verify run replayed the synthetic `GV-SIZE-SCENARIOS-002` Python reference from source commit `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** stage byte/SHA comparisons. This is Python fixture reproducibility only; it does not establish Node/Kotlin parity or coordinator approval of the candidate values. [Evidence artifact 16268802010](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464/artifacts/16268802010).
+- [Dependency Audit — run 48275545515](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545515): **SUCCESS**, `npm audit exit code: 0`. The conditional `Enforce audit result` step was skipped because it runs only for a non-zero audit result.
+- [Android Build APK — run 48275545611](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT identity and permission checks passed.
 
-The resulting Debug APK is available as [GitHub Actions artifact 16267654386](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153146/artifacts/16267654386). The artifact ZIP is 5,961,255 bytes with SHA-256 `f2bc4a550583125f2455539479a0f02cc9b914b615c27e9932d8959bc3ecaae6`. The extracted APK is 6,577,577 bytes with SHA-256:
+### Debug APK built from the exact CI checkout
 
-```
-280ca8ad544124a5e9c3bdee6769971d642386b965c919fc2df5b57ac6f440de
-```
+- [Actions artifact 16270396641](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611/artifacts/16270396641), artifact ZIP: **5,961,255 bytes**, SHA-256 `a6cb02f269c4faf436b3ca13f1faa76262bb2c6109478afd956e08bae9d538e9`.
+- AAPT confirms `com.abac332211.timetasks.debug`, version `2.9.0-debug`, versionCode `2009000`, compileSdk 36, and `POST_NOTIFICATIONS`.
+- The build log explicitly records: `payload bridge not installed`. This is an existing-app Debug test APK only—not a Restore Lab APK, production Release, Android Backup/Restore bridge test, device restore or Cloud round-trip.
 
-AAPT in the successful build job confirms package `com.abac332211.timetasks.debug`, version `2.9.0-debug`, versionCode `2009000`, compileSdk 36. The CI job also verified `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`. The downloaded ZIP passed `unzip -t`, and its SHA-256 matched the GitHub artifact digest.
-
-**Interpretation:** this proves that the app's current Debug build pipeline passed. It does not prove that Restore Lab exists, that Android Cloud Backup is implemented, or that any device-to-device/cloud restore has worked.
+**Interpretation:** the current verified application-source snapshot passes these stated CI checks. It does not close the unresolved Gate 1A protocol/Journal decisions or provide the Node/Kotlin, Android durability, process-death/reboot, device A→B or Cloud-transport evidence required by later gates.
 
 ## 2. The delivery sequence — do not skip gates
 
