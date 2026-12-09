@@ -166,7 +166,7 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 ## 7. Scope lock and current status
 
 - Gate 1A: awaiting the user's final review and coordinator decision; NOT APPROVED.
-- Gate 1B: BLOCKED / NOT STARTED. No execution branch was created.
+- Gate 1B: BLOCKED / NOT STARTED. The historical, unapproved attempt branch documented in §1 did exist; no coordinator-authorized or accepted Gate 1B execution branch, and no passing Gate 1B execution evidence, exists.
 - Production approval: HOLD.
 - No Restore Lab implementation or executable Lab tests, production runtime source/index.html, production config, main/stability files, release/signing setup or real user data were changed/accessed. The PR's separate existing-app stabilization work is limited to dependencies, Android XML generator logic, regression fixtures/tests and the build workflow; it does not implement Backup/Restore.
 - GZIP, file-cap and synthetic size evidence above does not constitute an Android, Node/Kotlin, physical-device or Cloud transport test.
@@ -184,7 +184,7 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - Fresh install is only a candidate when the primary Journal, Temp, alias and all eight data keys are absent and every probe succeeds. Total erasure of every evidence source is technically indistinguishable from a pristine install.
 - The design does not claim GCM prevents replay of an older valid Journal. A sequence inside the same replaceable Journal is not an independent anti-rollback anchor.
 - All Journal durability, crash interruption, Android Keystore, Process Death, reboot, concurrency, FocusTimer exporter and physical-device tests remain NOT RUN. Process Death is not reboot evidence.
-- Gate status remains: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. PR #64 remains OPEN / DRAFT / NOT MERGED. No Kotlin implementation, execution branch, app source change, production data access or production modification was made.
+- Gate status remains: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD. PR #64 remains OPEN / DRAFT / NOT MERGED. This Workstream B design update added no coordinator-authorized or accepted Gate 1B Kotlin implementation or execution branch, no validated Lab APK, and no accepted executable Gate 1B evidence. The separate historical, unapproved attempt branch documented in §1 failed its checksum preflight and does not change this status. No app source change, production data access or production modification was made.
 
 
 ## 7. Workstream A candidate closure additions — 2026-12-08
