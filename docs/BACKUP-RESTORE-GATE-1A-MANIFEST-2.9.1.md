@@ -28,7 +28,7 @@ The manifest-controlled Restore Lab design package contains **20 paths**: this M
 | docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 3a1f8d3f4e94e761347766258b9157b7dac31872 |
 | docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
 | docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
-| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | b7593eecca232b3bf56c585e80f98e7b81369f63 |
+| docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | a4a53ebd8534f609ecdcd9f2af75dd5b3587ab52 |
 | docs/BACKUP-RESTORE-GATE-1A-REPRODUCIBILITY-2.9.1.md | 4958012037342ae98138a89e9253947a760d187b |
 | docs/BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md | a6170026b9f32898dfa0da95d9f2e7a1aa0a19bf |
 | docs/restore-lab/gate1a_reference.py | e7dc903875ad7a95be1753aeac2cd6724087321d |
@@ -168,7 +168,7 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - Gate 1A: awaiting the user's final review and coordinator decision; NOT APPROVED.
 - Gate 1B: BLOCKED / NOT STARTED. No execution branch was created.
 - Production approval: HOLD.
-- No app source, executable application tests, production config, main/stability files, release/signing setup or real user data were changed/accessed.
+- No Restore Lab implementation or executable Lab tests, production runtime source/index.html, production config, main/stability files, release/signing setup or real user data were changed/accessed. The PR's separate existing-app stabilization work is limited to dependencies, Android XML generator logic, regression fixtures/tests and the build workflow; it does not implement Backup/Restore.
 - GZIP, file-cap and synthetic size evidence above does not constitute an Android, Node/Kotlin, physical-device or Cloud transport test.
 
 
