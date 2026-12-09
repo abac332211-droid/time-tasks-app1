@@ -3,11 +3,11 @@
 **Last verified:** 2026-12-09  
 **Repository:** [abac332211-droid/time-tasks-app1](https://github.com/abac332211-droid/time-tasks-app1)  
 **Tracking PR:** [#64 — stabilization and Restore Lab design](https://github.com/abac332211-droid/time-tasks-app1/pull/64)  
-**Current PR head:** `d582bc1b1be63cfb469c4f26f88fc8e0208616d5`  
+**Last fully verified application/CI head when this roadmap was prepared:** `d582bc1b1be63cfb469c4f26f88fc8e0208616d5`  
 **Current PR base:** `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`  
 **Production status:** **HOLD** — no production release is approved.
 
-This is the public entry point for contributors. It states what is finished, what is blocking the next stage, what must happen next, and what evidence is required to close each stage. A green app build is not Restore Lab approval, and Restore Lab approval is not production approval.
+This is the public entry point for contributors. It states what is finished, what is blocking the next stage, what must happen next, and what evidence is required to close each stage. A green app build is not Restore Lab approval, and Restore Lab approval is not production approval. This roadmap is added as a documentation-only path. The live PR page is authoritative for the current branch HEAD and latest CI check status; the SHA and runs below identify the last fully verified app/CI snapshot before this roadmap-only commit.
 
 ## 1. Read the current status first
 
@@ -20,7 +20,7 @@ This is the public entry point for contributors. It states what is finished, wha
 | Production Backup/Restore integration | **HOLD — NOT APPROVED** | The production Android payload, native bridge and startup restore coordinator are not proven implemented. |
 | Production release | **HOLD — NOT APPROVED** | No release signing, release APK verification or production approval has occurred. |
 
-### Latest evidence on one exact commit
+### Last complete app/CI evidence before this roadmap-only commit
 
 All three GitHub Actions runs below report the same PR head `d582bc1b1be63cfb469c4f26f88fc8e0208616d5`:
 
