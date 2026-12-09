@@ -21,11 +21,11 @@ The PR contains **20 changed package files**, all under `docs/`: this Manifest p
 | Package file | Git blob SHA-1 |
 |---|---|
 | docs/BACKUP-RESTORE-CURRENT-STATE-REVIEW-2.9.1.md | 3441f6182abfe6a202d9959b84e28b7316ddcd7f |
-| docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | bfa5b0724e05116dc3bad114cc9a78dd95fe5bab |
-| docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 6a4fa4cb41d29cbf4c98f2058a82fa6159916314 |
+| docs/BACKUP-RESTORE-DATA-CONTRACT-2.9.1.md | 223d73b4755b79ee27f0267e0e22c6b93007b117 |
+| docs/BACKUP-RESTORE-FIELD-MAP-2.9.1.md | 0aec674756d5a564d007a97b39606bfc3a3fdc98 |
 | docs/BACKUP-RESTORE-RESTORE-DESIGN-2.9.1.md | b913f211e58ce1c9311e1954292f294a2f8619a2 |
 | docs/BACKUP-RESTORE-KDF-ADR-2.9.1.md | 2ea9e8d970fe0d801d5f015064ab5a8f7d0921e0 |
-| docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 80a5d9f7cb5d26cb371ab3be2167eb418e48260b |
+| docs/BACKUP-RESTORE-GOLDEN-VECTORS-1.md | 3a1f8d3f4e94e761347766258b9157b7dac31872 |
 | docs/BACKUP-RESTORE-GV-FULL-PIPELINE-001.md | 5d2bfcd9cb1e91a2d2ad1ae3ec2b28f3e067b273 |
 | docs/BACKUP-RESTORE-ANDROID-ROUNDTRIP-PLAN-2.9.1.md | ce9d00185b7c2233f2b35edd986b301943fbf78c |
 | docs/BACKUP-RESTORE-GATE-1A-DECISION-REGISTER-2.9.1.md | b7593eecca232b3bf56c585e80f98e7b81369f63 |
@@ -193,3 +193,8 @@ The aggregate SHA printed by the PR head and the identical SHA repeated in each 
 - No Cloud Envelope v1 wire field, AAD, Argon2id, GZIP, AES-GCM, app source, app test, dependency file, Android/Gradle file or production data was changed.
 - The initial candidate fixture execution verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` at source evidence head `a518a7fa273095f46e5ba617e6b54cf58cdae761`, but occurred in a downloaded-file workspace without Git metadata. Clean Checkout remains BLOCKED / NOT RUN.
 - Gate authority remains with coordinator: Gate 1A NOT APPROVED; Gate 1B BLOCKED / NOT STARTED; Production HOLD.
+
+
+- Parser resource limits are now summarized in the Data Contract, Field Map and Golden Vectors as **PROPOSED / NOT NORMATIVE / NOT IMPLEMENTED**. Existing source-backed limits are separated from new policy proposals; all 64 boundary cases and all runtime memory measurements remain NOT RUN.
+- The Data Contract no longer presents the unreproduced 12,925 / 141,069 / 419,585-byte values as active fixture results. It identifies them as LEGACY HISTORICAL / NOT REPRODUCED and distinguishes the GV-SIZE-SCENARIOS-002 candidate values 12,921 / 141,073 / 419,589 bytes.
+- No protocol wire field, exact AAD, KDF/GZIP/AES-GCM parameter, application source, executable test, dependency, Android/Gradle configuration or production file was changed.

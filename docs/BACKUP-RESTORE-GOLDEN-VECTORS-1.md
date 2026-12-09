@@ -165,3 +165,27 @@ Shared synthetic inputs: NFC passphrase UTF-8 hex `526573746f72654c61622d436166c
 Exact input counts and deterministic generation rules, all eight per-stage SHA-256 records per scenario, and the rerun helper are in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`, `docs/restore-lab/gv-size-scenarios-002-stage-manifest.json` and `docs/restore-lab/materialize_gv_size_scenarios_002.py`. Execution used Python 3.13.5 / argon2-cffi 25.1.0 / cryptography 46.0.4 / zlib 1.3.1 compile and runtime. This is a downloaded-file run with exact source Git blob verification, NOT a clean checkout and NOT Node/Kotlin/Android evidence.
 
 The historical scenario values elsewhere in this document are retained as **LEGACY HISTORICAL / NOT REPRODUCED**. They are not the expected values for this candidate family. The coordinator must approve the candidate on one exact full package SHA before it becomes normative.
+
+
+## Proposed parser resource-boundary vectors — NOT NORMATIVE / NOT RUN
+
+The resource caps below are candidate policy, not existing parser behaviour or an approved wire-contract change. They are recorded here so the boundary expectations remain visible beside the independent JCS/parser vectors.
+
+| Resource | Proposed maximum | Required boundary pair |
+|---|---:|---|
+| JSON nesting depth (root = 1) | 16 | depth 16 accept / 17 reject |
+| Ordinary object members | 64 | 64 accept / 65 reject; 500-key exception for `settings.lastRecurringDates` |
+| Property-name UTF-8 bytes | 64 | 64 accept / 65 reject |
+| Generic string-value UTF-8 bytes | 8,192 | 8,192 accept / 8,193 reject |
+| Aggregate UTF-8 bytes of keys and string values | 6 MiB | exact / +1 byte |
+| Object instances | 40,000 | exact / +1 |
+| Total object members | 250,000 | exact / +1 |
+| Total array elements | 70,000 | exact / +1 |
+| String values | 100,000 | exact / +1 |
+| JSON number-token ASCII bytes | 64 | 64 accept / 65 reject |
+| Payload collections | tasks 10,000; dailyLogs 3,650; Ledger 10,000; focusSessions 500; projects/thoughts/mentalInbox 10,000 each | each exact maximum / maximum +1 |
+| Per-task checklist | 32 items; text 1,024 UTF-8 bytes | each exact maximum / maximum +1 |
+
+Path-specific proposed text limits: projects.name 200 UTF-16 code units; projects.description 1,000 UTF-16 code units; thoughts.text 2,000 UTF-16 code units; mentalInbox.text/next 500 UTF-16 code units each; dailyLogs.bufferUsed/mentalTask/mentalNext 4,096 UTF-8 bytes each; focusSessions.taskName 4,096 UTF-8 bytes. Existing tasks.name 4,096 UTF-8 bytes and tags 64 × 128 UTF-8 bytes remain separately identified as prior Field Map limits. UTF-8 bytes and UTF-16 code units are different measurement units.
+
+The full 64-case exact-boundary matrix is `RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv`. **Every case is NOT RUN**. No parser implementation, Node memory/heap/RSS measurement or Android measurement is claimed. These are candidate acceptance vectors only and become normative only after coordinator approval of the exact package SHA.

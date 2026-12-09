@@ -280,6 +280,39 @@ Strict Cloud v1 requirements for elapsedRemainderMs and clockAdjusted are intent
 Fixtures above are test designs, NOT RUN. No Gate 1B implementation or execution result is claimed.
 
 
-## Workstream A parser resource limits — proposal only
+## Workstream A parser resource limits — proposed, not normative or tested
 
-The additional raw-JSON/parser and payload collection resource limits are documented in `RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md`, with limit / limit+1 cases in `RESTORE-LAB-PARSER-BOUNDARY-MATRIX-2026-12-08.csv`. These proposed caps are not yet part of the normative Field Map or Cloud Envelope v1. Existing source-backed limits in this file (including 10,000 Ledger operations, 500 FocusSessions, 500 recurring-date map keys, 4,096-byte task name and 64 tags / 128 bytes per tag) remain separately identified. All 64 new parser boundary cases are NOT RUN.
+The following values are a **candidate resource policy only**. They are not current source-validator behaviour, are not implemented in Node/Kotlin, and must not be treated as required Cloud Envelope v1 limits until coordinator approval of an exact package SHA.
+
+| Raw parser resource | Proposed maximum | Boundary |
+|---|---:|---|
+| JSON nesting depth (root = 1) | 16 | 16 accept / 17 reject |
+| Members per ordinary object | 64 | 64 accept / 65 reject; `settings.lastRecurringDates` exception: 500 keys |
+| Property-name UTF-8 bytes | 64 | 64 accept / 65 reject |
+| Generic string-value UTF-8 bytes | 8,192 | 8,192 accept / 8,193 reject; smaller path cap overrides |
+| Aggregate UTF-8 bytes of keys and string values | 6 MiB | exact accept / +1 reject |
+| Object instances | 40,000 | exact accept / +1 reject |
+| Total object members | 250,000 | exact accept / +1 reject |
+| Total array elements | 70,000 | exact accept / +1 reject |
+| String values | 100,000 | exact accept / +1 reject |
+| JSON number-token ASCII bytes | 64 | 64 accept / 65 reject before conversion |
+
+| Payload path / collection | Proposed maximum | Encoding / classification |
+|---|---:|---|
+| tasks | 10,000 | New collection policy |
+| dailyLogs | 3,650 | New retention policy; requires product approval |
+| creditOperations | 10,000 | Existing contract maximum |
+| focusSessions | 500 | Source maximum already recorded above |
+| projects / thoughts / mentalInbox | 10,000 each | New collection policy |
+| tasks.checklist | 32 items per task | New policy |
+| tasks.checklist[*].text | 1,024 | UTF-8 bytes; new policy |
+| projects.name | 200 | UTF-16 code units; candidate UI bound |
+| projects.description | 1,000 | UTF-16 code units; new policy |
+| thoughts.text | 2,000 | UTF-16 code units; fixture boundary |
+| mentalInbox.text / next | 500 each | UTF-16 code units; fixture boundary |
+| dailyLogs.bufferUsed / mentalTask / mentalNext | 4,096 each | UTF-8 bytes; new policy |
+| focusSessions[*].taskName | 4,096 | UTF-8 bytes; new policy |
+
+Existing source-backed/previously specified limits remain distinct: creditOperations 10,000; focusSessions 500; lastRecurringDates 500 keys; tasks.name 4,096 UTF-8 bytes; tags 64 per task and 128 UTF-8 bytes per tag. The complete proposal, global budget interactions and analytical memory estimate are in `RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md`.
+
+The boundary matrix has exactly 64 limit / limit+1 cases. **All 64 are NOT RUN**; the parser implementation, Node heap/RSS and Android memory measurements are also NOT RUN. UTF-8 byte limits and UTF-16 code-unit limits are not interchangeable. No proposal in this section is an implementation or measured performance claim.

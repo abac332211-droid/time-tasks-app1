@@ -40,7 +40,7 @@ Salt is KDF input; nonce is GCM IV; raw salt/nonce bytes are not members of AAD.
 - Bounded inflate only after successful AES-GCM tag/AAD authentication: maximum output 10,485,760 bytes (10 MiB) and maximum uncompressed/compressed ratio 64:1. No plaintext exposure or decompression before GCM authentication.
 - Complete envelope cap 1,900,000 bytes, including JSON, metadata, Base64, ciphertext and tag. This is project policy, not a universal Android quota. In this fixed Base64/JCS wrapper, canonical lengths are 1 modulo 4: largest representable canonical envelope below the cap is 1,899,997; next is 1,900,001 and rejects. Test the raw byte guard separately at 1,900,000 and +1.
 - Android docs vary by context: test-backup guide cites 2 MB Cloud / 2 GB D2D on Android12+; general Auto Backup guide cites 25 MB. Actual transport test is Gate 1B.
-- The previously verified sparse 10k/one-task reference measured 250,869 bytes. The revised representative fixture has 2,500 operations across 12 tasks and populated groups (141,069 bytes); the large fixture has all 10,000 operations across 40 tasks, 500 sessions and populated groups (419,585 bytes). Full staged bytes/hashes are in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md. No Ledger pruning, trimming, summarizing, splitting or truncation. Over-cap rejects the whole export and preserves the prior good file.
+- The previously verified sparse 10k/one-task reference measured 250,869 bytes and remains a historical control only. The formerly published three-scenario sizes (12,925 / 141,069 / 419,585 bytes) are **LEGACY HISTORICAL / NOT REPRODUCED**, not active expected outputs. Candidate `GV-SIZE-SCENARIOS-002` sizes (12,921 / 141,073 / 419,589 bytes) are candidate reference outputs only; they become active expected values only after coordinator approval of the exact package SHA and clean-checkout replay. Full staged bytes/hashes are in BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md and the stage manifest. No Ledger pruning, trimming, summarizing, splitting or truncation. Over-cap rejects the whole export and preserves the prior good file.
 
 ## Payload
 Required plaintext fields: payloadSchemaVersion=1, backupId UUID, createdAt UTC ISO-8601 milliseconds, appVersion, storageSchemaVersion=2, source=android-cloud-backup, payloadSha256, backup.
@@ -96,3 +96,27 @@ All results are complete AES-GCM-encrypted outer envelopes after JCS, GZIP, ciph
 ## Candidate size fixtures — GV-SIZE-SCENARIOS-002 (proposal only)
 
 The three sizes previously stated in this contract (12,925 / 141,069 / 419,585 bytes) are legacy published values and are NOT REPRODUCED by the declared current-head reference script. They must not be treated as active expected values. A replacement candidate generated from source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` is documented in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`; its candidate envelope sizes are 12,921 / 141,073 / 419,589 bytes. This changes only synthetic fixture inputs/expected digests, not the Cloud Envelope v1 wire schema, Argon2id parameters, exact AAD, GZIP profile or AES-256-GCM parameters. Coordinator approval and clean-checkout replay remain outstanding.
+
+
+## Parser resource limits — proposed policy, not normative
+
+The following additional bounds are a **Workstream A proposal only**. They are not yet normative Cloud Envelope v1 requirements, have not been implemented, and have not been tested. The existing 1,900,000-byte envelope cap, 10,485,760-byte authenticated inflate cap, 64:1 expansion cap, 10,000-row Ledger cap and 500 FocusSessions cap remain separately documented requirements/source-backed limits.
+
+| Raw parser resource | Proposed maximum | Boundary |
+|---|---:|---|
+| JSON nesting depth (root = 1) | 16 | 16 accept / 17 reject |
+| Members per ordinary object | 64 | 64 accept / 65 reject; explicit 500-key exception for `settings.lastRecurringDates` |
+| Property-name UTF-8 bytes | 64 | 64 accept / 65 reject |
+| Generic string-value UTF-8 bytes | 8,192 | 8,192 accept / 8,193 reject; smaller path cap overrides |
+| Aggregate UTF-8 bytes of keys and string values | 6,291,456 (6 MiB) | exact accept / +1 reject |
+| Object instances | 40,000 | exact accept / +1 reject |
+| Total object members | 250,000 | exact accept / +1 reject |
+| Total array elements | 70,000 | exact accept / +1 reject |
+| String values | 100,000 | exact accept / +1 reject |
+| JSON number-token ASCII bytes | 64 | 64 accept / 65 reject before conversion |
+
+Proposed payload collection cardinalities: tasks 10,000; dailyLogs 3,650; creditOperations 10,000; focusSessions 500; projects 10,000; thoughts 10,000; mentalInbox 10,000. Proposed per-task limits: 64 tags (existing Field Map cap), 128 UTF-8 bytes per tag (existing Field Map cap), 32 checklist items and 1,024 UTF-8 bytes per checklist item text. Per-array maxima are subordinate to all global parser budgets above; validators must count incrementally rather than build an unbounded object graph first.
+
+Proposed path-specific text caps: tasks.name 4,096 UTF-8 bytes (existing Field Map cap); projects.name 200 UTF-16 code units; projects.description 1,000 UTF-16 code units; thoughts.text 2,000 UTF-16 code units; mentalInbox.text and mentalInbox.next 500 UTF-16 code units each; dailyLogs.bufferUsed, mentalTask and mentalNext 4,096 UTF-8 bytes each; focusSessions.taskName 4,096 UTF-8 bytes. UTF-16 and UTF-8 limits are distinct and must not be substituted for one another.
+
+The full rationale and analytical (not measured) memory budget are in `RESTORE-LAB-PARSER-RESOURCE-LIMITS-PROPOSAL-2026-12-08.md`. The accompanying CSV contains 64 exact-limit / limit+1 cases; **all 64 are NOT RUN**. Proposed working-set/heap/RSS targets are not measured. These values must not be represented as implemented limits, measured device capacity or test passes until separately approved and verified.
