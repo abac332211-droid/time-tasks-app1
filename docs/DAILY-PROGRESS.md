@@ -1545,3 +1545,17 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - لا يبدأ تنفيذ مسار بيانات Android أو يتغير عقد النسخ قبل اعتماد المنسق للـGate 1A على SHA كامل محدد، وإتاحة اختبار أجهزة Android المطلوب.
 - لم يُعدّل `main`، ولم يُدمج أي PR، ولم يُنشر إصدار، ولم يتغير رقم الإصدار أو مفاتيح/أسرار التوقيع.
 
+### تصحيح نتيجة Build APK بعد اكتمال تشغيل CI — 2026-12-09
+
+بعد تحديث السجل أعلاه، اكتمل [Build APK run 48244016044](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016044) بنتيجة **FAIL**. وصل التشغيل إلى Gradle واجتاز اختبارات الانحدار (**563/563**) وإعداد Android وCapacitor، ثم فشل في `:app:processDebugResources` مع أخطاء AAPT:
+
+- `backup_rules.xml`: `android:domain not found`.
+- `data_extraction_rules.xml`: `android:disableIfNoEncryptionCapabilities not found` و`android:domain not found`.
+- لم يُنتج APK ولم يُرفع artifact.
+
+فحصت مولّد XML `scripts/configure-android-backup-policy.py`: يستخدم `tag(ANDROID_NS)` لتأهيل خصائص عناصر XML بالبادئة `android:`. لكن صيغة Android Auto Backup الرسمية تعرض خصائص `domain` و`path` و`requireFlags` و`disableIfNoEncryptionCapabilities` كخصائص XML غير مؤهلة (بدون `android:`)؛ انظر [Android Developers — Back up user data with Auto Backup](https://developer.android.com/identity/data/autobackup). لذلك فهذا خلل تنفيذ فعلي في مولّد سياسة Android، وليس عطل runner. كما أن helper الاختبار الحالي `attr()` يتوقع الخصائص المؤهلة، ويجب تصحيحه مع المولّد في التغيير التالي حتى لا يثبت الاختبار صيغة غير صالحة.
+
+لم أغيّر المولّد أو سياسة النسخ في هذا التشغيل: الخطوة العملية المختارة كانت إصلاح محلّل الاختبار P0 فقط. **الخطوة التالية ذات الأولوية القصوى:** إزالة namespace من خصائص قواعد XML التي تتطلبها صيغة Android، وتعديل assertions لتتحقق من أسماء الخصائص غير المؤهلة، ثم تشغيل Verify وBuild APK على SHA واحد. يبقى Android Backup غير معتمد حتى نجاح ذلك، ثم الاختبار الميداني للنسخ/الاستعادة.
+
+يبقى [Dependency audit run 48244016137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48244016137) فاشلاً (`npm audit` exit code 1؛ artifact 16255682030). لم تُعالج التبعيات في هذه الخطوة.
+
