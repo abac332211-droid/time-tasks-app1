@@ -12,11 +12,11 @@ Status: documentation/specification and deterministic synthetic reference fixtur
 - Do not conflate the lab source baseline with the PR documentation base; do not substitute main or stability as the lab source baseline.
 - **Restore Lab applicationId:** com.abac332211.timetasks.restorelab.debug.
 - Production app ID remains com.abac332211.timetasks. Existing debug variant implication is a separate package identity; none of the APKs/manifest values has been build-verified in Gate 1A.
-- No execution branch was created, no APK built, and no app/production source, executable tests, Android/Gradle configuration, main or stability files were changed.
+- No Gate 1B Restore Lab execution branch, native implementation or Lab APK was created. A separate TimeTasks **2.9.0-debug** application APK was built from the existing app; it does not contain or verify Restore Lab. PR #64 also contains separate app/CI hardening changes (dependency manifests, build workflow, Android XML generators and regression tests), in addition to this documentation package. No production user data, secrets, signing material, production storage or `main`/stability branch was accessed or modified.
 
 ## 2. Package contents and Git blob manifest
 
-The PR contains **20 changed package files**, all under `docs/`: this Manifest plus the 19 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values.
+The manifest-controlled Restore Lab design package contains **20 paths**: this Manifest plus the 19 sibling paths listed below. The table lists the exact Git blob SHA-1 for every sibling file; the Manifest's own blob SHA-1 is recorded externally in PR #64 and Issues #65–#69 to avoid a self-referential checksum. These are Git blob SHA-1 object IDs returned by GitHub for the exact file contents on the current package branch, not raw-file SHA-256 values. The complete PR #64 diff is broader: at the current reviewed head it contains 29 changed paths, including `docs/DAILY-PROGRESS.md` and eight separate dependency/CI/generator/test paths outside this design-package Manifest. Those paths are intentionally outside this Manifest's 20-path scope.
 
 | Package file | Git blob SHA-1 |
 |---|---|
@@ -52,36 +52,41 @@ This manifest's own blob SHA-1 is published alongside the aggregate PR head SHA 
 - Complete canonical outer-envelope cap is 1,900,000 bytes. Reject the whole export above cap and leave the prior good file unchanged. No trimming, deletion, summary, split or truncation of Ledger/history.
 - Executable negative GZIP tests remain Gate 1B / NOT RUN.
 
-## 4. Reference fixture and exact results
+## 4. Reference fixture status and size provenance
 
-The sparse one-task/10,000-session-operation control, independently rechecked by the coordinator, remains 250,869 bytes and is not treated as representative usage.
+### Legacy historical values — NOT REPRODUCED / NOT ACTIVE EXPECTED OUTPUTS
 
-The revised reference script contains three synthetic scenarios with non-empty required groups, multiple tasks, mixed Ledger operation kinds/sources, globally unique UTC Ledger timestamps one second apart, Arabic/English strings and near-limit values:
+The following byte counts appeared in earlier revisions of the reference/size documents:
 
-| Scenario | Workload | Complete outer envelope |
+| Scenario | Historical complete envelope |
+|---|---:|
+| Small | 12,925 bytes |
+| Representative | 141,069 bytes |
+| Large | 419,585 bytes |
+
+The exact original JCS payload bytes that produced those values have not been recovered. The source chronology and replay audit did not prove the historical output. Preserve these numbers only as historical record; do not use them as normative expected outputs or call them reproduced.
+
+### GV-SIZE-SCENARIOS-002 — CANDIDATE ONLY / NOT COORDINATOR-APPROVED
+
+The separate candidate family uses populated synthetic collections, a distributed 10,000-operation Ledger, fixed formula-based generation and distinct deterministic nonces:
+
+| Scenario | Workload | Candidate complete outer envelope |
 |---|---|---:|
-| Small | 120 operations / 3 tasks / 30 sessions / 14 daily logs / 2 projects / 3 thoughts / 4 inbox rows | 12,925 bytes |
-| Representative | 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows | 141,069 bytes |
-| Large | 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows | 419,585 bytes |
+| Small | 120 operations / 3 tasks / 30 sessions / 14 daily logs / 2 projects / 3 thoughts / 4 inbox rows | 12,921 bytes |
+| Representative | 2,500 operations / 12 tasks / 240 sessions / 180 daily logs / 12 projects / 25 thoughts / 25 inbox rows | 141,073 bytes |
+| Large | 10,000 operations / 40 tasks / 500 sessions / 365 daily logs / 30 projects / 50 thoughts / 50 inbox rows | 419,589 bytes |
 
-The large case is under the 1,900,000-byte project cap by 1,480,415 bytes. The three size scenarios share the deterministic derived key and salt but use distinct deterministic 96-bit nonces; the reference asserts unique (key, nonce) pairs. Ciphertext||tag and final-envelope SHA-256 values were recalculated; payload/GZIP hashes and all byte sizes remain unchanged. The fixed GV-FULL-PIPELINE-001 vector is independent and unchanged. Full stage-by-stage JCS/GZIP/AES-GCM/Base64/envelope hashes are recorded in BACKUP-RESTORE-SIZE-BUDGET-2.9.1.md and the reproduction record.
+These candidate outputs are below the 1,900,000-byte project cap. The full stage counts and SHA-256 values are recorded in `BACKUP-RESTORE-GV-SIZE-SCENARIOS-002.md`, `gv-size-scenarios-002-stage-manifest.json` and the regeneration helper. The source script blob is `e7dc903875ad7a95be1753aeac2cd6724087321d`; the source evidence head recorded by the candidate publication is `a518a7fa273095f46e5ba617e6b54cf58cdae761`. The candidate run was performed in a downloaded-file workspace without Git metadata. It is **not a clean Git checkout** and must not be represented as one.
 
-Environment: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1.
+A later exact-script replay at the earlier PR head `1795f16d6d05a36f0a97ff680cbd3edef2f9bc68` produced the same candidate byte counts and stage hashes from the fetched script blob, but the clone attempt failed at DNS before fetching Git objects. This strengthens exact-file reproducibility; it still does not satisfy the clean-checkout requirement. Current PR head contains the same reference-script blob, and the Manifest verifies its blob identity; no new clean-checkout run is claimed.
 
-Reproduction commands:
-~~~sh
-python -m pip install argon2-cffi==25.1.0 cryptography==46.0.4
-python docs/restore-lab/gate1a_reference.py --scenario all
-python docs/restore-lab/gate1a_reference.py --scenario small
-python docs/restore-lab/gate1a_reference.py --scenario representative
-python docs/restore-lab/gate1a_reference.py --scenario large
-~~~
+Environment recorded for the candidate workspace: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3.1. The fixture canonicalizer is limited to ASCII object keys and integer numbers; it is not a general RFC 8785 implementation. Separate Golden Vectors cover general JCS behavior. Candidate size results do not constitute Node/Kotlin, app, Android or Cloud-transport evidence.
 
-The reference canonicalizer is restricted to the fixture's ASCII object keys and integer numbers; it is not a general JCS implementation. Separate Golden Vectors cover RFC 8785 cases. The script verifies its generated one-member GZIP stream by inflate roundtrip and exact plaintext comparison. It does not test app validators, Node/Kotlin or Android transport.
+The candidate family becomes normative only after a clean-checkout replay, reconciliation of every stage hash, and explicit coordinator approval of the exact package SHA. Until then, both the legacy and candidate numbers are non-normative (legacy values NOT REPRODUCED; candidate values CANDIDATE only).
 
 ## 5. Reverification commands
 
-In a clean checkout, verify the documentation-only diff and reproducible reference:
+In a clean checkout, verify the manifest-managed design package and reproducible reference. This check does not assert that the full PR is docs-only; PR #64 also contains separately tracked dependency/CI/generator/test hardening and a daily-progress log.
 
 ~~~sh
 set -eu
@@ -92,11 +97,6 @@ git fetch origin "$BRANCH"
 HEAD_SHA="$(git rev-parse "origin/$BRANCH")"
 printf 'PACKAGE_SHA=%s\n' "$HEAD_SHA"
 git diff --check "$EXPECTED_BASE..$HEAD_SHA"
-NON_DOC_FILES="$(git diff --name-only "$EXPECTED_BASE..$HEAD_SHA" | grep -v '^docs/' || true)"
-if [ -n "$NON_DOC_FILES" ]; then
-  printf '%s\n' "Unexpected non-doc files:" "$NON_DOC_FILES" >&2
-  exit 1
-fi
 git diff --name-status "$EXPECTED_BASE..$HEAD_SHA"
 git checkout --detach "$HEAD_SHA"
 test -z "$(git status --porcelain)"
@@ -106,7 +106,7 @@ head, base = sys.argv[1:]
 manifest_path = "docs/BACKUP-RESTORE-GATE-1A-MANIFEST-2.9.1.md"
 manifest = pathlib.Path(manifest_path).read_text(encoding="utf-8")
 rows = re.findall(r"^\| (docs/[^|]+) \| ([0-9a-f]{40}) \|$", manifest, re.M)
-assert len(rows) == 13, f"expected 13 sibling blob rows, got {len(rows)}"
+assert len(rows) == 19, f"expected 19 sibling blob rows, got {len(rows)}"
 listed = set()
 for path, expected_blob in rows:
     actual_blob = subprocess.check_output(
@@ -117,13 +117,16 @@ for path, expected_blob in rows:
 changed = set(subprocess.check_output(
     ["git", "diff", "--name-only", f"{base}..{head}"], text=True
 ).splitlines())
-assert changed == listed | {manifest_path}, (sorted(changed - listed), sorted(listed - changed))
-assert len(changed) == 14, f"expected 14 docs-only package files, got {len(changed)}"
+package_paths = listed | {manifest_path}
+missing_from_pr = package_paths - changed
+assert not missing_from_pr, f"manifest package paths absent from PR diff: {sorted(missing_from_pr)}"
+assert len(package_paths) == 20, f"expected 20 manifest-managed paths, got {len(package_paths)}"
 manifest_blob = subprocess.check_output(
     ["git", "rev-parse", f"{head}:{manifest_path}"], text=True
 ).strip()
 print(f"MANIFEST_SIBLING_BLOBS=PASS ({len(rows)})")
-print(f"PACKAGE_FILES=PASS ({len(changed)})")
+print(f"MANIFEST_PACKAGE_FILES=PASS ({len(package_paths)})")
+print(f"ADDITIONAL_PR_PATHS_OUTSIDE_MANIFEST={len(changed - package_paths)}")
 print(f"MANIFEST_BLOB_SHA1={manifest_blob}")
 PY
 git ls-tree -r "$HEAD_SHA" docs/ | awk '{print $3, $4}'
