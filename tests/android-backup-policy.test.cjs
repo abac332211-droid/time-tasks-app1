@@ -7,7 +7,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const script = path.join(__dirname, '..', 'scripts', 'configure-android-backup-policy.py');
-const ANDROID = 'http://schemas.android.com/apk/res/android';
 const domains = ['root', 'file', 'database', 'sharedpref', 'external',
   'device_root', 'device_file', 'device_database', 'device_sharedpref'];
 
@@ -36,7 +35,7 @@ function xml(file) {
   return JSON.parse(result.stdout);
 }
 function attr(node, name) {
-  return node.attrs['{' + ANDROID + '}' + name];
+  return node.attrs[name];
 }
 
 test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
