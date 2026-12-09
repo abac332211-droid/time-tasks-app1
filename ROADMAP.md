@@ -3,11 +3,11 @@
 **Last verified:** 2026-12-09  
 **Repository:** [abac332211-droid/time-tasks-app1](https://github.com/abac332211-droid/time-tasks-app1)  
 **Tracking PR:** [#64 — stabilization and Restore Lab design](https://github.com/abac332211-droid/time-tasks-app1/pull/64)  
-**Last fully verified application/CI head when this roadmap was prepared:** `d582bc1b1be63cfb469c4f26f88fc8e0208616d5`  
+**Latest fully verified application/CI head:** `47a72eb3bc240068802c1ef8740c949e8a20ef8f`  
 **Current PR base:** `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`  
 **Production status:** **HOLD** — no production release is approved.
 
-This is the public entry point for contributors. It states what is finished, what is blocking the next stage, what must happen next, and what evidence is required to close each stage. A green app build is not Restore Lab approval, and Restore Lab approval is not production approval. This roadmap is added as a documentation-only path. The live PR page is authoritative for the current branch HEAD and latest CI check status; the SHA and runs below identify the last fully verified app/CI snapshot before this roadmap-only commit.
+This is the public entry point for contributors. It states what is finished, what is blocking the next stage, what must happen next, and what evidence is required to close each stage. A green app build is not Restore Lab approval, and Restore Lab approval is not production approval. This roadmap is the public delivery sequence. The live PR page remains authoritative for the current branch HEAD. The app/CI evidence below is tied to the exact tested application source SHA; later documentation-only commits do not change that tested application source.
 
 ## 1. Read the current status first
 
@@ -20,25 +20,21 @@ This is the public entry point for contributors. It states what is finished, wha
 | Production Backup/Restore integration | **HOLD — NOT APPROVED** | The production Android payload, native bridge and startup restore coordinator are not proven implemented. |
 | Production release | **HOLD — NOT APPROVED** | No release signing, release APK verification or production approval has occurred. |
 
-### Last complete app/CI evidence before this roadmap-only commit
+### Latest complete app/CI evidence — exact tested app source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`
 
-All three GitHub Actions runs below report the same PR head `d582bc1b1be63cfb469c4f26f88fc8e0208616d5`:
+All three GitHub Actions runs below report the same PR head `47a72eb3bc240068802c1ef8740c949e8a20ef8f`:
 
-- [Verify / regression — run 48263102817](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48263102817): **SUCCESS**.
-- [Dependency audit — run 48263102885](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48263102885): **SUCCESS**, `npm audit` exit code 0.
-- [Android Debug build — run 48263102836](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48263102836): **SUCCESS**, Gradle build and AAPT checks completed.
+- [Verify / regression — run 48273153137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137): **SUCCESS**, 565 passed, 0 failed, 0 skipped. The same run's clean-checkout fixture job also passed **24/24** stage comparisons.
+- [Dependency audit — run 48273153130](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153130): **SUCCESS**, `npm audit` exit code 0; downloaded audit JSON reports **0 vulnerabilities**.
+- [Android Debug build — run 48273153146](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153146): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT package and permission checks completed.
 
-The resulting APK artifact is [16262934848](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48263102836/artifacts/16262934848). It is package `com.abac332211.timetasks.debug`, version `2.9.0-debug`, versionCode `2009000`, compileSdk 36. APK SHA-256:
-
-```
-ff5365be207249ea69051922226fd67982fcd5870940b527917f21f9cfb0d3dd
-```
-
-ZIP artifact SHA-256:
+The resulting Debug APK is available as [GitHub Actions artifact 16267654386](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153146/artifacts/16267654386). The artifact ZIP is 5,961,255 bytes with SHA-256 `f2bc4a550583125f2455539479a0f02cc9b914b615c27e9932d8959bc3ecaae6`. The extracted APK is 6,577,577 bytes with SHA-256:
 
 ```
-56bd9fc39fb63a03258f61623f328bda129ee33b9a38d75c5e7217a56ec66798
+280ca8ad544124a5e9c3bdee6769971d642386b965c919fc2df5b57ac6f440de
 ```
+
+AAPT in the successful build job confirms package `com.abac332211.timetasks.debug`, version `2.9.0-debug`, versionCode `2009000`, compileSdk 36. The CI job also verified `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`. The downloaded ZIP passed `unzip -t`, and its SHA-256 matched the GitHub artifact digest.
 
 **Interpretation:** this proves that the app's current Debug build pipeline passed. It does not prove that Restore Lab exists, that Android Cloud Backup is implemented, or that any device-to-device/cloud restore has worked.
 
@@ -67,7 +63,7 @@ A stage cannot inherit approval from an earlier stage. In particular: **PR CI su
 
 ## 3. Phase 0 — existing-app stabilization
 
-**Status: DONE on current PR head `d582bc1...`.**
+**Status: DONE on tested application source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`.**
 
 Delivered in PR #64:
 
@@ -78,7 +74,7 @@ Delivered in PR #64:
 - Async checklist regression test now awaits the asynchronous add operation.
 - Build workflow checks out and verifies the exact PR head and uses JDK 21.
 
-**Exit evidence:** the three current-head Actions runs above are SUCCESS. This phase has not merged PR #64 and has not changed `main`.
+**Exit evidence:** the three Actions runs above are SUCCESS on exact application source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`. The build produced a Debug APK artifact whose archive and extracted APK hashes were verified. This phase has not merged PR #64 and has not changed `main`.
 
 ## 4. Phase 1A — design and contract freeze
 
@@ -122,7 +118,7 @@ The decisions cover:
 
 - Historical size figures **12,925 / 141,069 / 419,585 bytes** remain **LEGACY HISTORICAL / NOT REPRODUCED**. Do not treat them as normative expected outputs.
 - `GV-SIZE-SCENARIOS-002` figures **12,921 / 141,073 / 419,589 bytes** remain **CANDIDATE ONLY / NOT COORDINATOR-APPROVED**.
-- The clean-checkout replay is now **PASS**: [GitHub Actions run 48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710) checked out exact source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` and clean Git status, then matched **24/24** stage byte counts and SHA-256 values. Runtime: Python 3.13.5, argon2-cffi 25.1.0, cryptography 46.0.4, zlib 1.3. Evidence: [artifact 16267693071](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710).
+- The clean-checkout replay is **PASS** and has been repeated in the latest Verify workflow: [run 48273153137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137), job `Reproduce 24 size-fixture stages from clean checkout`. It checked out exact source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` and clean Git status, then matched **24/24** stage byte counts and SHA-256 values. Evidence artifact: [16268770349](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137/artifacts/16268770349). The earlier run [48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710) remains available as corroborating evidence.
 - This closes reproducibility for the synthetic Python candidate fixture only. The candidate remains **NOT COORDINATOR-APPROVED**; the historical payload SHA discrepancy remains unexplained. Node/Kotlin parity and Android/Cloud evidence are separate Gate 1B work.
 
 ### 1A.4 — Synchronize and approve the package
