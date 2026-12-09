@@ -1674,3 +1674,23 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Gate 1B: **BLOCKED / NOT STARTED**; the historical checksum-failed attempt is recorded separately and does not authorize implementation.
 - Production / release: **HOLD**. No decision on entropy, NFC, GZIP equivalence, JSON/Base64 strictness, Ledger ordering, resource limits, Journal semantics or size-vector normativity was made by this audit.
 - This synchronization is documentation-only. No merge, no release, no main-branch change and no application behavior change.
+
+
+---
+
+## 2026-12-09 — Completion of CI for documentation head 83a3054
+
+### Exact-head status
+- Exact PR checkout SHA: `83a3054682874e44a2d49b272d012b9c71f9f92e`; PR #64 remains OPEN / DRAFT / NOT MERGED. This is a documentation synchronization; application source remains unchanged at `47a72eb3bc240068802c1ef8740c949e8a20ef8f`.
+- Verify PWA / regression — [run 48344564972](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972): **SUCCESS**; exact SHA verified, 565 tests, 565 pass, 0 fail, 0 skipped.
+- Clean-checkout fixture job: Python 3.13.5, source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** exact stage-byte/SHA matches. Artifact [16305990022](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972/artifacts/16305990022), ZIP SHA-256 `fa73b3f6db433faa0be820aa3b535b2968cef2bef68105f8101b96303e6fdb61`. This is synthetic Python reference evidence only; it does not establish Node/Kotlin or Android parity.
+- Dependency Audit — [run 48344564914](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914): **SUCCESS**, `npm audit exit code: 0`; downloaded JSON artifact [16304422620](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914/artifacts/16304422620) reports an empty vulnerabilities object and zero vulnerability counts.
+- Android Build APK — [run 48344564803](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803): **SUCCESS**, Gradle BUILD SUCCESSFUL. AAPT: `com.abac332211.timetasks.debug`, `2.9.0-debug`, versionCode `2009000`, compileSdk 36, `POST_NOTIFICATIONS`. The log explicitly says `payload bridge not installed`.
+- APK artifact [16303374637](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803/artifacts/16303374637): ZIP 5,961,253 bytes, SHA-256 `3d0e73b4ec2886d306510aad05102832dcb8b3d1a840a966e721bb79a2147491`. Independently downloaded ZIP hash matched; contained APK is 6,577,577 bytes, SHA-256 `ec6ae4ad7b691177fb0133df1f6c86408f720985cc60aa25d5dc56ba9db5e267`; APK ZIP integrity check passed.
+- No local app/Android runtime tests were run; the completed workflow evidence is from GitHub Actions. No emulator/device restore, A→B transfer or Cloud round-trip is claimed.
+
+### Decision unchanged
+- Gate 1A: **NOT APPROVED**; the seven A-OPEN questions and Workstream B D-16…D-26 remain subject to coordinator disposition.
+- Gate 1B: **BLOCKED / NOT STARTED**; the earlier historical ZIP-checksum-failed branch is not implementation acceptance.
+- Production / Release: **HOLD**. No protocol, Journal or size-vector normative decision is made by the CI results.
+- This completion note is documentation-only. No application behavior, production data, secrets, signing materials or `main` were changed.

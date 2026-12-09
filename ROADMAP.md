@@ -3,8 +3,8 @@
 **Last verified:** 2026-12-09  
 **Repository:** [abac332211-droid/time-tasks-app1](https://github.com/abac332211-droid/time-tasks-app1)  
 **Tracking PR:** [#64 — stabilization and Restore Lab design](https://github.com/abac332211-droid/time-tasks-app1/pull/64)  
-**Latest exact PR CI checkout:** `414081d86283b9cd029f644a7ff033d84a5b4158`  
-**Application-source predecessor:** `47a72eb3bc240068802c1ef8740c949e8a20ef8f` (direct parent; `414081d` changed only `ROADMAP.md`).  
+**Latest completed exact PR CI checkout:** `83a3054682874e44a2d49b272d012b9c71f9f92e`  
+**Application-source commit represented by that checkout:** `47a72eb3bc240068802c1ef8740c949e8a20ef8f`. CI lineage: `47a72eb` → `414081d` (ROADMAP-only) → `83a3054` (four documentation-only files).  
 **Current PR base:** `codex/v2.9.1-stability` at `291630d00b3a9f601d5a14698c6636a2646efd04`  
 **Production status:** **HOLD** — no production release is approved.
 
@@ -14,29 +14,30 @@ This is the public entry point for contributors. It states what is finished, wha
 
 | Area | Status | What the status means |
 |---|---|---|
-| Existing-app stabilization in PR #64 | **DONE — source CI verified** | The application source at `47a72eb` is unchanged in the exact CI checkout `414081d`; Verify, Dependency Audit and Android Debug Build all passed on that checkout. |
+| Existing-app stabilization in PR #64 | **DONE — source CI verified** | Verify, Dependency Audit and Android Debug Build all passed on exact CI checkout `83a3054`; application source remained `47a72eb` across the documentation-only commits. |
 | Debug APK | **AVAILABLE — TEST ONLY** | A debug package was built and its artifact downloaded/hashed. It is not a signed release and does not include Restore Lab. |
 | Restore Lab Gate 1A | **OPEN — NOT APPROVED** | The design package still has unresolved protocol and Journal decisions. Only documentary/review work is allowed. |
 | Restore Lab Gate 1B | **BLOCKED — NOT STARTED** | No approved or verified Gate 1B implementation/evidence exists. A separate historical, unapproved attempt at `7f141ef` failed ZIP SHA-256 preflight before unpack/tests/compile; it is not Gate 1B evidence. |
 | Production Backup/Restore integration | **HOLD — NOT APPROVED** | The production Android payload, native bridge and startup restore coordinator are not proven implemented. |
 | Production release | **HOLD — NOT APPROVED** | No release signing, release APK verification or production approval has occurred. |
 
-### Latest exact-head CI evidence — checkout SHA `414081d86283b9cd029f644a7ff033d84a5b4158`
+### Latest exact-head CI evidence — checkout SHA `83a3054682874e44a2d49b272d012b9c71f9f92e`
 
-All three GitHub Actions runs below checked out and verified the same full PR source SHA `414081d86283b9cd029f644a7ff033d84a5b4158`. Its direct parent is application-source SHA `47a72eb3bc240068802c1ef8740c949e8a20ef8f`; the parent-to-checkout comparison confirms the only changed path was this roadmap (`ROADMAP.md`, 13 additions / 17 deletions). No application, Android, dependency or workflow source changed in that one-commit difference.
+All three GitHub Actions runs below checked out and independently verified the same full PR source SHA `83a3054682874e44a2d49b272d012b9c71f9f92e`. The commit is documentation-only relative to the preceding CI snapshot `414081d86283b9cd029f644a7ff033d84a5b4158`; the application-source commit remains `47a72eb3bc240068802c1ef8740c949e8a20ef8f`. No app source, Android project, dependency lockfile or workflow code changed in these documentation synchronizations.
 
-- [Verify PWA / regression — run 48275545464](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464): **SUCCESS**, **565/565 passed**, 0 failed, 0 skipped.
-- The dedicated clean-checkout job in that same Verify run replayed the synthetic `GV-SIZE-SCENARIOS-002` Python reference from source commit `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, clean Git status and **24/24** stage byte/SHA comparisons. This is Python fixture reproducibility only; it does not establish Node/Kotlin parity or coordinator approval of the candidate values. [Evidence artifact 16268802010](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545464/artifacts/16268802010).
-- [Dependency Audit — run 48275545515](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545515): **SUCCESS**, `npm audit exit code: 0`. The conditional `Enforce audit result` step was skipped because it runs only for a non-zero audit result.
-- [Android Build APK — run 48275545611](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT identity and permission checks passed.
+- [Verify PWA / regression — run 48344564972](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972): **SUCCESS**, **565/565 passed**, 0 failed, 0 skipped.
+- The clean-checkout fixture job in that Verify run replayed the synthetic `GV-SIZE-SCENARIOS-002` reference using Python 3.13.5, pinned source commit `a518a7fa273095f46e5ba617e6b54cf58cdae761`, reference blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, verified clean Git status and **24/24** exact stage byte/SHA matches. [Artifact 16305990022](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972/artifacts/16305990022), ZIP SHA-256 `fa73b3f6db433faa0be820aa3b535b2968cef2bef68105f8101b96303e6fdb61`. This is synthetic Python reference-fixture reproducibility only; it does not establish Node/Kotlin parity or make the size candidates normative.
+- [Dependency Audit — run 48344564914](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914): **SUCCESS**, `npm audit exit code: 0`. The downloaded JSON report [artifact 16304422620](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564914/artifacts/16304422620) contains an empty vulnerabilities object and reports zero total, critical, high, moderate and low vulnerabilities.
+- [Android Build APK — run 48344564803](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803): **SUCCESS**, Gradle `BUILD SUCCESSFUL`; AAPT package identity and `POST_NOTIFICATIONS` checks passed. The build log explicitly says `payload bridge not installed`.
 
 ### Debug APK built from the exact CI checkout
 
-- [Actions artifact 16270396641](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48275545611/artifacts/16270396641), artifact ZIP: **5,961,255 bytes**, SHA-256 `a6cb02f269c4faf436b3ca13f1faa76262bb2c6109478afd956e08bae9d538e9`.
+- [Actions artifact 16303374637](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564803/artifacts/16303374637): ZIP size **5,961,253 bytes**, SHA-256 `3d0e73b4ec2886d306510aad05102832dcb8b3d1a840a966e721bb79a2147491`.
+- The downloaded ZIP independently matched that digest and contained `app-debug.apk` (6,577,577 bytes). Extracted APK SHA-256: `ec6ae4ad7b691177fb0133df1f6c86408f720985cc60aa25d5dc56ba9db5e267`; the APK archive integrity test passed.
 - AAPT confirms `com.abac332211.timetasks.debug`, version `2.9.0-debug`, versionCode `2009000`, compileSdk 36, and `POST_NOTIFICATIONS`.
-- The build log explicitly records: `payload bridge not installed`. This is an existing-app Debug test APK only—not a Restore Lab APK, production Release, Android Backup/Restore bridge test, device restore or Cloud round-trip.
+- This is an existing-app **Debug test APK only**, not a signed production Release and not a Restore Lab APK. It is not evidence of Android Backup/Restore, physical-device, A→B or Cloud round-trip success.
 
-**Interpretation:** the current verified application-source snapshot passes these stated CI checks. It does not close the unresolved Gate 1A protocol/Journal decisions or provide the Node/Kotlin, Android durability, process-death/reboot, device A→B or Cloud-transport evidence required by later gates.
+**Interpretation:** the tested application source at `47a72eb` passes these specified CI checks. These results do not close Gate 1A protocol/Journal questions or provide Node/Kotlin parity, Android durability, process-death/reboot, device A→B or Cloud-transport evidence. Gate 1A remains **NOT APPROVED**, Gate 1B remains **BLOCKED / NOT STARTED**, and Production remains **HOLD**.
 
 ## 2. The delivery sequence — do not skip gates
 
@@ -118,7 +119,7 @@ The decisions cover:
 
 - Historical size figures **12,925 / 141,069 / 419,585 bytes** remain **LEGACY HISTORICAL / NOT REPRODUCED**. Do not treat them as normative expected outputs.
 - `GV-SIZE-SCENARIOS-002` figures **12,921 / 141,073 / 419,589 bytes** remain **CANDIDATE ONLY / NOT COORDINATOR-APPROVED**.
-- The clean-checkout replay is **PASS** and has been repeated in the latest Verify workflow: [run 48273153137](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137), job `Reproduce 24 size-fixture stages from clean checkout`. It checked out exact source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, verified source blob `e7dc903875ad7a95be1753aeac2cd6724087321d` and clean Git status, then matched **24/24** stage byte counts and SHA-256 values. Evidence artifact: [16268770349](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48273153137/artifacts/16268770349). The earlier run [48272405710](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48272405710) remains available as corroborating evidence.
+- The clean-checkout replay is **PASS** and has been repeated on the latest completed PR CI checkout in Verify [run 48344564972](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972), job `Reproduce 24 size-fixture stages from clean checkout`. It used Python 3.13.5, pinned source HEAD `a518a7fa273095f46e5ba617e6b54cf58cdae761`, source blob `e7dc903875ad7a95be1753aeac2cd6724087321d`, verified clean Git status and matched **24/24** stage byte counts and SHA-256 values. Evidence artifact: [16305990022](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48344564972/artifacts/16305990022). This is synthetic Python fixture evidence only, not Node/Kotlin or Android parity.
 - This closes reproducibility for the synthetic Python candidate fixture only. The candidate remains **NOT COORDINATOR-APPROVED**; the historical payload SHA discrepancy remains unexplained. Node/Kotlin parity and Android/Cloud evidence are separate Gate 1B work.
 
 ### 1A.4 — Synchronize and approve the package
