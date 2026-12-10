@@ -264,3 +264,31 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 ### إصلاح سلامة مؤقت PWA المضاف إلى #78
 
 اكتُشف أن cold-start كان يوقف السجل الذي يقول `running=true` لكنه قد لا يرفع `clockAdjusted` إذا لم تُنفذ `pagehide`. أصلح المرشح #78 ذلك: يسجل الفاصل غير الموثوق كـ`clockAdjusted=true`، مع استثناء `nativeRestorePending` حتى يتحقق Android من boot identity والمرساة. أضيف اختبار وحدة واختبار متعدد النوافذ لتثبيت القاعدة. نتائج CI على الرأس الجديد ما زالت قيد التنفيذ، ولا تنسب نتائج الرؤوس السابقة إليه.
+
+
+## 13. تحديث PR #78 بعد إضافة تعديل سلوك المؤقت — 10 ديسمبر 2026
+
+### هوية الرأس الحالية
+
+- PR #78 لا يزال OPEN / Ready / NOT MERGED.
+- الرأس الحالي: `0e6287df14343fced1b64c6dadbf44cd0c434e96`.
+- القاعدة: PR #74 عند `cb502a4c8a5d87a7e0eb1c486098f3f999fc76a4`.
+- المقارنة: ahead 6 / behind 0، والملفات المتغيرة خمسة: `index.html`, `package.json`, `tests/focus-timer-clock.test.cjs`, `tests/multi-window-browser.test.cjs`, `tests/ui-visual-refresh.test.cjs`.
+
+### الفرق عن رأس PR #78 السابق
+
+أضيف إلى `index.html` منطق يضبط `clockAdjusted` على cold start لجزء PWA غير المغلق، مع استثناء جلسة Android الأصلية حتى إتمام التحقق من مرساة الإقلاع. أضيفت اختبارات مقابلة في ملفات الساعة ومتصفح النوافذ. هذا تغيير سلوكي لمسار موثوقية المؤقت، وليس CSS فقط؛ لذلك يجب أن يخضع لمراجعة سلامة البيانات والمؤقت.
+
+الرأس السابق `7975dfe6c40021d80ac9ef27d9f0818984d877a5` كان قد نجح لاحقاً في attempt 2: Verify 578/578، Audit SUCCESS، Build SUCCESS. تلك النتائج **لا تنطبق** على الرأس الجديد بعد إضافة منطق المؤقت والاختبارات.
+
+### CI على الرأس الحالي `0e6287d...`
+
+- Dependency Audit: **SUCCESS** — run [48524757102](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48524757102).
+- Verify: **FAIL**, 577/579، 2 failed، 0 skipped — run [48524756284](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48524756284).
+  1. اختبار `PWA visibility, pagehide, pageshow and failed pagehide persistence never resume or credit an untrusted interval` فشل عند `tests/multi-window-browser.test.cjs:2432`: كانت `clockAdjusted=false` بينما التوقع `true` بعد cold start عندما فشل حفظ `pagehide`.
+  2. اختبار `a real second Chromium window waits for a pending V2 journal and recovers it once after owner release` انتهى بمهلة 10 ثوانٍ عند `tests/multi-window-browser.test.cjs:3074`.
+- Build APK: **FAIL** — run [48524756295](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48524756295). توقفت الوظيفة عند خطوة Run regression tests، ولم تصل إلى Gradle؛ لا يُسجل هذا كفشل Gradle مستقل.
+
+### القرار
+
+`BLOCKED`: لا تُخفف assertions ولا تحذف اختبار النوافذ، ولا تعتبر PR #78 جاهزاً للمراجعة/الدمج بعد هذا الدفع. يجب أولاً تصحيح مسار cold-start trust على نحو يحافظ على استثناء native clock، والتحقق من انتظار واسترداد Web Lock في الاختبار متعدد النوافذ، ثم إعادة Verify/Audit/Build على SHA نهائي واحد. لا دمج ولا إغلاق PR #76 ولا إصدار في هذه الخطوة.
