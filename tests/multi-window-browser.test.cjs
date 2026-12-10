@@ -3411,11 +3411,11 @@ test('checklist draft stays isolated from persisted tasks until modal save', {
     await waitForSafeStartup(page, 'checklist draft isolation');
     const before = await page.evaluate(() => localStorage.getItem('timeTasksApp_v1'));
 
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       openChecklistModal(7061);
       const input = document.getElementById('checklistAddInput');
       input.value = 'draft item';
-      _checklistAdd();
+      await _checklistAdd();
     });
 
     const draftState = await page.evaluate(() => ({
