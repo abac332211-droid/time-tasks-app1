@@ -170,7 +170,7 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 | `codex/pending-focus-v2-cross-path-fix` | 10 / 193 | index + Focus V2 + pending commit + lifecycle/recovery tests + workflows | مراجعة حواجز cross-path على مستوى التغيير؛ اقتباس الاختبارات/الحواجز غير الموجودة فقط |
 | `codex/v2.9.1-integrity-execution` | 12 / 707 | index, package, critical-integrity, secondary-storage recovery, multi-window tests | مقارنة السيناريوهات مع الاختبارات الحالية؛ لا دمج للفرع القديم |
 | `codex/2.9.1-android-p1-remediation-2026-12-02` | 18 / 1045 | Android/Release/SBOM workflows، manifest، native stopwatch، اختبارات كثيرة | مصدر مرجعي واسع؛ لا نقل جماعي؛ استخرج بوابة Android فريدة بعد مراجعتها |
-| `codex/2.9.1-integrity-followup` | 21 / 74 | index، package/lock، Android plugin، multi-window/startup tests، workflows | مرشح salvage للحواجز والاختبارات التي لا يغطيها #78 |
+| `codex/2.9.1-integrity-followup` | 21 / 74 | index، package/lock، Android plugin، multi-window/startup tests، workflows | فحص الدوال الأساسية أظهر تطابق 4 مسارات مع #78؛ package قديم Cap6.2.4 وtar7 postinstall shim، فلا يُنقل كما هو |
 | `codex/2.9.1-premium-design-refinement` | 164 / 57 | UI، service worker، Android، workflows، design docs | أرشيف تصميم وهندسة؛ لا merge كامل |
 | `codex/2.9.1-sbom-release-manifest-hardening` | 14 / 1045 | SBOM وRelease workflows، manifest verifier، package/tests | مراجعة supply-chain منفصلة قبل أي اقتباس |
 | `codex/2026-12-06-dependency-audit-remediation` | 13 / 36 | audit docs، backup policy generator/tests، multi-window | حفظ تقارير audit؛ مقارنة فريدة backup script/test مع #73 |
@@ -202,3 +202,46 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 | #45 | خارطة مستقبلية خارج نطاق 2.9.1 | backlog مستقل على الفرع؛ لا يُدمج في الإصدار الحالي | محفوظ |
 
 **حصيلة الإغلاق:** 7 PRs مغلقة دون دمج، 0 فروع محذوفة، 0 PRs مدموجة بهذه العملية. الفروع تبقى متاحة للمراجعة التاريخية أو استخراج تغييرات محددة لاحقاً.
+
+
+## 12. فرز عميق لفروع النزاهة والتكامل — مقارنة مباشرة مع PR #78
+
+### 12.1 `codex/pending-focus-v2-cross-path-fix`
+
+- SHA: `6a61f932ce46a89f0ff42d9ed2f50364965bd388`.
+- مقارنة PR #78: 10 commits ahead / 193 behind، و8 مسارات متأثرة.
+- `_persistedTaskCreditStateMatches` موجود في #78 **بنفس النص**؛ لا حاجة لنقله.
+- `_applyTimerFinish` و`_buildPendingFocusSessionFields` مختلفان؛ الفرع القديم يفرض V2 لكل جلسة عمل مرتبطة ويمثل clock-adjusted Pomodoro كـpartial-trust مع user-adjusted credit. مسار #78 الحالي يستخدم dispatcher واعياً بالمخطط: V2 للمدخلات المؤهلة، ويحافظ على V1 للمهام القديمة التي لم تدخل V2، ولا يسمح لـV2 task بالرجوع إلى V1. اختبارات #78 تتضمن حالات migration/retry ورفض بعض جلسات clock-adjusted fail-closed.
+- الفرع القديم: 32 اختباراً في `pending-focus-commit.test.cjs`؛ PR #78: 43 اختباراً. هناك أسماء اختبارات قديمة لم تعد موجودة حرفياً، لكن اختبارات أحدث تغطي حدود dispatch والمهاجرة والاسترداد.
+- **القرار:** `RETAIN_HISTORICAL / DO_NOT_CHERRY_PICK`. لا ننقل سياسة partial-trust القديمة إلى الموزع الحالي قبل قرار معماري صريح واختبارات عقدية جديدة؛ وتظل التغييرات التاريخية متاحة إن أعيد النظر في عقد الجلسات.
+
+### 12.2 `codex/2.9.1-integrity-followup`
+
+- SHA: `40ed2b04508b1db4768afeedcf33dac0a43b3286`.
+- مقارنة PR #78: 21 commits ahead / 74 behind، و14 مساراً متغيراً في مقارنة GitHub.
+- تمت مطابقة الدوال `_persistedTaskCreditStateMatches` و`_readPersistedCreditOperationsForAnalytics` و`_buildPendingFocusSessionFields` و`_applyStopwatchSave` و`_applyTimerFinish`: الدوال الأربع/الخمسة موجودة في #78 بالمحتوى نفسه الذي فُحص، بما فيها التوافق مع dispatcher الحالي.
+- `package.json` في هذا الفرع يستخدم Capacitor **6.2.4** وNode `20 || >=22`، و`postinstall` يشغّل `scripts/patch-capacitor-tar-default.js` لعمل interop shim خاص بـCapacitor CLI 6 مع tar 7. هذا لا يتوافق مع خط #73/#74 الحالي (Capacitor 8.6.3 وtar 8.1.3) ولا ينبغي نقله.
+- مولد Android/اختبارات Playwright على هذا الفرع أقدم ومختلفة؛ نسخة #78 تتضمن تغطية أحدث، ومنها اختبارات startup وmulti-window محدثة.
+- **القرار:** `RETAIN_HISTORICAL / NO WHOLE-BRANCH SALVAGE`. لا نأخذ lockfile أو postinstall shim أو مولد Android القديم. أي assertion فريد لا يُنقل إلا بعد تحديده بالاسم وإثبات غيابه من #78.
+
+### 12.3 `codex/v2.9.1-integrity-execution`
+
+- SHA: `98e0c663a66a8e9f7a7ce97dcf9ff3c66a706312`.
+- مقارنة PR #78: 12 commits ahead / 707 behind.
+- الفحص المحدود يبين أنها طبقة أقدم من محرك نزاهة V2؛ بعض الدوال التي ظهرت فيها لاحقاً غير موجودة في ذلك الرأس، ومساراتها لا تتطابق مع dispatcher/schema الحاليين.
+- **القرار:** `LEGACY_REFERENCE_ONLY`. لا cherry-pick ولا merge للفرع؛ عند الحاجة يستخرج test case مستقل بعد إعادة كتابته على عقد #78 الحالي.
+
+### 12.4 نتيجة فرز المجموعة
+
+- لا يوجد دليل يبرر دمج أي من هذه الفروع الثلاثة كاملة.
+- لا يوجد فرع سيُحذف نتيجة هذا الفحص.
+- تم تمييز الكود الذي ثبت وجوده في #78 عن السلوك التاريخي الذي اختلفت سياسته.
+- اختبارات PR #78 الحالية على الرأس `7b6b8de6737f184ed67489e7158c4fda0d7bf0b9` تظل المرجع الحالي: **579/579**، Audit success، وAndroid Debug build success. لا تُنسب هذه النتائج إلى الفروع الأقدم.
+
+## 13. فروع توثيق وCI مفتوحة — نقاط الحسم
+
+- **PR #63:** ملف فجوة Android Backup/Restore فريد (104 أسطر)؛ compare مع قاعدة الاستقرار الحالية: ahead 1 / behind 3. لا يُغلق باعتباره نسخة من #64؛ يلزم توحيد حقائقه مع Data Contract وCurrent State في #64، ثم قرار بشأن نقل الوثيقة أو الاحتفاظ بها مرجعاً.
+- **PR #41:** 17 commits ahead / 1 behind main، وخمسة ملفات. يتضمن تقرير مراجعة REQUEST CHANGES لمرشح #40 القديم، وWorkflows pinned على Actions SHAs، وفحص source SHA/provenance، وDependency Audit workflow. الـAudit workflow يولّد lockfile مؤقتاً عند غياب `package-lock.json`; هذا يوفر رؤية مؤقتة لكنه ليس قفلاً قابلاً لإعادة الإنتاج مثل lockfile معتمد. لا تنقل workflows كاملة من هذا الفرع القديم إلى main دون تحديثها واختبارها على main الحالي.
+- **PR #48:** 14 commits ahead / 0 behind main، ملفان فريدان. بروتوكول Android الفعلي يحدد حالات A01–A17 لكنه يصرح صراحة بأنها **NOT EXECUTED** ويرتبط بمرشح #57 القديم؛ خارطة Release الطويلة تحتوي P0/P1/P2 (Direct Boot، Doze، Release signing، SBOM، FileProvider، Backup). يُحتفظ بالبروتوكول كمصدر لاختبار #78 بعد تحديث SHA/Artifact، وتُستخرج بنود المخاطر الحالية فقط؛ لا يُدمج PR #48 كله في main كما هو.
+
+هذه النتائج قرارات فرز فني وليست موافقة على إغلاق PRs أو حذف فروع. تظل #63 و#41 و#48 مفتوحة Draft حتى قرار مالك المستودع.
