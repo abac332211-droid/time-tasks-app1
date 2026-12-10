@@ -3910,3 +3910,14 @@ test('untrusted GitHub workflows limit token access to the required build steps'
   assert.ok(release.includes('name: android-release'));
 });
 
+
+
+test('Quiet Focus visual theme keeps coherent light/dark palettes and mobile touch targets', () => {
+  const style = html.match(/<style>([\s\S]*?)<\/style>/i)?.[1] || '';
+  assert.match(style, /--bg:\s*#f4f3ed;/);
+  assert.match(style, /--primary:\s*#1f5b4b;/);
+  assert.match(style, /--bg:\s*#101a17;/);
+  assert.match(style, /--primary:\s*#8bc2a8;/);
+  assert.match(style, /\.actions button\s*\{[^}]*min-height:\s*44px;/s);
+  assert.match(style, /\.filters button,\s*\.timer-tab,\s*\.notebook-tab\s*\{[^}]*min-height:\s*44px;/s);
+});
