@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - main
+      - codex/2.9.1-cap8-dependency-audit-fix
+      - codex/2.9.1-cap8-exact-alarm-fix
       - codex/v2.9.1-stability
 
 permissions:
