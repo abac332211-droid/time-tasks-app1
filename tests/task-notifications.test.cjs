@@ -99,12 +99,18 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
 }
 
 const reminderFunctions = [
-  '_taskNotificationId',
+  '_getLocalNotificationPlatformKind',
+  '_isAndroidLocalNotificationPlatform',
+  '_checkAndroidExactAlarmAccess',
+  '_updateExactAlarmAccessUI',
+  '_scheduleNativeLocalNotifications',
+'_taskNotificationId',
   '_taskReminderAt',
   '_cancelTaskNotification',
   '_syncTaskNotification',
   '_syncAllTaskNotifications',
   '_recordTaskReminderSyncResult'
+]
 ];
 
 test('task reminder IDs are stable and stay separate from the reserved focus notification ID', () => {
@@ -197,15 +203,23 @@ test('native focus transition does not prompt for permission when a timer phase 
   const context = {
     console,
     _hasCapacitorLocalNotifications: () => true,
-    window: { Capacitor: { Plugins: { LocalNotifications: {
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: {
       checkPermissions: async () => ({ display: 'denied' }),
       requestPermissions: async () => { calls.requests++; return { display: 'granted' }; },
-      schedule: async () => { calls.schedules++; }
+      checkExactNotificationSetting: async () => ({ exact_alarm: 'denied' }),
+      schedule: async () => { calls.schedules++; return { notifications: [] }; }
     } } } }
   };
-  const send = vm.runInNewContext('(' + extractFunction('_sendCapacitorNotification') + ')', context);
-  assert.equal(send('انتهت الجلسة', 'حان وقت الراحة'), true);
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  const names = [
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_sendCapacitorNotification'
+  ];
+  const fns = loadFunctions(names, context);
+  assert.equal(await fns._sendCapacitorNotification('انتهت الجلسة', 'حان وقت الراحة'), false);
   assert.equal(calls.requests, 0);
   assert.equal(calls.schedules, 0);
 });
