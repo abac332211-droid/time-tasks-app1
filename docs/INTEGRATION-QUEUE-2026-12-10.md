@@ -177,17 +177,10 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 
 **قرار:** لا يُدمج أي من هذه الفروع الثمانية كاملاً. الفروع متباعدة عن #78 من 2 إلى 164 التزاماً فريداً مع behind من 35 إلى 1045؛ النقل المقبول فقط هو اقتباس محدود بعد إثبات غيابه عن #73/#74/#78 وتشغيل اختبارات حديثة على فرع العمل.
 
-## 10. إعادة تحقق PR #77 بعد تحديث الجرد — 10 ديسمبر 2026
+## 10. إعادة تحقق PR #77 بعد تدقيق عقد V2 — 10 ديسمبر 2026
 
-- Current head: `3716bc91b3c694502404e049592deef30bb246c1`; base `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
-- Verify: **19/19 passed, 0 failed, 0 skipped** — run [48527901990](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48527901990).
-- Build APK: **SUCCESS — BUILD SUCCESSFUL in 1m 14s** — run [48527902006](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48527902006).
-- PR #77 remains OPEN / Ready / NOT MERGED. No independent APPROVED review is recorded. It remains a proposed documentation/process change; Rulesets were not changed.
+- Current head: `c7fac86a473a04a0ab4e645a85b0c4a055da78fc`; base `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- هذا الرأس أضاف تصنيف تعارض عقد V2 ذي الساعة المعدّلة؛ فحوص الرأس الجديد **تنتظر التشغيل/الإكمال**.
+- آخر رأس سابق `3716bc91b3c694502404e049592deef30bb246c1` اجتاز Verify **19/19** وBuild **BUILD SUCCESSFUL** (runs 48527901990 / 48527902006)، لكن هذه النتائج تاريخية لذلك الرأس فقط ولا تُنسب إلى `c7fac86`.
+- PR #77 remains OPEN / Ready / NOT MERGED. لا توجد مراجعة مستقلة `APPROVED`، والميثاق مقترح ولا يغير Rulesets.
 
-
-### قرار معماري مطلوب — اعتماد جلسات V2 ذات الساعة المعدّلة
-
-- الفرع التاريخي: `codex/pending-focus-v2-cross-path-fix`, head `6a61f932ce46a89f0ff42d9ed2f50364965bd388`; commits مهمة: `f882e775a204c39db94e7f28038ac6f38d4030fc` (توسيع عقد V2)، `f382b12190564f12330850617c11bdfe8edc9df4` (اختبارات partial trust)، `734d7cd9d5f71d5536affeb6e37b3a4fa05e1e8a` (إفصاح UI).
-- الفرع يوسّع schema لقبول Stopwatch user-adjusted credit مع measured duration منفصل، وPomodoro interrupted/partial-trust مع manual credit، ويضيف dispatcher يوجه linked task sessions إلى V2 بعد migration.
-- المصدر الحالي لا يحتوي `_commitTaskLinkedFocusSessionV2` ولا يقبل `clockAdjusted=true` في `_buildPendingFocusSessionFields`. واختبار `tests/pending-focus-commit.test.cjs` يقرر صراحةً أن clock-adjusted V2 linked sessions تفشل مغلقة ولا تصل لأي writer، بينما legacy tasks تبقى على V1 contract.
-- لذلك هذا ليس cherry-pick آلياً. يلزم قرار مالك/ADR يحدد هل يسمح partial-trust credit أصلاً، حدود manual credit، تمثيل interrupted Pomodoro، حماية عدم زيادة الاعتماد عن الموافقة، وكيفية migration/recovery. حتى صدور القرار: **لا تنقل تغييرات الفرع**؛ احتفظ به كاقتراح تاريخي.
