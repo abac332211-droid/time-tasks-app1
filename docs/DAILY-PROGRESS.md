@@ -1587,3 +1587,34 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 إصلاح اختبار سياسة Android backup وتدقيق الاعتماديات على فرع الاستقرار، ثم إعادة تشغيل Verify وDependency Audit وBuild APK على SHA واحد نهائي. بعد ذلك يلزم CI ناجح على رأس المرشح الذي يتضمن التصميم واختبار بصري Android ومراجعة مستقلة قبل أي نقل إضافي أو دمج.
+
+
+---
+
+## 10 ديسمبر 2026 — إصلاح مولّد Android Backup واختبار XML المتداخل
+
+### الخطوة المنفذة
+عزل إصلاح سبب فشل اختبار سياسة Android Backup على فرع مشتق من `codex/v2.9.1-stability` عند الرأس `b8df8c4740b375fb1424b2820868304f64d9502d`. نُقلت التغييرات المقصودة فقط إلى `codex/2.9.1-backup-policy-xml-regression-fix`، وفتح PR #72 كمسودة باتجاه فرع الاستقرار.
+
+### ما أثبته الفحص السابق للإصلاح
+- Verify على رأس الاستقرار `b8df8c4...`: run [48492786154](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48492786154) فشل بسبب اختبار واحد في `tests/android-backup-policy.test.cjs:62`؛ الـhelper لم يحتفظ بالأبناء المتداخلين، فكان `cloud.children` غير معرّف. سجل الاختبار: 562 ناجحاً و1 فاشل من 563.
+- Build APK run [48492786306](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48492786306) توقف عند اختبار الانحدار نفسه قبل مراحل Gradle؛ لا أسجل هذا كفشل Gradle مستقل.
+- Dependency Audit run [48492786212](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48492786212) فشل. تقرير npm المرفوع كـartifact [16376195408](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48492786212/artifacts/16376195408) يحتوي 6 ثغرات: 2 حرجة، 1 عالية، 3 متوسطة. المسارات تشمل `cross-spawn` و`tar` و`glob` و`minimatch` و`rimraf` وشجرة `@capacitor/cli`. الإصلاح المقترح من npm لبعض المسارات يغيّر `@capacitor/cli` إلى 8.6.3 (major)، لذلك لم أجرِ ترقية تخمينية ولم أستخدم `--force`.
+
+### ملفات الإصلاح
+- `scripts/configure-android-backup-policy.py`: جعل سمات قواعد Android Backup غير مؤهلة بمساحة أسماء Android (`domain` و`path` و`requireFlags` و`disableIfNoEncryptionCapabilities`) مع إبقاء سمات AndroidManifest مؤهلة كما يلزم.
+- `tests/android-backup-policy.test.cjs`: جعل محلّل XML الاختباري recursive لفحص العقد المتداخلة، وإضافة assertion صريح يرفض السمات المؤهلة بمساحة أسماء Android داخل ملفات القواعد.
+- لم يتغير `package.json` أو `package-lock.json` أو كود التطبيق أو سياسة النسخ الفعلية أو رقم الإصدار.
+- مقارنة الفرع بفرع الاستقرار تُظهر ملفين فقط: generator والاختبار، 17 إضافة و14 حذفاً. رأس PR #72: `d93cd46ffbe382e6a8a2a2c4a26d5512fd8bad31`.
+
+### الاختبارات والحالة
+- التغيير الآن في [PR #72](https://github.com/abac332211-droid/time-tasks-app1/pull/72)، OPEN / DRAFT / NOT MERGED.
+- عند تسجيل هذا السجل لا توجد GitHub Actions أو status checks ظاهرة على SHA `d93cd46...`؛ لذلك لم أعتبر اختبار الإصلاح ناجحاً بعد.
+- PR #72 لا يدمج شيئاً، ولا يغيّر `main`، ولا ينفذ Restore payload أو native restore bridge.
+
+### الخطوة التالية
+تشغيل Verify وDependency Audit وBuild APK على رأس نهائي واحد لـPR #72، ثم فحص النتائج الدقيقة. معالجة Dependency Audit يجب أن تبقى خطوة منفصلة متوافقة مع Capacitor، كما تظل سياسة النقل وBackup/Restore الفعلي واختبار Android الميداني والمراجعة المستقلة بوابات منفصلة.
+
+### القيود
+- PR #62 (ترقية Capacitor 8) وPR #64 (مرشح Restore Lab الواسع) ما زالا مسودتين منفصلتين؛ لم أنقل تاريخ أي منهما إلى فرع الاستقرار.
+- لا دمج، لا Release، لا تغيير إصدار، ولا استخدام لأسرار التوقيع.
