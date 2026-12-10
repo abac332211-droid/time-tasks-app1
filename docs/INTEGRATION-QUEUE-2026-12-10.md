@@ -58,7 +58,7 @@ PR #78  التصميم المرئي + حماية مؤقت PWA في cold-start
 - Verify: **19/19 passed, 0 failed, 0 skipped** — [run 48545585357](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585357).
 - Build APK: **SUCCESS / BUILD SUCCESSFUL** — [run 48545585444](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585444)، artifact ID `16405418373`.
 - لا يوجد Dependency Audit run لهذا PR؛ Workflow التدقيق غير مفعل حالياً على PRs المستهدفة إلى `main`.
-- لا توجد مراجعة مستقلة `APPROVED` على الرأس الحالي. نجاح Verify/Build لا يعوض المراجعة ولا يمنح إذن الدمج.
+- لم تكن هناك مراجعة مستقلة `APPROVED` على رأس `712bbdc...` وقت هذا الفحص. يجب إعادة التحقق من قائمة المراجعات على الرأس الحي قبل قرار الدمج. نجاح Verify/Build لا يعوض المراجعة ولا يمنح إذن الدمج.
 - PR #77 توثيقي فقط؛ لا يغير RuleSet ولا يدمج أو يغلق أي PR آخر.
 
 ### الفروع/الطلبات المستبدلة في مسار الإصدار
@@ -178,9 +178,9 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 
 **قرار:** لا يُدمج أي من هذه الفروع الثمانية كاملاً. الفروع متباعدة عن #78 من 2 إلى 164 التزاماً فريداً مع behind من 35 إلى 1045؛ النقل المقبول فقط هو اقتباس محدود بعد إثبات غيابه عن #73/#74/#78 وتشغيل اختبارات حديثة على فرع العمل.
 
-## 10. إعادة تحقق PR #77 على الرأس الحالي — 10 ديسمبر 2026
+## 10. آخر تحقق موثق لـPR #77 قبل تحديث سجل الحوكمة — 10 ديسمبر 2026
 
-- **Current head:** `712bbdc4437f9306583d5675ecf56b1f86bd73d3`.
+- **Head at verification time:** `712bbdc4437f9306583d5675ecf56b1f86bd73d3`. هذا فحص تاريخي مرتبط بهذا الرأس تحديداً؛ المرجع الحي للرأس الأحدث هو صفحة PR #77.
 - **Base:** `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
 - GitHub PR state: OPEN / READY FOR REVIEW / NOT MERGED / mergeable=true.
 - Verify PWA/regression: **19/19 passed, 0 failed, 0 skipped** — [run 48545585357](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585357).
