@@ -11923,6 +11923,13 @@ function _loadFocusTimer() {
       storageRecoveryRequired = true;
       return;
     }
+    // A record left running by a previous PWA page has an untrusted interval
+    // after its last durable checkpoint. Cold-start must remain fail-closed even
+    // when pagehide never ran (for example, process termination). A native
+    // Android session is exempt until its boot/elapsedRealtime anchor is checked.
+    if (_focusTimerColdStartWasRunning && !_focusTimer.nativeRestorePending) {
+      _focusTimer.clockAdjusted = true;
+    }
     _focusTimer.clockAdjusted = _focusTimer.clockAdjusted
       || (_focusTimerSavedAtAtLoad !== null && Date.now() < _focusTimerSavedAtAtLoad - 60000);
     var changed = normalized.migrated || _focusTimerColdStartWasRunning || _focusTimer.clockAdjusted;
