@@ -1694,3 +1694,35 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Gate 1B: **BLOCKED / NOT STARTED**; the earlier historical ZIP-checksum-failed branch is not implementation acceptance.
 - Production / Release: **HOLD**. No protocol, Journal or size-vector normative decision is made by the CI results.
 - This completion note is documentation-only. No application behavior, production data, secrets, signing materials or `main` were changed.
+
+
+---
+
+## 2026-12-10 — Quiet Focus visual design integration staged in PR #71
+
+### خطوة التصميم ومصدرها
+- وافق مالك المشروع على اعتماد الهوية الخضراء/العاجية/الذهبية.
+- فرع المصدر: `codex/2.9.1-premium-design-refinement`، والرأس المرئي `841ad06a57be752c249ee1dfa6752e4e807a9e15`.
+- المقارنة مع `codex/v2.9.1-stability` عند `70a9c5365d92cca68cdcf0598c11c3a9db66fb5f` أظهرت أن الفرع الكامل متشعب: **164 التزاماً للأمام و23 للخلف**. لذلك لم يُدمج الفرع كاملاً؛ نُقل الالتزام البصري المفرد فقط بعد التحقق أن تغييره محصور في `index.html` (427 إضافة و114 حذفاً).
+- رُحّل التصميم إلى فرع `codex/2.9.1-quiet-focus-visual-integration` المبني على رأس PR #64 `da5905ca392e4aa4abf8b2e3a7410f7d7554b0e8`.
+
+### الملفات والتغييرات
+- `index.html`: ألوان فاتحة/داكنة جديدة، وتنسيق البطاقات والحقول والمؤقت والتنقل. تم التحقق أن كل ما خارج كتلة `<style>` بقي مطابقاً، وأن كتل JavaScript لم تتغير.
+- `tests/regression.test.cjs`: اختبار انحدار ثابت يتحقق من رموز ألوان السمتين الفاتحة والداكنة ومن حد أدنى 44px لأزرار الإجراءات والفلاتر والمؤقت/دفتر الملاحظات.
+- حُفظ حد اللمس عند 44px؛ لم تُترك القيم الأصلية 40px و42px كما وردت في التصميم المصدر.
+- PR #71: https://github.com/abac332211-droid/time-tasks-app1/pull/71
+- commits: `4a063e22f04d9d739923693e5962dd1115679397` (التصميم)، `531480c96756663cda76e2bb65e702ce2672ad30` (اختبار أولي)، `35c78e52c956ef38c07cf8b530d287a74d0c136a` (تصحيح regex الاختبار).
+
+### الاختبارات ونتيجتها
+- فحوص المصدر الساكنة: **PASS**؛ تطابق سياقات التغيير الثلاثة، بقاء JavaScript/HTML خارج CSS كما هي، وجود رموز الألوان، والتحقق من أهداف اللمس 44px.
+- اختبار Node/GitHub Actions على رأس PR #71 النهائي: **PENDING** عند إنشاء هذا السجل؛ لا تُسجل نتيجة CI قبل اكتمال التشغيل على SHA النهائي بعد هذا التحديث.
+- لا يوجد اختبار Android ميداني أو تحقق بصري على جهاز فعلي في هذا التشغيل.
+
+### قرار الدمج والحالة
+- لم يُدمج PR #71 بعد. يستهدف فرع رأس PR #64 `codex/2026-12-07-backup-restore-design-review`، وليس `main`.
+- PR #64 لا يزال OPEN / DRAFT / NOT MERGED؛ وGate 1A NOT APPROVED، وGate 1B BLOCKED / NOT STARTED، والإنتاج HOLD.
+- لا توجد مراجعة مستقلة بشرية جديدة على PR #71؛ لا تُعامل المراجعة الذاتية أو موافقة المالك على اتجاه الألوان كبديل عنها.
+
+### الخطوة التالية والعوائق
+- انتظار/فحص Verify وDependency Audit وBuild APK على رأس PR #71 بعد هذا التحديث، ثم لا يُدمج PR #71 إلا إذا كانت فحوصه مناسبة وناجحة.
+- بعد ذلك يلزم اختبار بصري فعلي على Android لمقاسات الواجهة والتباين والتنقل قبل اعتبار التصميم جاهزاً للإنتاج.
