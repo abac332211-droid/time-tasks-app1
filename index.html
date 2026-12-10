@@ -1268,13 +1268,13 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
       <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;border:1px solid var(--border);gap:8px;">
         <span style="font-size:13px;font-weight:600;">🔔 الإشعارات (صوت + اهتزاز)</span>
         <button type="button" id="notifToggleBtn" class="btn-ghost" style="padding:6px 12px;font-size:12px;margin:0;" onclick="toggleNotifications()">تفعيل</button>
+        <button type="button" id="exactAlarmSettingsBtn" class="btn-ghost" style="margin:0;padding:6px 10px;font-size:12px;white-space:nowrap;" onclick="configureExactAlarmAccess()">ضبط الدقة</button>
+      </div>
       <div id="exactAlarmSettingsRow" style="display:none;margin-top:8px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;gap:8px;align-items:center;justify-content:space-between;">
         <div style="min-width:0;flex:1;">
           <div style="font-size:13px;font-weight:600;">⏰ دقة تنبيهات Android</div>
           <p id="exactAlarmStatus" class="small" style="margin:4px 0 0;">جارٍ التحقق من إذن المنبهات والتذكيرات…</p>
         </div>
-        <button type="button" id="exactAlarmSettingsBtn" class="btn-ghost" style="margin:0;padding:6px 10px;font-size:12px;white-space:nowrap;" onclick="configureExactAlarmAccess()">ضبط الدقة</button>
-      </div>
       </div>
 
       <p class="small" style="margin-top:6px;">لا يمكن التغيير أثناء وجود جلسة جارية.</p>
