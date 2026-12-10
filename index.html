@@ -1050,6 +1050,462 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
   flex: 1;
   min-width: 120px;
 }
+/* 2.9.1 VISUAL REFRESH — Calm Focus / Sage & Stone */
+:root {
+  --bg: #f4f2ec;
+  --text: #1d302a;
+  --card-bg: #fffefa;
+  --surface-subtle: #edf2eb;
+  --surface-hover: #e4ece5;
+  --muted: #64776e;
+  --empty: #64776e;
+  --border: #dfe6dd;
+  --input-border: #c6d5ca;
+  --shadow: rgba(25, 55, 44, .075);
+  --shadow-lg: rgba(15, 42, 33, .20);
+
+  --primary: #1f6656;
+  --primary-hover: #185244;
+  --primary-soft: rgba(40, 113, 91, .12);
+  --primary-text: #205f50;
+  --focus-ring: #39816f;
+  --accent-purple: #715e91;
+  --accent-info: #3b8197;
+  --on-solid: #ffffff;
+
+  --success: #34775d;
+  --success-text: #28634b;
+  --success-soft: #e3f1e8;
+  --success-border: #c7e2d0;
+  --warning: #98642d;
+  --warning-text: #7f5123;
+  --warning-soft: #f7eddc;
+  --warning-border: #ead7b7;
+  --priority-high-border: #e8c99d;
+  --danger: #b6534d;
+  --danger-text: #98423d;
+  --danger-soft: #f8e7e3;
+  --danger-border: #edc9c3;
+  --info-text: #28677c;
+  --info-soft: #e2f0f4;
+  --info-border: #c5e0e8;
+  --purple-text: #65517f;
+  --purple-soft: #eee9f5;
+  --purple-border: #dcd2ea;
+  --priority-low-text: #65736b;
+  --priority-low-soft: #edf1ed;
+  --priority-low-border: #dfe6df;
+
+  --ghost: #edf2ed;
+  --nav-bg: rgba(255, 254, 250, .94);
+  --progress-bg: #e4eae2;
+  --progress-complete-start: #bd9a55;
+  --progress-complete-mid: #d4b36e;
+  --progress-complete-end: #bd9a55;
+  --modal-overlay: rgba(18, 39, 31, .58);
+  --header-start: #153d35;
+  --header-mid: #1e594d;
+  --header-end: #34725b;
+  --header-shadow: rgba(20, 69, 55, .18);
+  --toast-bg: #20372f;
+  --toast-text: #f5f7f3;
+  --toast-border: rgba(255, 255, 255, .12);
+  --toast-shadow: rgba(15, 35, 28, .28);
+  --estimator-border: rgba(37, 102, 82, .22);
+
+  --radius-card: 22px;
+  --radius-inner: 17px;
+  --radius-control: 14px;
+}
+
+body.dark-mode {
+  --bg: #101a17;
+  --text: #e6eee8;
+  --card-bg: #192722;
+  --surface-subtle: #20322b;
+  --surface-hover: #293e35;
+  --muted: #a1b2a8;
+  --empty: #a1b2a8;
+  --border: #30443a;
+  --input-border: #4a6256;
+  --shadow: rgba(0, 0, 0, .30);
+  --shadow-lg: rgba(0, 0, 0, .55);
+
+  --primary: #2b7059;
+  --primary-hover: #35846a;
+  --primary-soft: rgba(125, 190, 158, .15);
+  --primary-text: #a8d8bf;
+  --focus-ring: #8cc9ad;
+  --accent-purple: #b5a0d2;
+  --accent-info: #8fc9d6;
+  --on-solid: #ffffff;
+
+  --success: #34775d;
+  --success-text: #a8d9ba;
+  --success-soft: #1c382b;
+  --success-border: #315c45;
+  --warning: #96632e;
+  --warning-text: #edc58e;
+  --warning-soft: #3b2c1d;
+  --warning-border: #654a2d;
+  --priority-high-border: #765331;
+  --danger: #a94d47;
+  --danger-text: #f0aaa3;
+  --danger-soft: #3e2524;
+  --danger-border: #75403b;
+  --info-text: #a3d5e2;
+  --info-soft: #1c3540;
+  --info-border: #345867;
+  --purple-text: #d0c0e5;
+  --purple-soft: #332c40;
+  --purple-border: #514565;
+  --priority-low-text: #b8c5bd;
+  --priority-low-soft: #26352e;
+  --priority-low-border: #3a4c42;
+
+  --ghost: #263831;
+  --nav-bg: rgba(25, 39, 34, .96);
+  --progress-bg: #30443a;
+  --progress-complete-start: #a98b52;
+  --progress-complete-mid: #c4a66b;
+  --progress-complete-end: #a98b52;
+  --modal-overlay: rgba(0, 0, 0, .78);
+  --header-start: #102a24;
+  --header-mid: #17483d;
+  --header-end: #205b46;
+  --header-shadow: rgba(0, 0, 0, .38);
+  --toast-bg: #243b32;
+  --toast-text: #f1f7f2;
+  --toast-border: #3b5548;
+  --toast-shadow: rgba(0, 0, 0, .42);
+  --estimator-border: rgba(132, 194, 162, .30);
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(87, 137, 106, .11), transparent 36%),
+    var(--bg);
+  padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  -webkit-font-smoothing: antialiased;
+}
+
+body.dark-mode {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(82, 133, 105, .12), transparent 38%),
+    var(--bg);
+}
+
+header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 21px 32px;
+  border-radius: 0 0 30px 30px;
+  box-shadow: 0 12px 30px var(--header-shadow);
+}
+
+header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 225px;
+  height: 225px;
+  inset-inline-end: -72px;
+  top: -132px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 22px rgba(255, 255, 255, .045),
+    0 0 0 48px rgba(255, 255, 255, .03);
+  pointer-events: none;
+}
+
+header h1 {
+  font-size: clamp(23px, 5.6vw, 28px);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+header p {
+  color: rgba(255, 255, 255, .84);
+  font-size: 13.5px;
+  letter-spacing: 0;
+}
+
+.container {
+  max-width: 760px;
+  padding: 19px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.card {
+  border-radius: var(--radius-card);
+  padding: 19px;
+  margin-bottom: 15px;
+  box-shadow: 0 7px 24px var(--shadow);
+  transition: background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+
+.card h3 {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: 0;
+  margin-bottom: 14px;
+}
+
+.card.accent-primary::before,
+.card.accent-success::before,
+.card.accent-warning::before,
+.card.accent-purple::before,
+.card.accent-info::before {
+  top: 0;
+  right: 20px;
+  left: 20px;
+  height: 3px;
+  opacity: .72;
+  border-radius: 0 0 8px 8px;
+}
+
+button {
+  min-height: 43px;
+  border-radius: var(--radius-control);
+  padding: 10px 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  transition: transform .14s ease, opacity .18s ease, background-color .2s ease, box-shadow .2s ease;
+}
+
+button:active {
+  transform: scale(.985);
+}
+
+.btn-primary {
+  box-shadow: 0 5px 14px rgba(31, 102, 86, .16);
+}
+
+body.dark-mode .btn-primary {
+  box-shadow: 0 5px 15px rgba(0, 0, 0, .24);
+}
+
+.btn-ghost {
+  border: 1px solid var(--border);
+}
+
+input, select, textarea {
+  min-height: 47px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 1px 2px rgba(18, 42, 31, .025);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+  opacity: .82;
+}
+
+.task, .project-card {
+  border-radius: var(--radius-inner);
+  padding: 15px;
+  box-shadow: 0 4px 14px var(--shadow);
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease;
+}
+
+.task-title, .project-title {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.task-info {
+  line-height: 1.9;
+}
+
+.task.done, .project-card.status-completed {
+  opacity: .66;
+}
+
+.badge {
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-weight: 700;
+}
+
+.actions {
+  gap: 7px;
+}
+
+.actions button {
+  min-height: 40px;
+  border-radius: 12px;
+}
+
+.filters {
+  gap: 7px;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.filters button, .timer-tab, .notebook-tab {
+  border-radius: 999px;
+  min-height: 39px;
+}
+
+.filters button.active, .timer-tab.active, .notebook-tab.active {
+  box-shadow: 0 3px 11px rgba(31, 102, 86, .16);
+}
+
+body.dark-mode .filters button.active,
+body.dark-mode .timer-tab.active,
+body.dark-mode .notebook-tab.active {
+  box-shadow: 0 3px 11px rgba(0, 0, 0, .22);
+}
+
+.stats-grid, .weekly-summary {
+  gap: 9px;
+}
+
+.stat-box, .weekly-stat {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  padding: 14px 10px;
+}
+
+.stat-number {
+  font-size: 27px;
+  line-height: 1.25;
+}
+
+.progress {
+  height: 10px;
+  border-radius: 999px;
+}
+
+.progress-bar {
+  border-radius: inherit;
+}
+
+.timer-display {
+  font-size: clamp(52px, 14vw, 70px);
+  font-weight: 800;
+  letter-spacing: 1px;
+  line-height: 1.06;
+  padding: 15px 0 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-phase-label {
+  letter-spacing: 0;
+}
+
+.timer-controls button {
+  min-height: 48px;
+  border-radius: 15px;
+}
+
+nav {
+  left: max(10px, calc((100vw - 748px) / 2));
+  right: max(10px, calc((100vw - 748px) / 2));
+  bottom: calc(9px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--nav-bg);
+  box-shadow: 0 12px 34px rgba(15, 37, 30, .16);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+}
+
+nav button {
+  min-height: 52px;
+  border-radius: 15px;
+  padding: 7px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 3px;
+}
+
+nav button span {
+  font-size: 11px;
+}
+
+nav button.active {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.modal-card {
+  border-radius: 24px;
+  padding: 23px;
+  box-shadow: 0 24px 70px var(--shadow-lg);
+}
+
+.toast {
+  border-radius: 15px;
+  box-shadow: 0 12px 28px var(--toast-shadow);
+}
+
+.estimator-hint, .type-gap-card, .weekly-recommendation {
+  border-radius: 16px;
+}
+
+.notebook-tabs {
+  gap: 8px;
+}
+
+.thought-card {
+  border-radius: 17px;
+  padding: 15px;
+  border-right-width: 3px;
+}
+
+.checklist-item {
+  border-radius: 13px;
+  padding: 10px 13px;
+}
+
+.rating-buttons button, .energy-buttons button {
+  min-height: 43px;
+  border-radius: 13px;
+}
+
+@media (max-width: 420px) {
+  .container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  header {
+    padding-left: 19px;
+    padding-right: 19px;
+  }
+  nav {
+    left: 8px;
+    right: 8px;
+  }
+  nav button {
+    min-height: 49px;
+    font-size: 10px;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  nav button span {
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 760px) {
+  header {
+    padding-left: max(22px, calc((100vw - 720px) / 2));
+    padding-right: max(22px, calc((100vw - 720px) / 2));
+  }
+}
+
+
+
 </style>
 </head>
 
@@ -10824,6 +11280,10 @@ function _normalizeFocusTimerRecord(record, taskRows, strictTaskReference) {
   if (typeof nativeRestore !== "boolean" || typeof nativeMismatch !== "boolean")
     return invalid("invalid_native_restore_flags");
   nativeRestore = (wasRunning || nativeRestore) && nativeActive;
+  // A process restart closes any PWA interval that remained marked running:
+  // the interval after the last durable checkpoint cannot be trusted. Preserve
+  // Android native-clock sessions for boot/elapsedRealtime validation instead.
+  if (wasRunning && !nativeRestore) clockAdjusted = true;
   return {
     valid: true,
     migrated: migrated,
