@@ -478,7 +478,15 @@ test('colliding task reminder identifiers mark full reconciliation as incomplete
     _taskNotificationId: () => 501,
     _taskReminderAt: () => new Date(2099, 11, 31, 23, 59, 0, 0)
   });
-  const fns = loadFunctions(reminderFunctions, context);
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications'
+  ], context);
 
   assert.equal(await fns._syncAllTaskNotifications(), false);
   assert.equal(harness.calls.schedule.length, 1);
@@ -505,7 +513,15 @@ test('full reconciliation after deleting a colliding task transfers the shared I
     _taskNotificationId: () => 501,
     _taskReminderAt: () => new Date(2099, 11, 31, 23, 59, 0, 0)
   });
-  const fns = loadFunctions(reminderFunctions, context);
+  const fns = loadFunctions([
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications'
+  ], context);
 
   tasks.splice(0, 1);
   assert.equal(await fns._syncAllTaskNotifications(), true);
