@@ -245,3 +245,16 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 - **PR #48:** 14 commits ahead / 0 behind main، ملفان فريدان. بروتوكول Android الفعلي يحدد حالات A01–A17 لكنه يصرح صراحة بأنها **NOT EXECUTED** ويرتبط بمرشح #57 القديم؛ خارطة Release الطويلة تحتوي P0/P1/P2 (Direct Boot، Doze، Release signing، SBOM، FileProvider، Backup). يُحتفظ بالبروتوكول كمصدر لاختبار #78 بعد تحديث SHA/Artifact، وتُستخرج بنود المخاطر الحالية فقط؛ لا يُدمج PR #48 كله في main كما هو.
 
 هذه النتائج قرارات فرز فني وليست موافقة على إغلاق PRs أو حذف فروع. تظل #63 و#41 و#48 مفتوحة Draft حتى قرار مالك المستودع.
+
+
+## 14. مراجعة فرع Dependency Audit التاريخي — 10 ديسمبر 2026
+
+الفرع `codex/2026-12-06-dependency-audit-remediation` عند `85e468aed0ffc46558f118fa8c1efd90b35cbb1` يحتوي وثيقتين تاريخيتين عن Audit الأصلي عند SHA أقدم، إضافة إلى مولّد واختبار سياسة Android Backup.
+
+المقارنة المباشرة مع PR #73:
+- مولّد `scripts/configure-android-backup-policy.py`: الاختلاف البرمجي الوحيد في التقاط Android namespace؛ الفرع القديم يتوقع `namespace "..." ` فقط، بينما #73 يقبل الصيغة القديمة وصيغة Capacitor 8 `namespace = "..." `.
+- اختبار `tests/android-backup-policy.test.cjs`: اختبارات الفرع القديم موجودة في #73، وأضيف في #73 اختبار مخصص لصيغة Capacitor 8.
+- لذلك لا يوجد إصلاح فريد في المولّد/الاختبارات يتطلب نقلاً من هذا الفرع.
+- الوثيقتان `DEPENDENCY-AUDIT-REMEDIATION-2026-12-06.md` و`DEPENDENCY-AUDIT-REMEDIATION.md` تبقيان مرجعاً تاريخياً لنتائج Audit على شجرة Capacitor 6 القديمة؛ لا تُستخدمان كدليل على حالة Audit الحالية في #73.
+
+**Disposition:** `HISTORICAL_AUDIT_REPORTS / SOURCE_FIXES_SUPERSEDED_BY_PR73`. يبقى الفرع محفوظاً؛ لا cherry-pick ولا حذف. أي استخدام لاحق للوثائق يجب أن يذكر SHA والـRun التاريخيين ولا يخلطهما بنتائج Cap8 الحالية.
