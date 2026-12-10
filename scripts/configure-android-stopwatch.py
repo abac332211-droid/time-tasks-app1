@@ -738,6 +738,7 @@ def configure(root: Path) -> None:
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
     ]
     missing = [p for p in permissions if f'android:name="{p}"' not in manifest]
     if missing:
