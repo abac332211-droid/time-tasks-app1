@@ -53,11 +53,13 @@ PR #78  التصميم المرئي + حماية مؤقت PWA في cold-start
 
 ### تفاصيل PR #77 — حوكمة الدمج
 
-- رأس اللقطة الموثق: `9b169ae4fe0b08d28a9a8f29b5d2c8964931ed1a`؛ القاعدة `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
-- Verify **19/19**, 0 failed, 0 skipped — run [48528789363](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48528789363).
-- Build APK: **SUCCESS / BUILD SUCCESSFUL** — run [48528789233](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48528789233).
-- الرأس الحالي سيعاد فحصه بعد هذا التحديث التوثيقي؛ لا تُنسب إليه نتائج الرأس أعلاه حتى تنتهي إعادة التشغيل.
-- الطلب توثيقي فقط؛ لا يغير RuleSet ولا يمنح تفويض دمج. لا توجد مراجعة مستقلة APPROVED.
+- **الرأس الحالي المؤكد:** `712bbdc4437f9306583d5675ecf56b1f86bd73d3`؛ القاعدة `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- GitHub: OPEN / READY FOR REVIEW / NOT MERGED / mergeable=true؛ 4 ملفات توثيق/قالب، ولا تعديل في منطق التطبيق.
+- Verify: **19/19 passed, 0 failed, 0 skipped** — [run 48545585357](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585357).
+- Build APK: **SUCCESS / BUILD SUCCESSFUL** — [run 48545585444](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585444)، artifact ID `16405418373`.
+- لا يوجد Dependency Audit run لهذا PR؛ Workflow التدقيق غير مفعل حالياً على PRs المستهدفة إلى `main`.
+- لا توجد مراجعة مستقلة `APPROVED` على الرأس الحالي. نجاح Verify/Build لا يعوض المراجعة ولا يمنح إذن الدمج.
+- PR #77 توثيقي فقط؛ لا يغير RuleSet ولا يدمج أو يغلق أي PR آخر.
 
 ### الفروع/الطلبات المستبدلة في مسار الإصدار
 
@@ -178,13 +180,13 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 
 ## 10. إعادة تحقق PR #77 على الرأس الحالي — 10 ديسمبر 2026
 
-- **Current head:** `37706c33112a275e1e635f1a775d1e3d0613c58b`.
+- **Current head:** `712bbdc4437f9306583d5675ecf56b1f86bd73d3`.
 - **Base:** `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
 - GitHub PR state: OPEN / READY FOR REVIEW / NOT MERGED / mergeable=true.
-- Verify PWA/regression: **19/19 passed, 0 failed, 0 skipped** — [run 48545126201](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545126201).
-- Android Debug build: **BUILD SUCCESSFUL** — [run 48545126214](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545126214).
-- لا يوجد Dependency Audit run على هذا PR؛ فرع `main` لا يشغّل audit ضمن قواعده المطلوبة الحالية.
-- لا توجد مراجعة مستقلة `APPROVED` على الرأس الحالي. آخر تحديث لهذا السجل توثيقي فقط ولا يغير قواعد الحماية.
+- Verify PWA/regression: **19/19 passed, 0 failed, 0 skipped** — [run 48545585357](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585357).
+- Android Debug build: **BUILD SUCCESSFUL** — [run 48545585444](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585444), artifact `16405418373`.
+- لا يوجد Dependency Audit run على هذا PR؛ Workflow التدقيق غير مفعّل على PRs المستهدفة إلى `main`.
+- لا توجد مراجعة مستقلة `APPROVED` على الرأس الحالي.
 - PR #77 لا يدمج أي طلب آخر ولا يغلق أي فرع؛ هدفه اعتماد نظام الحوكمة وطابور الدمج.
 
 ## 11. سجل الإغلاق دون دمج — 10 ديسمبر 2026
