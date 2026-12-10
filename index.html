@@ -11280,6 +11280,10 @@ function _normalizeFocusTimerRecord(record, taskRows, strictTaskReference) {
   if (typeof nativeRestore !== "boolean" || typeof nativeMismatch !== "boolean")
     return invalid("invalid_native_restore_flags");
   nativeRestore = (wasRunning || nativeRestore) && nativeActive;
+  // A process restart closes any PWA interval that remained marked running:
+  // the interval after the last durable checkpoint cannot be trusted. Preserve
+  // Android native-clock sessions for boot/elapsedRealtime validation instead.
+  if (wasRunning && !nativeRestore) clockAdjusted = true;
   return {
     valid: true,
     migrated: migrated,
@@ -11922,13 +11926,6 @@ function _loadFocusTimer() {
     if (!_applyHydratedFocusTimerRecord(normalized)) {
       storageRecoveryRequired = true;
       return;
-    }
-    // A record left running by a previous PWA page has an untrusted interval
-    // after its last durable checkpoint. Cold-start must remain fail-closed even
-    // when pagehide never ran (for example, process termination). A native
-    // Android session is exempt until its boot/elapsedRealtime anchor is checked.
-    if (_focusTimerColdStartWasRunning && !_focusTimer.nativeRestorePending) {
-      _focusTimer.clockAdjusted = true;
     }
     _focusTimer.clockAdjusted = _focusTimer.clockAdjusted
       || (_focusTimerSavedAtAtLoad !== null && Date.now() < _focusTimerSavedAtAtLoad - 60000);
