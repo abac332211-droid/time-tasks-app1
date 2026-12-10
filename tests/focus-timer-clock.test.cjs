@@ -439,7 +439,7 @@ test('native cold-start keeps exact clock trust pending until Android boot ident
 
   assert.equal(h.timer.running, false, 'the prior JS runtime must not remain marked running');
   assert.equal(h.timer.nativeRestorePending, true, 'Android must retain its pending native clock validation');
-  assert.equal(h.timer.clockAdjusted, false, 'do not mark a native monotonic session untrusted before boot validation');
+  assert.equal(h.timer.clockAdjusted, false, 'the shared normalizer must preserve native trust while boot validation is pending');
 });
 
 test('background Pomodoro confirmation endpoint subtracts the saved millisecond remainder', () => {
