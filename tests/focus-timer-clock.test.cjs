@@ -362,7 +362,7 @@ test('checkpoint stores a bounded millisecond remainder for cold-start restorati
 });
 
 
-test('cold start restores the durable millisecond remainder and resumes without losing it', () => {
+test('cold start pauses an unclosed PWA segment, marks its gap untrusted, and preserves its millisecond remainder', () => {
   const h = createClockHarness();
   const stored = {
     mode: 'pomodoro',
@@ -390,6 +390,7 @@ test('cold start restores the durable millisecond remainder and resumes without 
   h.sandbox._loadFocusTimer();
 
   assert.equal(h.timer.running, false, 'cold start must remain paused');
+  assert.equal(h.timer.clockAdjusted, true, 'an unclosed PWA segment must be marked untrusted after process restart');
   assert.equal(h.timer.baseElapsed, 7);
   assert.equal(h.sandbox._focusElapsedRemainderMs, 650);
 
@@ -401,6 +402,45 @@ test('cold start restores the durable millisecond remainder and resumes without 
   assert.equal(h.sandbox._getElapsedSec(), 8);
 });
 
+
+test('native cold-start keeps exact clock trust pending until Android boot identity is checked', () => {
+  const h = createClockHarness();
+  const stored = {
+    mode: 'stopwatch',
+    phase: 'work',
+    running: true,
+    baseElapsed: 7,
+    elapsedRemainderMs: 650,
+    startedAt: h.clock.wall - 7_650,
+    cyclePosition: 0,
+    taskId: null,
+    sessionStartAt: h.clock.wall - 7_650,
+    awaitingConfirmation: false,
+    pendingPhaseEndedAt: null,
+    clockAdjusted: false,
+    nativeClockActive: true,
+    nativeSessionToken: '123e4567-e89b-42d3-a456-426614174000',
+    nativeAnchorElapsedRealtimeMs: 5_000,
+    nativeAnchorBootCount: 1,
+    nativeAnchorBaseMs: 7_650,
+    nativeAnchorWallMs: h.clock.wall - 7_650,
+    nativeRestorePending: true,
+    nativeBootMismatch: false,
+    savedAt: h.clock.wall
+  };
+  h.sandbox.localStorage = { getItem: () => JSON.stringify(stored) };
+  h.sandbox._trackSecondaryStorageRead = (_key, raw) => raw;
+  h.sandbox._focusTimerColdStartWasRunning = false;
+  h.sandbox._focusTimerSavedAtAtLoad = null;
+  h.sandbox.tasks = [];
+  h.sandbox._phaseTargetSec = () => 1_500;
+  installFocusTimerHydration(h.sandbox);
+  h.sandbox._loadFocusTimer();
+
+  assert.equal(h.timer.running, false, 'the prior JS runtime must not remain marked running');
+  assert.equal(h.timer.nativeRestorePending, true, 'Android must retain its pending native clock validation');
+  assert.equal(h.timer.clockAdjusted, false, 'do not mark a native monotonic session untrusted before boot validation');
+});
 
 test('background Pomodoro confirmation endpoint subtracts the saved millisecond remainder', () => {
   const state = {
