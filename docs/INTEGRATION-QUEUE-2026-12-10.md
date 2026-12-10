@@ -258,3 +258,28 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 - الوثيقتان `DEPENDENCY-AUDIT-REMEDIATION-2026-12-06.md` و`DEPENDENCY-AUDIT-REMEDIATION.md` تبقيان مرجعاً تاريخياً لنتائج Audit على شجرة Capacitor 6 القديمة؛ لا تُستخدمان كدليل على حالة Audit الحالية في #73.
 
 **Disposition:** `HISTORICAL_AUDIT_REPORTS / SOURCE_FIXES_SUPERSEDED_BY_PR73`. يبقى الفرع محفوظاً؛ لا cherry-pick ولا حذف. أي استخدام لاحق للوثائق يجب أن يذكر SHA والـRun التاريخيين ولا يخلطهما بنتائج Cap8 الحالية.
+
+## 15. مرشح SBOM وRelease Hardening غير المرتبط — قرار حفظ وانتقاء
+
+الفرع `codex/2.9.1-sbom-release-manifest-hardening` عند SHA `70f4b25eeced180b24f613f2abc9956825b06989` ليس PR مفتوحاً، لكنه يحمل مكونات أمنية فريدة تستحق مساراً مستقلاً بعد الإصدار التجريبي الحالي.
+
+### مكونات فريدة مؤكدة في الفرع
+
+1. `.github/workflows/android-supply-chain.yml`: إنشاء CycloneDX SBOM لنطاق جميع إعدادات Gradle ولنطاق `releaseRuntimeClasspath` بشكل منفصل، مع تحقق من اكتمال graph والجذر، ثم OSV scans مفصولة للـruntime ولـbuild/test مع حفظ التقارير حتى عند فشل الفحص.
+2. `scripts/verify-android-merged-manifest.py`: مدقق مركزي للـMerged Manifest يتحقق من package/versionCode/minSdk/targetSdk، قائمة الأذونات المطلوبة والممنوعة، وخدمة Stopwatch وReceiver وForeground Service Special Use. PR #78 الحالي يثبت وجود إذني الإشعارات وExact Alarm في Workflow، لكنه لا يضم هذا المدقق الكامل.
+3. `tests/android-supply-chain-workflow.test.cjs` و`tests/android-release-workflow.test.cjs`: اختبارات عقد الـSBOM وOSV وRelease Workflow.
+4. `.github/workflows/build-release-apk.yml` و`docs/ANDROID-RELEASE-SIGNING.md`: مسار Release مقيد بـ`main` وبيئة `android-release`، مع تحقق من الشهادة والنسخة والتدقيق قبل استخدام أسرار التوقيع.
+
+### قيود تمنع دمج الفرع كما هو
+
+- مقارنة الفرع مع PR #78: `ahead 14 / behind 1045`؛ إنه تفرع قديم واسع الاختلاف وليس فرع متابعة قريباً.
+- Workflows تشير إلى فروع مرشحين قديمة (`codex/2.9.1-release-candidate-2026-12-01` وغيرها)، ويجب تحديث شروطها وبياناتها.
+- يجب التحقق من توافق Gradle plugin وCycloneDX/OSV مع شجرة Cap8 وJDK 21 الحالية، ثم إعادة توليد SBOM على رأس جديد؛ لا تُنقل نتيجة قديمة أو artifact قديم باعتباره دليلاً للمرشح الحالي.
+- Release Workflow يذكر أسرار Keystore في GitHub Environment. وجود الملف لا يعني أن الأسرار موجودة أو صالحة أو أن توقيع الإنتاج مأذون؛ لم ألمس أي أسرار أو بيئة توقيع.
+- لا يُسمح بتشغيل مسار التوقيع من branch أو PR غير موثوق، ولا بتوسيع trigger الخاص به إلى فروع التطوير.
+
+### الإجراء المقترح
+
+`P1 / SEPARATE SECURITY WORKSTREAM`: أنشئ PR مستقلاً من الرأس الحالي بعد إكمال #73/#74/#78، وانقل المدقق الكامل واختباراته أولاً، ثم SBOM/OSV مع pinned tools وexact-head provenance. يبقى Release signing مساراً منفصلاً لا يُفعل إلا بعد اعتماد سياسة التوقيع ومراجعة المالك وإعداد البيئة المحمية.
+
+**Disposition:** `RETAIN_SECURITY_CANDIDATE / SELECTIVE_PORT_ONLY`. لا دمج كامل ولا حذف، ولا أسرار أو توقيع في هذا الفرع.
