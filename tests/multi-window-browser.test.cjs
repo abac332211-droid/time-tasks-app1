@@ -2429,6 +2429,8 @@ test('PWA visibility, pagehide, pageshow and failed pagehide persistence never r
     }));
     assert.equal(afterColdStart.timer.running, false,
       'cold-start normalization must not continue a segment whose pagehide write failed');
+    assert.equal(afterColdStart.timer.clockAdjusted, true,
+      'cold start must mark the unclosed interval untrusted even when pagehide could not persist');
     assert.equal(afterColdStart.timer.baseElapsed, thirdStart.timer.baseElapsed,
       'cold start must retain the durable checkpoint and discard the unverified hidden interval');
     assert.equal(afterColdStart.timer.elapsedRemainderMs, Math.floor(thirdStart.timer.elapsedRemainderMs));
