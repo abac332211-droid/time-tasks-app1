@@ -2,7 +2,8 @@
 
 **المرجع:** GitHub REST مباشرة، وليس سجلاً من الذاكرة.  
 **المنطقة الزمنية:** Asia/Aden (UTC+03:00).  
-**الحالة:** لقطة مؤرخة؛ أعد التحقق من GitHub قبل أي دمج أو إغلاق أو حذف.
+**الحالة:** لقطة مؤرخة؛ أعد التحقق من GitHub قبل أي دمج أو إغلاق أو حذف.  
+**السجلات المرتبطة:** [جرد الفروع](BRANCH-REGISTER-2026-12-10.csv) · [سجل العمل التشغيلي](INTEGRATION-WORK-REGISTER-2026-12-10.md) · [الميثاق](INTEGRATION-GOVERNANCE.md)
 
 ## 1. الأرقام الفعلية للمستودع
 
@@ -53,13 +54,15 @@ PR #78  التصميم المرئي + حماية مؤقت PWA في cold-start
 
 ### تفاصيل PR #77 — حوكمة الدمج
 
-- **الرأس الحالي المؤكد:** `712bbdc4437f9306583d5675ecf56b1f86bd73d3`؛ القاعدة `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
-- GitHub: OPEN / READY FOR REVIEW / NOT MERGED / mergeable=true؛ 4 ملفات توثيق/قالب، ولا تعديل في منطق التطبيق.
-- Verify: **19/19 passed, 0 failed, 0 skipped** — [run 48545585357](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585357).
-- Build APK: **SUCCESS / BUILD SUCCESSFUL** — [run 48545585444](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48545585444)، artifact ID `16405418373`.
-- لا يوجد Dependency Audit run لهذا PR؛ Workflow التدقيق غير مفعل حالياً على PRs المستهدفة إلى `main`.
-- لم تكن هناك مراجعة مستقلة `APPROVED` على رأس `712bbdc...` وقت هذا الفحص. يجب إعادة التحقق من قائمة المراجعات على الرأس الحي قبل قرار الدمج. نجاح Verify/Build لا يعوض المراجعة ولا يمنح إذن الدمج.
-- PR #77 توثيقي فقط؛ لا يغير RuleSet ولا يدمج أو يغلق أي PR آخر.
+- **الرأس الذي فُحص قبل تحديث هذا السجل:** `455acab8b76adb3f53ebee909fb633c621b6e004`؛ والقاعدة `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- أضيف [سجل العمل التشغيلي](INTEGRATION-WORK-REGISTER-2026-12-10.md) لفصل حقول العمل والمسؤولية والاعتماديات والمراجعة عن جرد refs ذي الأعمدة الـ14. أُعيد تعريف §3 في الميثاق بحيث يصبح CSV جرداً ثابتاً، والسجل التشغيلي مرجع بيانات المسارات المفتوحة والفروع Parked.
+- **تحقق تاريخي على الرأس السابق فقط:** Verify [48553146528](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48553146528): 19/19؛ Build [48553146673](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48553146673): Gradle BUILD SUCCESSFUL، artifact `16408611789`.
+- سجلا التشغيلين أعلاه نفذا checkout لـ`refs/remotes/pull/77/merge`، وطبعا HEAD اصطناعياً `d122f7a` لدمج `455acab8...` في `960d5286...`. هما دليل synthetic-merge فقط، وليس فحصاً لفرع الرأس منفرداً.
+- **بعد إضافة سجل العمل وتعديل §3:** تغير رأس PR #77؛ نتائج 48553146528 و48553146673 لا تُنسب إلى الرأس الجديد. تنتظر فحوص GitHub الجديدة على الرأس/مرشح الدمج المحدث.
+- لا يوجد Dependency Audit run مثبت لهذا PR؛ لا يوجد تعديل dependency manifests ضمن النطاق.
+- لا توجد مراجعة مستقلة `APPROVED`. المراجعات/التعليقات الحالية من كاتب PR لا تحقق شرط الاستقلال.
+- RuleSet `Protect-main` لا يشترط حالياً موافقة مستقلة (`required_approving_review_count=0`)؛ الشرط في الميثاق يظل يدوياً حتى قرار منفصل وتحقق تقني لاحق.
+- PR #77 لا يغير RuleSet ولا يدمج أو يغلق أي PR آخر.
 
 ### الفروع/الطلبات المستبدلة في مسار الإصدار
 
@@ -70,15 +73,22 @@ PR #78  التصميم المرئي + حماية مؤقت PWA في cold-start
 | [#72](https://github.com/abac332211-droid/time-tasks-app1/pull/72) | CLOSED / NOT MERGED | سلف مباشر لـ#73؛ #73 ahead 1 / behind 0 ويحمل إصلاحه مع علاج التبعيات | أُغلق؛ الفرع محفوظ للتاريخ |
 | [#62](https://github.com/abac332211-droid/time-tasks-app1/pull/62) | CLOSED / NOT MERGED | التغييرات التقنية أعيد تطبيقها في #73؛ سجل DAILY-PROGRESS الفريد محفوظ على الفرع التاريخي | أُغلق؛ لا يُحذف الفرع ولا يُدمج مستقلاً |
 
-## 3. بقية الطلبات المفتوحة — قرار كل طلب
+## 3. بقية الطلبات المفتوحة — القرار التشغيلي
 
-| PR | الحالة | المعالجة |
+التفاصيل الفردية والـSHA وCI والمراجعة والمالك والقاعدة والاعتماديات والإجراء التالي موجودة في [سجل العمل التشغيلي](INTEGRATION-WORK-REGISTER-2026-12-10.md). الملخص التالي يوضح الحالة التي تستدعي الانتباه:
+
+| PR | الحالة | ملاحظة حية / المعالجة |
 |---|---|---|
-| [#77](https://github.com/abac332211-droid/time-tasks-app1/pull/77) | OPEN / Ready؛ حوكمة مقترحة | مراجعة الميثاق والطابور والجرد. لا يصبح نافذاً قبل اعتماده ودمجه؛ لا توجد مراجعة مستقلة APPROVED حتى الآن |
-| [#64](https://github.com/abac332211-droid/time-tasks-app1/pull/64) | OPEN / Draft؛ BLOCKED Gate 1A | قرارات البروتوكول وJournal لم تُحسم؛ Gate 1B لا يبدأ قبل اعتماد قرارات Gate 1A |
-| [#63](https://github.com/abac332211-droid/time-tasks-app1/pull/63) | OPEN / Draft؛ وثيقة فجوة مستقلة | وثيقة فجوة Backup/Restore ليست ضمن #64؛ تُحفظ وتُقارن قبل اعتماد سجل واحد نهائي، ولا تُدمج تلقائياً |
-| [#48](https://github.com/abac332211-droid/time-tasks-app1/pull/48) | OPEN / Draft؛ وثائق قديمة | تحتوي بروتوكول قبول Android وخارطة Release؛ قارن وأعد استخدام ما لم يُستوعب في #77 دون دمج النسخة القديمة كاملة |
-| [#41](https://github.com/abac332211-droid/time-tasks-app1/pull/41) | OPEN / Draft؛ حوكمة/CI قديمة | يحتوي مراجعة مستقلة سابقة وتعديلات workflows؛ افحص ما هو فريد مقابل #77 وmain الحالي قبل قرار النقل أو الإغلاق |
+| [#73](https://github.com/abac332211-droid/time-tasks-app1/pull/73) | OPEN / Ready | CI exact-head ناجح؛ ينتظر مراجعة مستقلة حقيقية. |
+| [#74](https://github.com/abac332211-droid/time-tasks-app1/pull/74) | OPEN / Ready | CI exact-head ناجح؛ P2 lifecycle test + Android device evidence. |
+| [#78](https://github.com/abac332211-droid/time-tasks-app1/pull/78) | OPEN / Ready | CI exact-head ناجح؛ تصحيح وصف cold-start واختبار بصري فعلي. |
+| [#77](https://github.com/abac332211-droid/time-tasks-app1/pull/77) | OPEN / Ready | تحديث سجل الحوكمة؛ يجب انتظار CI جديد بعد تحديث الرأس. |
+| [#64](https://github.com/abac332211-droid/time-tasks-app1/pull/64) | OPEN / Draft / BLOCKED | Base SHA المخزن يختلف عن live stability head؛ لا CI على الرأس الحالي. Gate 1A غير معتمدة. |
+| [#63](https://github.com/abac332211-droid/time-tasks-app1/pull/63) | OPEN / Draft / BLOCKED | Base قديم؛ Verify/Audit/Build فشلت على الرأس الحالي؛ راجع الفرق الفريد مع #64. |
+| [#48](https://github.com/abac332211-droid/time-tasks-app1/pull/48) | OPEN / Draft / PARKED | Verify وBuild نجحا على الرأس الحالي؛ لا Audit run؛ وصف الوثيقة تاريخي ويحتاج reconciliation. |
+| [#41](https://github.com/abac332211-droid/time-tasks-app1/pull/41) | OPEN / Draft / BLOCKED | Base SHA المخزن أقدم من main live head؛ Verify/Build ناجحان لكن Dependency Audit فشل. |
+
+**تنبيه:** لا تنقل نتائج CI إلى رأس جديد أو قاعدة جديدة. الفروع #41 و#63 و#64 تحتاج تحديث/مقارنة قاعدة قبل أي قرار. #48 لا يُدمج لمجرد أن Verify وBuild نجحا.
 
 ## 4. وضع الحماية الفعلي — ليس المقترح
 
@@ -303,3 +313,13 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 - لا حذف جماعياً؛ يتطلب كل حذف موافقة محددة على اسم الفرع وSHA والتبعيات.
 - فرع SBOM له متابعة تقنية أدق في Issue #79، وتظل Issue #80 سجل المصير العام للفرع.
 
+
+
+## 18. تحديث سجل الحوكمة وسجل العمل — 10 ديسمبر 2026
+
+- فُصلت وظيفة الملفات: CSV = جرد refs وSHA snapshot؛ Work Register = حقول المسارات المفتوحة والـ22 parked branches؛ Queue = ترتيب وأولوية القرارات.
+- سجل العمل التشغيلي يحتوي ثمانية سجلات PR مفتوحة، مع إظهار القيم الناقصة بصراحة (`UNASSIGNED`, `NOT VERIFIED`, `NOT RUN`) بدلاً من الافتراض.
+- أضيفت ملاحظة أن PR #41 و#63 و#64 تحمل Base SHA مختلفاً عن رأس الفرع الهدف الحي، ويجب إعادة المقارنة/التحديث قبل الدمج.
+- PR #41: Dependency Audit failure على SHA `2b0f1a4...`; PR #63: Verify/Audit/Build failures على `ee679e2...`; PR #64: لا تشغيلات CI على `70872c5...`.
+- PR #77: تم توثيق تشغيلَي Verify/Build السابقين كـsynthetic merge checks على `d122f7a`، لا كفحص branch-head. التزاما إضافة Work Register وتحديث §3 جديدان، لذلك لا تُنسب إليهما نتائج CI السابقة.
+- لا merge، لا حذف فروع، لا تغيير RuleSet أو `main`, ولا Gate/Release approval.
