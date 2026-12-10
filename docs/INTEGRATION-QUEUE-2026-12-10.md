@@ -211,3 +211,24 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 ### الخطوة التالية ذات الأولوية
 
 فحص التغيير الاختباري الوحيد في `codex/daily-2026-11-28-reset-harness-fix` مقابل `tests/regression.test.cjs` الحالي، ثم قرار الاحتفاظ به أو أرشفته بناءً على فرق ملموس. لا يُنقل أي كود قبل إثبات أن الحالة غير مغطاة حالياً.
+
+
+## 11. إغلاق متابعة CI بعد إعادة المحاولة — 10 ديسمبر 2026
+
+### PR #78 — الرأس `7975dfe6c40021d80ac9ef27d9f0818984d877a5`
+
+- Dependency Audit: **SUCCESS** — run [48523668944](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668944).
+- Build APK: **SUCCESS** — run [48523668877](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668877).
+- Verify: المحاولة الأولى أخفقت في اختبار إغلاق صفحة Chromium والبدء البارد للمؤقت (577/578). أُعيد تشغيل الوظيفة؛ **المحاولة الثانية SUCCESS: 578/578، 0 failed، 0 skipped** — run [48523668952](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668952)، attempt 2.
+- هذه النتيجة تخص الرأس #78 الدقيق فقط. لا تُغلق بوابات اختبار الجهاز الفعلي أو مراجعة التصميم أو الدمج.
+
+### PR #77 — رأس الحوكمة `8ee191ee5bed2d968176643c8271c8cc38d24f91` قبل هذا التحديث
+
+- Verify: **SUCCESS** — run [48524532962](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48524532962).
+- Build APK: **IN_PROGRESS** عند آخر فحص — run [48524532975](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48524532975).
+- لا توجد GitHub Review مستقلة على PR #77. ولم يظهر Dependency Audit ضمن مجموعة workflows لهذا الطلب.
+- PR #77 ما زال حوكمة مقترحة، Ready for review وغير مدمج. أي commit توثيقي جديد على هذا الفرع يغيّر الرأس ويستلزم إعادة ربط CI بالرأس الجديد.
+
+### القرار
+
+لا دمج ولا إغلاق ولا حذف في هذا التحديث. يبقى PR #78 ضمن سلسلة #73 → #74 → #78، ويبقى PR #76 مستبدلاً بانتظار قرار مالك المستودع بإغلاقه دون دمج. وتبقى نتائج #77 منفصلة عن نتائج مرشح التطبيق.
