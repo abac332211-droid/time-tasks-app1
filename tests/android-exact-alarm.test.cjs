@@ -198,6 +198,38 @@ test('immediate native focus notification uses explicit inexact scheduling when 
   assert.equal(h.calls.schedule[0][0].isExactNotification, false);
 });
 
+test('task reminders are reconciled with explicit inexact scheduling when exact access is denied', async () => {
+  const h = makeNativeHarness({ exactAlarm: 'denied' });
+  const task = {
+    id: 22, name: 'Review', status: 'pending',
+    plannedDate: '2099-01-01', plannedTime: '12:00'
+  };
+  const context = {
+    ...h.context,
+    tasks: [task],
+    _getNotificationsPref: () => ({ enabled: true }),
+    isValidCalendarDate: () => true,
+    isValidLocalTime: () => true
+  };
+  const names = [
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications',
+    '_taskNotificationId',
+    '_taskReminderAt',
+    '_syncTaskNotification',
+    '_syncAllTaskNotifications'
+  ];
+  const fns = loadFunctions(names, context);
+  assert.equal(await fns._syncAllTaskNotifications(), true);
+  assert.equal(h.calls.schedule.length, 1);
+  assert.equal(h.calls.schedule[0][0].isExactNotification, false);
+  assert.equal(h.calls.schedule[0][0].extra.exactAlarmMode, 'inexact');
+  assert.equal(h.calls.changeExact, 0);
+});
+
 test('exact-alarm settings require explicit user confirmation before opening Android Settings', async () => {
   const h = makeNativeHarness({ exactAlarm: 'granted' });
   let confirmCallback = null;
