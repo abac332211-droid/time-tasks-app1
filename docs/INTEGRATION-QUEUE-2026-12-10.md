@@ -321,5 +321,5 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 - سجل العمل التشغيلي يحتوي ثمانية سجلات PR مفتوحة، مع إظهار القيم الناقصة بصراحة (`UNASSIGNED`, `NOT VERIFIED`, `NOT RUN`) بدلاً من الافتراض.
 - أضيفت ملاحظة أن PR #41 و#63 و#64 تحمل Base SHA مختلفاً عن رأس الفرع الهدف الحي، ويجب إعادة المقارنة/التحديث قبل الدمج.
 - PR #41: Dependency Audit failure على SHA `2b0f1a4...`; PR #63: Verify/Audit/Build failures على `ee679e2...`; PR #64: لا تشغيلات CI على `70872c5...`.
-- PR #77: تم توثيق تشغيلَي Verify/Build السابقين كـsynthetic merge checks على `d122f7a`، لا كفحص branch-head. التزاما إضافة Work Register وتحديث §3 جديدان، لذلك لا تُنسب إليهما نتائج CI السابقة.
+- PR #77: بعد تحديث سجل العمل التشغيلي و§3، تحقق CI على رأس الفرع `1c2bda88d13ddea1aaaa68d00fbb3c8015a03793`: Verify [48565589119](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48565589119) نجح **19/19**؛ Build [48565589202](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48565589202) نجح وGradle BUILD SUCCESSFUL؛ artifact `16415340821`، ZIP SHA-256 `5120f8074feafcbe3ac00ab151c1506db9d5cebd74bba4be250a733bba8f4031`. كلا التشغيلين استخدما synthetic merge commit `9e8ad76` (فرع `1c2bda88...` في `main@960d5286...`) وليس branch-head checkout منفرداً. نتائج هذا الرأس لا تُنقل إلى أي رأس أحدث.
 - لا merge، لا حذف فروع، لا تغيير RuleSet أو `main`, ولا Gate/Release approval.
