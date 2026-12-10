@@ -30,7 +30,7 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 |---|---|---|---|---|---|
 | [#73](https://github.com/abac332211-droid/time-tasks-app1/pull/73) | OPEN / Ready / not merged | `codex/v2.9.1-stability` | `fb062506a26f72090ade1f9de78f98a73aff7103` | Verify 565/565؛ Audit صفر؛ APK Build نجاح على الرأس نفسه | مراجعة بشرية مستقلة؛ ثم تفويض دمج مستقل |
 | [#74](https://github.com/abac332211-droid/time-tasks-app1/pull/74) | OPEN / Ready / not merged | `codex/2.9.1-cap8-dependency-audit-fix` | `cb502a4c8a5d87a7e0eb1c486098f3f999fc76a4` | Verify 574/574؛ Audit نجاح؛ Build نجاح وفحص Manifest | ينتظر #73؛ بعد دمج #73 حدّث القاعدة وأعد فحوص الرأس الجديد |
-| [#78](https://github.com/abac332211-droid/time-tasks-app1/pull/78) | OPEN / Ready / not merged | `codex/2.9.1-cap8-exact-alarm-fix` | `7975dfe6c40021d80ac9ef27d9f0818984d877a5` | Verify قيد التنفيذ؛ Audit نجاح؛ Build قيد التنفيذ على الرأس الدقيق | **FRESH_BASE**: #78 مبني مباشرة على رأس #74 الحالي `cb502a4c8a5d87a7e0eb1c486098f3f999fc76a4`؛ compare ahead 3 / behind 0؛ CI الجديد قيد التنفيذ |
+| [#78](https://github.com/abac332211-droid/time-tasks-app1/pull/78) | OPEN / Ready / not merged | `codex/2.9.1-cap8-exact-alarm-fix` | `0e6287df14343fced1b64c6dadbf44cd0c434e96` | Verify قيد التنفيذ؛ Audit نجاح؛ Build قيد التنفيذ على الرأس الدقيق | **FRESH_BASE**: #78 مبني مباشرة على رأس #74 الحالي `cb502a4c8a5d87a7e0eb1c486098f3f999fc76a4`؛ compare ahead 6 / behind 0؛ CI الجديد قيد التنفيذ |
 
 ### معالجة تباعد PR #76 واستبداله بـ#78
 
@@ -40,7 +40,7 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 - تقدمت القاعدة 3 commits، وكلها تغييرات Workflow في `.github/workflows/`.
 - مقارنة الرأسين الحالية تُظهر تفرعاً (`ahead_by=6`, `behind_by=3`).
 
-لذلك لم نعد نستخدم #76 مرشحاً للدمج. أُنشئ PR #78 فوق رأس #74 الحالي، وأعيد نقل طبقة التصميم فقط. المقارنة الجديدة: ahead 3 / behind 0، والفرق 3 ملفات فقط (`index.html`, `package.json`, `tests/ui-visual-refresh.test.cjs`). نتائج #76 تظل تاريخية ولا تُنسب إلى #78.
+لذلك لم نعد نستخدم #76 مرشحاً للدمج. أُنشئ PR #78 فوق رأس #74 الحالي، وأعيد نقل طبقة التصميم فقط. المقارنة الجديدة: ahead 3 / behind 0، والفرق الحالي 5 ملفات (`index.html`, `package.json`, `tests/ui-visual-refresh.test.cjs`, `tests/focus-timer-clock.test.cjs`, `tests/multi-window-browser.test.cjs`) بعد إضافة إصلاح PWA البارد. نتائج #76 تظل تاريخية ولا تُنسب إلى #78.
 
 ## 3. طلبات مفتوحة تحتاج قراراً
 
@@ -116,7 +116,7 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 
 ## 9. حالة CI لطلب #78 — الرأس الحالي
 
-الرأس: `7975dfe6c40021d80ac9ef27d9f0818984d877a5`.
+الرأس: `0e6287df14343fced1b64c6dadbf44cd0c434e96`.
 - Dependency Audit: SUCCESS — run [48523668944](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668944).
 - Verify: IN_PROGRESS — run [48523668952](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668952).
 - Build: IN_PROGRESS — run [48523668877](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48523668877).
@@ -259,3 +259,8 @@ PR #78  التحسين البصري الموحّد (قاعدة محدثة) فو�
 - الفروع الـ23 التي لا تملك PR كرأس صنفت بأدلة compare مع الاستقرار؛ 4 منها بلا فرق فريد، والبقية محفوظة كأدلة/وثائق/تجارب أو مرشحات كود تحتاج مراجعة منفصلة.
 - لا دمج، ولا إغلاق PR، ولا حذف فرع، ولا تغيير حماية أو إصدار خلال هذه الخطوة.
 - الخطوة التالية: إذا أريد استكمال تنظيف الطابور، فابدأ بمراجعة الفروق الفريدة لفروع الكود التاريخية واحداً واحداً، مع تقديم فروع سلامة البيانات والتخزين على التصميم والوثائق الثانوية.
+
+
+### إصلاح سلامة مؤقت PWA المضاف إلى #78
+
+اكتُشف أن cold-start كان يوقف السجل الذي يقول `running=true` لكنه قد لا يرفع `clockAdjusted` إذا لم تُنفذ `pagehide`. أصلح المرشح #78 ذلك: يسجل الفاصل غير الموثوق كـ`clockAdjusted=true`، مع استثناء `nativeRestorePending` حتى يتحقق Android من boot identity والمرساة. أضيف اختبار وحدة واختبار متعدد النوافذ لتثبيت القاعدة. نتائج CI على الرأس الجديد ما زالت قيد التنفيذ، ولا تنسب نتائج الرؤوس السابقة إليه.
