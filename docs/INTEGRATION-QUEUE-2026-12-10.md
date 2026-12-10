@@ -283,3 +283,12 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 `P1 / SEPARATE SECURITY WORKSTREAM`: أنشئ PR مستقلاً من الرأس الحالي بعد إكمال #73/#74/#78، وانقل المدقق الكامل واختباراته أولاً، ثم SBOM/OSV مع pinned tools وexact-head provenance. يبقى Release signing مساراً منفصلاً لا يُفعل إلا بعد اعتماد سياسة التوقيع ومراجعة المالك وإعداد البيئة المحمية.
 
 **Disposition:** `RETAIN_SECURITY_CANDIDATE / SELECTIVE_PORT_ONLY`. لا دمج كامل ولا حذف، ولا أسرار أو توقيع في هذا الفرع.
+## 16. ربط فرع SBOM التاريخي بعمل متابع
+
+أُنشئت Issue [#79 — P1 Android supply-chain hardening](https://github.com/abac332211-droid/time-tasks-app1/issues/79) وربطت بها متابعة الفرع التاريخي `codex/2.9.1-sbom-release-manifest-hardening`. بذلك لم يعد الفرع بلا Work ID.
+
+- لا يُستكمل التنفيذ على الفرع التاريخي مباشرة؛ يُستخدم كمصدر مرجعي فقط.
+- يبدأ أي تنفيذ جديد بفرع حديث من مرشح Cap8 معتمد، بعد تفويض النطاق.
+- Stage A: مدقق Merged Manifest واختباراته.
+- Stage B: CycloneDX SBOM / OSV / provenance.
+- Release signing مستبعد، ويحتاج إذناً منفصلاً وبيئة محمية، ولا تُقرأ أو تعدّل أسرار التوقيع في هذا العمل.
