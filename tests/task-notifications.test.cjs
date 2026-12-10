@@ -104,13 +104,12 @@ const reminderFunctions = [
   '_checkAndroidExactAlarmAccess',
   '_updateExactAlarmAccessUI',
   '_scheduleNativeLocalNotifications',
-'_taskNotificationId',
+  '_taskNotificationId',
   '_taskReminderAt',
   '_cancelTaskNotification',
   '_syncTaskNotification',
   '_syncAllTaskNotifications',
   '_recordTaskReminderSyncResult'
-]
 ];
 
 test('task reminder IDs are stable and stay separate from the reserved focus notification ID', () => {
