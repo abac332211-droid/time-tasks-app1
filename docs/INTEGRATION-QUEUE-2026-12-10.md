@@ -125,3 +125,36 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 - لم يُحذف أي فرع.
 - لم تُغيّر Rulesets أو Branch Protection.
 - لا إصدار ولا توقيع إنتاج.
+
+
+## 8. مراجعة الفروع الـ22 غير المرتبطة بأي PR كرأس أو قاعدة
+
+قورنت هذه الفروع مباشرة مع `codex/v2.9.1-stability` عند SHA `b8df8c4740b375fb1424b2820868304f64d9502d`. النتيجة ليست حكماً بحذف الفرع؛ إنها تصنيف فرق العمل ومصدر التغيير.
+
+| الفرع | Ahead / Behind | الفرق المميز | القرار التشغيلي |
+|---|---:|---|---|
+| `@Thinking` | 5 / 113 | سجل مراجعة PR #27 | حفظ دليل مراجعة تاريخي |
+| `codex/daily-2026-11-28-reset-harness-fix` | 2 / 66 | يوميات + سطر في regression harness | مرشح فحص اختبار صغير؛ لا ينقل حتى التأكد من حاجته |
+| `codex/daily-2026-12-08-progress` | 1 / 2 | سجل تقدم | حفظ تاريخي |
+| `codex/daily-2026-12-09-gate1a-history` | 1 / 2 | سجل Gate 1A | حفظ ضمن تاريخ Restore Lab، لا موافقة Gate |
+| `codex/future-product-ideas` | 1 / 24 | وثيقة أفكار مستقبلية | backlog منفصل |
+| `codex/green-islamic-identity-plan` | 8 / 718 | خطة هوية + index | مرجع تصميم؛ لا نقل فرع كامل |
+| `codex/p2-focus-clock-guard` | 0 / 740 | لا فرق | ancestor بلا تغييرات فريدة |
+| `codex/pending-focus-commit-integrated-v1` | 0 / 198 | لا فرق | ancestor بلا تغييرات فريدة |
+| `codex/pending-focus-commit-v1` | 0 / 221 | لا فرق | ancestor بلا تغييرات فريدة |
+| `codex/pending-focus-v2-cross-path-fix` | 10 / 160 | index + 6 ملفات اختبارات + workflows | مراجعة حواجز التكامل واستخلاص ما ينقص فقط |
+| `codex/pomodoro-integrity-phase1-locking` | 0 / 412 | لا فرق | ancestor بلا تغييرات فريدة |
+| `codex/tmp-source-archive-2026-12-07` | 5 / 2 | أربع وثائق Backup/Restore | حفظ مصدر PR #64؛ لا PR منفصل |
+| `codex/v2.9.1-integrity-execution` | 12 / 674 | index/package واختبارات نزاهة وتخزين | مرشح مراجعة انتقائية، لا دمج كامل |
+| `codex/2.9.1-android-p1-remediation-2026-12-02` | 18 / 1012 | ملفات Android/CI/Release كثيرة | مرشح Android قديم؛ استخلاص بوابات محددة فقط |
+| `codex/2.9.1-integrity-followup` | 21 / 41 | مؤقت/تخزين/اختبارات وCI | مقارنة الفجوات مع #78 قبل أي نقل |
+| `codex/2.9.1-premium-design-refinement` | 164 / 24 | UI وCI وAndroid وdocs | أرشيف تصميم واسع؛ لا دمج كامل |
+| `codex/2.9.1-sbom-release-manifest-hardening` | 14 / 1012 | SBOM/Release workflows وmanifest | مراجعة SBOM وrelease gates منفصلة |
+| `codex/2026-12-06-dependency-audit-remediation` | 13 / 3 | تقارير audit + backup script/tests | حفظ تقارير audit؛ مقارنة التغييرات الفريدة مع #73 |
+| `codex/2026-12-07-restore-lab-isolated` | 2 / 2 | workflow وZIP/SHA وlockfile | حفظ محاولة preflight الفاشلة؛ ليست Gate 1B |
+| `docs/open-mind-task-management-spec` | 1 / 679 | مواصفات مستقبلية | وثيقة منتج مستقلة |
+| `docs/project-governance` | 2 / 1012 | Charter وCurrent State | مقارنة غير مكررة مع #77 قبل أي اعتماد |
+| `public/pr35-verification-report-2026-11-29` | 61 / 24 | تقرير PR #35 مع فروق مصدر قديمة | حفظ التقرير كدليل؛ لا دمج فرع التطبيق |
+
+**نتيجة الفرز:** 4 فروع على الأقل ظهرت كـancestor بلا أي commits فريدة قياساً إلى فرع الاستقرار؛ بقية الفروع المتباعدة فيها وثائق أو اختبارات أو تغييرات مصدر، فلا تُحذف ولا تُدمج كاملة. تُنقل فقط التغييرات الفريدة التي تثبت مراجعتها أنها ما زالت مطلوبة وتنجح على رأس الاستقرار الحالي.
+
