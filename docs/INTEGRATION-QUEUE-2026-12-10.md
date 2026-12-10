@@ -158,3 +158,28 @@ PR #77 يوثق مقترحات تحسين هذه الحماية ولا يطبق�
 
 **نتيجة الفرز:** أربعة فروع هي ancestors بلا commits فريدة قياساً إلى فرع الاستقرار، و18 فرعاً متباعدة وتحمل فروقاً فريدة. أحد الفروق الصغيرة (Reset Harness) غير صالح للنقل لأنه يستخرج اسماً غير موجود في المصدر. البقية لا تُحذف ولا تُدمج كاملة؛ تُنقل فقط التغييرات الفريدة التي تثبت مراجعتها أنها ما زالت مطلوبة وتنجح على رأس الاستقرار الحالي. تُنقل فقط التغييرات الفريدة التي تثبت مراجعتها أنها ما زالت مطلوبة وتنجح على رأس الاستقرار الحالي.
 
+
+
+## 9. مقارنة مرشحات الفروع المتباعدة مع مرشح الإصدار الحالي #78
+
+أعيدت المقارنة بين رأس PR #78 الحالي `7b6b8de6737f184ed67489e7158c4fda0d7bf0b9` وبين فروع غير مرتبطة ذات تغييرات جوهرية. هذه المقارنة مكملة للمقارنة مع فرع الاستقرار؛ لا تمنح حق دمج أو نقل تلقائي.
+
+| الفرع | Ahead / Behind عن #78 | ملفات/مسارات بارزة | الإجراء |
+|---|---:|---|---|
+| `codex/pending-focus-v2-cross-path-fix` | 10 / 193 | index + Focus V2 + pending commit + lifecycle/recovery tests + workflows | مراجعة حواجز cross-path على مستوى التغيير؛ اقتباس الاختبارات/الحواجز غير الموجودة فقط |
+| `codex/v2.9.1-integrity-execution` | 12 / 707 | index, package, critical-integrity, secondary-storage recovery, multi-window tests | مقارنة السيناريوهات مع الاختبارات الحالية؛ لا دمج للفرع القديم |
+| `codex/2.9.1-android-p1-remediation-2026-12-02` | 18 / 1045 | Android/Release/SBOM workflows، manifest، native stopwatch، اختبارات كثيرة | مصدر مرجعي واسع؛ لا نقل جماعي؛ استخرج بوابة Android فريدة بعد مراجعتها |
+| `codex/2.9.1-integrity-followup` | 21 / 74 | index، package/lock، Android plugin، multi-window/startup tests، workflows | مرشح salvage للحواجز والاختبارات التي لا يغطيها #78 |
+| `codex/2.9.1-premium-design-refinement` | 164 / 57 | UI، service worker، Android، workflows، design docs | أرشيف تصميم وهندسة؛ لا merge كامل |
+| `codex/2.9.1-sbom-release-manifest-hardening` | 14 / 1045 | SBOM وRelease workflows، manifest verifier، package/tests | مراجعة supply-chain منفصلة قبل أي اقتباس |
+| `codex/2026-12-06-dependency-audit-remediation` | 13 / 36 | audit docs، backup policy generator/tests، multi-window | حفظ تقارير audit؛ مقارنة فريدة backup script/test مع #73 |
+| `codex/2026-12-07-restore-lab-isolated` | 2 / 35 | Restore Lab workflow، ZIP/SHA، backup policy، package lock | محاولة preflight فاشلة؛ تحفظ كدليل فشل ولا تعتبر Gate 1B |
+
+**قرار:** لا يُدمج أي من هذه الفروع الثمانية كاملاً. الفروع متباعدة عن #78 من 2 إلى 164 التزاماً فريداً مع behind من 35 إلى 1045؛ النقل المقبول فقط هو اقتباس محدود بعد إثبات غيابه عن #73/#74/#78 وتشغيل اختبارات حديثة على فرع العمل.
+
+## 10. إعادة تحقق PR #77 بعد تحديث الجرد — 10 ديسمبر 2026
+
+- Current head: `3716bc91b3c694502404e049592deef30bb246c1`; base `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5`.
+- Verify: **19/19 passed, 0 failed, 0 skipped** — run [48527901990](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48527901990).
+- Build APK: **SUCCESS — BUILD SUCCESSFUL in 1m 14s** — run [48527902006](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48527902006).
+- PR #77 remains OPEN / Ready / NOT MERGED. No independent APPROVED review is recorded. It remains a proposed documentation/process change; Rulesets were not changed.
