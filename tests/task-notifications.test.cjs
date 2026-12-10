@@ -630,6 +630,14 @@ test('task reminder action handler ignores focus notifications and dismissal act
 
 test('focus phase notification is scheduled ahead with system sound defaults and Doze allowance', async () => {
   const calls = { scheduled: null };
+  const LN = {
+    checkPermissions: async () => ({ display: 'granted' }),
+    checkExactNotificationSetting: async () => ({ exact_alarm: 'denied' }),
+    schedule: async value => {
+      calls.scheduled = value.notifications[0];
+      return { notifications: value.notifications.map(({ id }) => ({ id })) };
+    }
+  };
   const context = {
     console, Date,
     _focusTimer: { running: true, mode: 'pomodoro', phase: 'work', taskId: 7, sessionStartAt: 123 },
@@ -638,14 +646,19 @@ test('focus phase notification is scheduled ahead with system sound defaults and
     _hasCapacitorLocalNotifications: () => true,
     _phaseTargetSec: () => 1500,
     _getElapsedSec: () => 300,
-    window: { Capacitor: { Plugins: { LocalNotifications: {
-      checkPermissions: async () => ({ display: 'granted' }),
-      schedule: async value => { calls.scheduled = value.notifications[0]; }
-    } } } }
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: LN } } }
   };
-  const fns = loadFunctions(['_scheduleFocusPhaseNotification'], context);
+  const helpers = [
+    '_getLocalNotificationPlatformKind',
+    '_isAndroidLocalNotificationPlatform',
+    '_checkAndroidExactAlarmAccess',
+    '_updateExactAlarmAccessUI',
+    '_scheduleNativeLocalNotifications'
+  ];
+  const fns = loadFunctions(helpers.concat('_scheduleFocusPhaseNotification'), context);
   assert.equal(await fns._scheduleFocusPhaseNotification(), true);
   assert.equal(calls.scheduled.id, 2000000000);
+  assert.equal(calls.scheduled.isExactNotification, false);
   assert.equal(calls.scheduled.schedule.allowWhileIdle, true);
   assert.ok(new Date(calls.scheduled.schedule.at).getTime() > Date.now());
   assert.equal(Object.prototype.hasOwnProperty.call(calls.scheduled, 'sound'), false);
