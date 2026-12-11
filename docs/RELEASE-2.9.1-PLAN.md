@@ -476,7 +476,7 @@ PR #6 ما زال Draft ولم يُدمج.
 
 ## 11 ديسمبر 2026 — مزامنة الحالة الحية وتدقيق CI
 
-> هذا الملحق هو الحالة التشغيلية الأحدث، وي supersedes أي وصف تاريخي أعلاه ما زال يعرض PR #6 أو PR #4 كطلبات مفتوحة أو مسارات دمج حالية. لا يحذف السجل التاريخي ولا يغيّر قرارات الدمج.
+> هذا الملحق هو الحالة التشغيلية الأحدث، ويحل محل أي وصف تاريخي أعلاه ما زال يعرض PR #6 أو PR #4 كطلبات مفتوحة أو مسارات دمج حالية. لا يحذف السجل التاريخي ولا يغيّر قرارات الدمج.
 
 ### المرجع الفعلي لفرع الاستقرار
 
@@ -500,7 +500,7 @@ PR #6 ما زال Draft ولم يُدمج.
 - Verify PWA / regression — run [48720224883](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224883): **562/563**؛ الاختبار الوحيد الفاشل `generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules` في `tests/android-backup-policy.test.cjs` بسبب `Cannot read properties of undefined (reading 'filter')`.
 - السبب المثبت من الـdiff وسجل الوظيفة: مساعد الاختبار `xml()` كان يصدّر أبناء XML بمستوى واحد، بينما الاختبار يقرأ `cloud.children` لعقدة متداخلة؛ لم يكن هذا فشل مولّد Android أو دليلاً على فساد ملف backup XML.
 - Build APK — run [48720224833](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224833): توقف في خطوة regression tests نفسها قبل إعداد Java/Gradle؛ لا يوجد APK من هذا التشغيل ولا يجوز وصفه بفشل Gradle.
-- Dependency Audit — run [48720224979](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979): `npm audit exit code: 1`، مع **5 ثغرات: 3 moderate و1 high و1 critical**؛ التقرير الكامل artifact [16490306026](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979/artifacts/16490306026). هذه مشكلة منفصلة باقية، ولا يصلحها تعديل اختبار XML.
+- Dependency Audit — run [48720224979](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979): `npm audit exit code: 1`، مع **6 ثغرات: 3 moderate و1 high و2 critical**؛ التقرير الكامل artifact [16490306026](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979/artifacts/16490306026). هذه مشكلة منفصلة باقية، ولا يصلحها تعديل اختبار XML.
 - لم يُستخدم `npm audit fix --force`، ولم تُعدّل ملفات الاعتماديات في إصلاح هذا التشغيل.
 
 ### الخطوة المحددة المنفذة في هذا المسار
@@ -516,3 +516,15 @@ PR #6 ما زال Draft ولم يُدمج.
 - Gate 1A: NOT APPROVED. Gate 1B: BLOCKED / NOT STARTED. Production/Release: HOLD.
 - لا يزال اختبار Android الميداني، والتحقق من Backup/Restore الحقيقي، ومطابقة مفتاح التوقيع الأصلي، والمراجعة البشرية المستقلة غير منجزة/غير معتمدة.
 - لا دمج، لا نشر إصدار، ولا تغيير رقم الإصدار؛ تظل مصادر الإصدار 2.9.0 إلى حين اجتياز جميع البوابات واعتماد المستخدم.
+
+---
+
+## تحديث نتائج الرأس المصحح لـPR #81 — 11 ديسمبر 2026
+
+- الرأس التنفيذي لاختبار XML بعد تصحيح escaping: `eb4e87d6646febc2b204f0b90cb24fd22523d993`.
+- Verify: run [48731398298](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398298)، SUCCESS، **563/563**، 0 فشل، 0 تخطٍ؛ checkout مطابق تماماً للرأس أعلاه.
+- Build APK: run [48731398363](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398363)، FAIL قبل Gradle على merge SHA `af200b2efe401c21be276e98e3ab6b0926923acd`؛ فشل اختبار المتصفح `checklist draft stays isolated from persisted tasks until modal save` (expected draft item، actual empty list)، ولم يُنتج APK. لا نعد هذا فشل Gradle ولا ننسبه إلى XML helper.
+- Dependency Audit: run [48731398451](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451)، FAIL على رأس PR، `npm audit exit code: 1`؛ artifact [16494950681](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451/artifacts/16494950681) يثبت 6 vulnerabilities: 3 moderate، 1 high، 2 critical. المتأثر: `@capacitor/cli` direct/high، `cross-spawn` و`tar` critical، و`glob` و`minimatch` و`rimraf` moderate. علاج CLI المقترح يتطلب major upgrade إلى 8.6.3؛ يلزم تقييم توافق بشري قبل استخدام تغييرات PR #73.
+- **تصحيح عددي للسجل:** artifact 16490306026 للرأس 3f3c85c وartifact 16494875200 للرأس a255710 يؤكد كل منهما 6 ثغرات، لا 5. الوصف التاريخي السابق تم تصحيحه.
+- PR #81 ما زال Draft / OPEN / NOT MERGED، ولا توجد عليه مراجعات أو تعليقات بشرية جديدة أو APPROVED مستقلة حتى وقت التحديث. لا دمج ولا تغيير إصدار.
+- الأولوية التالية: تشخيص فشل Playwright في مسار Build (ubuntu-22.04 وmerge SHA) مع مقارنته بمسار Verify الناجح؛ لا تُجرَ تغييرات على الاختبار قبل تحديد السبب. يبقى Dependency Audit مانعاً مستقلاً.

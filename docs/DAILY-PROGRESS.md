@@ -1629,7 +1629,7 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### الخطوة المنفذة
 - راجعت خطة الإصدار وسجل التقدم على فرع الاستقرار، وأعدت التحقق من رأس الفرع وPR #6 وPR #4 وطلبات المسار المفتوح #63 و#64 و#73 و#74 و#78 و#77، مع مراجعة التعليقات وقرارات المراجعة.
 - ثبّتت أن PR #6 وPR #4 مغلقان دون دمج؛ المسار الحالي للمرشح هو سلسلة #73 → #74 → #78، لكنها لم تُدمج في فرع الاستقرار.
-- فحصت سجلات CI الثلاثة على الرأس الدقيق `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`: Verify 562/563، Build APK توقف قبل Gradle بسبب فشل الاختبار نفسه، وDependency Audit فشل مع 5 ثغرات (3 متوسطة، عالية واحدة، حرجة واحدة).
+- فحصت سجلات CI الثلاثة على الرأس الدقيق `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`: Verify 562/563، Build APK توقف قبل Gradle بسبب فشل الاختبار نفسه، وDependency Audit فشل مع 6 ثغرات (3 متوسطة، عالية واحدة، حرجتان).
 - الخطوة الفنية الوحيدة: إصلاح مساعد XML داخل اختبار سياسة Android ليحلل العناصر المتداخلة recursively؛ لا تغيير في سلوك التطبيق أو سياسة النسخ الاحتياطي.
 - أنشأت فرع العمل المشتق `codex/2026-12-11-android-backup-xml-fixture-fix` وcommit [90894a94f7daad1a5eda120624dc6e8a6e27200b](https://github.com/abac332211-droid/time-tasks-app1/commit/90894a94f7daad1a5eda120624dc6e8a6e27200b)، وفتحت PR #81 كمسودة إلى فرع الاستقرار: https://github.com/abac332211-droid/time-tasks-app1/pull/81.
 
@@ -1641,7 +1641,7 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### الاختبارات والنتائج
 - قبل الإصلاح: run 48720224883 فشل اختبار واحد من 563؛ السبب `cloud.children` غير متاح لأن fixture لم يكن recursive.
 - قبل الإصلاح: run 48720224833 توقف قبل Gradle بسبب نفس فشل الاختبار؛ لا APK.
-- قبل الإصلاح: run 48720224979 فشل npm audit (5 ثغرات) ورفع التقرير artifact 16490306026.
+- قبل الإصلاح: run 48720224979 فشل npm audit (6 ثغرات) ورفع التقرير artifact 16490306026.
 - تم فتح PR #81 لتشغيل Verify وAudit وBuild على commit الإصلاح. لم تُسجل أي نتيجة نجاح حتى ظهور تشغيلات Actions واكتمالها على SHA المقصود. لا يوجد تشغيل محلي في هذه البيئة لأن الوصول الشبكي إلى GitHub من حاوية التنفيذ غير متاح؛ نعتمد على CI المرتبط بالـPR للتحقق.
 - لا اختبارات انحدار سلوكية إضافية مطلوبة لأن التعديل في أداة اختبار فقط؛ الاختبار القائم نفسه يغطي القراءة المتداخلة.
 
@@ -1659,6 +1659,20 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 - أول تشغيل كامل على الرأس `a255710b06caaad2becc23b10d411a37d00f4aaf` أنهى Verify بالفشل (562/563)؛ كشف سجل الاختبار أن `xml()` مرّر نص Python بفواصل أسطر مهروبة حرفياً، فظهر `SyntaxError: unexpected character after line continuation character`. هذا خطأ في إصلاح الاختبار نفسه، وليس في مولّد Android.
 - تشغيل Build APK على merge commit `042b83f2b5c16ab3232e4eca9c81043e425b5f9e` توقف قبل Java/Gradle عند Regression Tests. ظهر فيه أيضاً فشل منفصل لاختبار المتصفح `checklist draft stays isolated from persisted tasks until modal save` (المتوقع عنصر draft، والفعلي قائمة فارغة). لم يُنتج APK؛ لا يُنسب الفشل إلى Gradle.
-- Dependency Audit على رأس PR `a255710...` فشل مجدداً: `npm audit exit code: 1`، والتقرير artifact [16494875200](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731031420/artifacts/16494875200). سجل npm يذكر 5 ثغرات (3 moderate و1 high و1 critical).
+- Dependency Audit على رأس PR `a255710...` فشل مجدداً: `npm audit exit code: 1`، والتقرير artifact [16494875200](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731031420/artifacts/16494875200). سجل npm يذكر 6 ثغرات (3 moderate و1 high و2 critical).
 - **الإجراء الحالي:** تصحيح توليد فواصل الأسطر في helper باستخدام `String.fromCharCode(10)` لتجنب التباس escaping؛ سيُدفع هذا التصحيح وحده مع هذا التحديث التوثيقي، ثم يعاد التحقق على رأس جديد. لم يُغيّر التطبيق أو مولّد النسخ الاحتياطي أو شجرة الاعتماديات.
 - لا تعتبر هذه البوابة ناجحة حتى ينجح Verify على SHA الجديد. يبقى Audit حاجباً مستقلاً.
+
+### نتيجة التحقق بعد تصحيح فواصل أسطر XML — 11 ديسمبر 2026
+
+- commit تصحيح escaping: [eb4e87d6646febc2b204f0b90cb24fd22523d993](https://github.com/abac332211-droid/time-tasks-app1/commit/eb4e87d6646febc2b204f0b90cb24fd22523d993)؛ helper يستخدم `String.fromCharCode(10)` لإنتاج فواصل أسطر Python الفعلية.
+- Verify PWA — run [48731398298](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398298): **SUCCESS، 563/563 passed، 0 failed، 0 skipped**. سجل job يثبت أن checked-out source SHA يطابق `eb4e87d6646febc2b204f0b90cb24fd22523d993`.
+- Build APK — run [48731398363](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398363): **FAIL قبل Gradle**؛ Workflow فحص merge commit `af200b2efe401c21be276e98e3ab6b0926923acd` للـPR، وسقط اختبار واحد من 563: `checklist draft stays isolated from persisted tasks until modal save`، expected `[{text: "draft item", done: false}]` لكن actual `[]`. لم تصل الخطوات إلى Setup Java أو Gradle ولم ينتج APK. هذا عائق منفصل عن XML helper؛ لا تُجرَ عليه معالجة تخمينية في هذا التشغيل.
+- Dependency Audit — run [48731398451](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451)، على المصدر `eb4e87d...`: **FAIL، npm audit exit code 1**؛ artifact [16494950681](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451/artifacts/16494950681) يثبت **6 vulnerabilities: 3 moderate, 1 high, 2 critical**. الحزم المتأثرة: `@capacitor/cli` (high/direct)، `cross-spawn` و`tar` (critical)، و`glob` و`minimatch` و`rimraf` (moderate). تقرير npm يبيّن أن الإصلاح التلقائي المقترح للـCLI يتطلب `@capacitor/cli@8.6.3` مع ترقية major؛ لا تنفذ `--force` ولا تنقل PR #73 قبل مراجعة توافق بشرية.
+- **تصحيح للسجل السابق:** عدد الثغرات في artifacts 16490306026 و16494875200 هو أيضاً 6 (3 moderate، 1 high، 2 critical)، وليس 5 كما ورد في الصياغة الأولية. تم تصحيح الرقم أعلاه.
+- لا توجد مراجعات أو تعليقات بشرية جديدة على PR #81 حتى هذا الفحص؛ PR #81 ما زال Draft / OPEN / NOT MERGED. لا توجد مراجعة مستقلة APPROVED على الرأس الجديد.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
+
+### الخطوة التالية
+
+الخطوة الفنية التالية ذات الأولوية هي تحليل اختبار Playwright `checklist draft stays isolated from persisted tasks until modal save` الذي يفشل في مسار Build على merge SHA، ومقارنة بيئة Build (ubuntu-22.04) بمسار Verify الذي نجح 563/563. يعالج الاختبار بأصغر تعديل واختبار انحدار فقط بعد إثبات السبب. ويبقى Dependency Audit بوابة مستقلة حمراء تتطلب مراجعة متوافقة لترقية Capacitor 8 قبل أي نقل أو دمج.
