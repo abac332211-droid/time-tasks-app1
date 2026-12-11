@@ -528,3 +528,15 @@ PR #6 ما زال Draft ولم يُدمج.
 - **تصحيح عددي للسجل:** artifact 16490306026 للرأس 3f3c85c وartifact 16494875200 للرأس a255710 يؤكد كل منهما 6 ثغرات، لا 5. الوصف التاريخي السابق تم تصحيحه.
 - PR #81 ما زال Draft / OPEN / NOT MERGED، ولا توجد عليه مراجعات أو تعليقات بشرية جديدة أو APPROVED مستقلة حتى وقت التحديث. لا دمج ولا تغيير إصدار.
 - الأولوية التالية: تشخيص فشل Playwright في مسار Build (ubuntu-22.04 وmerge SHA) مع مقارنته بمسار Verify الناجح؛ لا تُجرَ تغييرات على الاختبار قبل تحديد السبب. يبقى Dependency Audit مانعاً مستقلاً.
+
+---
+
+## نتائج AAPT وتشخيص اختبارات Playwright — 11 ديسمبر 2026
+
+- على الرأس 6dd01711c218ee647a60a9f8a8d7d48ceb88147c اجتاز Build 563/563 وGradle/AAPT. السبب الذي دفع لتعديل المولّد: عناصر Android Backup XML يجب أن تستخدم خصائص غير مؤهلة بالبادئة android:؛ البادئة تبقى فقط في خصائص AndroidManifest التي تشير إلى الموارد.
+- Verify run [48735091563](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091563) نجح في المحاولة الثانية 563/563. محاولة 1 فشلت في اختبار concurrent Reset #240: generation الفعلي +1 بدلاً من +2؛ المحاولة الثانية لنفس المصدر نجحت دون تغيير الكود. نسجلها intermittent race تحت المراقبة ولا نخفف assertion.
+- Build run [48735091396](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396) نجح: 563/563، Gradle BUILD SUCCESSFUL، وAAPT/permission checks نجحت. APK Debug artifact [16495483828](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396/artifacts/16495483828)، ZIP SHA-256 07168f4ca3510e56af6cf07e1e48fb511703cecf23a1bcd3d8eff19da50db73b، وAPK SHA-256 6d50af32a4afc7df86e6d3a62e92222ded472676486dac3bee8c7f196355be29. Debug only؛ لا يثبت backup payload/restore round-trip.
+- فشل اختبار القائمة كان بسبب عدم انتظار _checklistAdd(): الدالة تعيد Promise عند انتظار Web Lock عبر _withTaskStorageLock(). نُقل الإصلاح المطابق من PR #73 إلى PR #81: await page.evaluate(async () => { ... await _checklistAdd(); }). كذلك أُضيف اختبار صيغة Capacitor 8 Gradle namespace assignment لتفادي فقد اختبار توافق موجود في #73.
+- PR #73 و#81 متداخلان في مولّد Android وملف الاختبار. لا تدمجهما معاً دون إعادة تنسيق. PR #73 يرفع Capacitor 6 إلى 8 مع معالجة الاعتماديات، وPR #81 يحتفظ بمسار Cap 6 ويضيف فحصاً أقوى لخصائص XML؛ القرار يتطلب مراجعة مستقلة.
+- Dependency Audit على الرأس 6dd0171 فشل: 6 ثغرات (3 moderate، 1 high، 2 critical)، artifact [16496710925](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091362/artifacts/16496710925). Audit لا يتأثر بإصلاح XML أو Playwright.
+- القرار: PR #81 يبقى Draft / NOT MERGED، Gate 1A NOT APPROVED، Gate 1B BLOCKED، Production/Release HOLD.

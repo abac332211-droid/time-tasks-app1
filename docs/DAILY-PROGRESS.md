@@ -1676,3 +1676,31 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 ### الخطوة التالية
 
 الخطوة الفنية التالية ذات الأولوية هي تحليل اختبار Playwright `checklist draft stays isolated from persisted tasks until modal save` الذي يفشل في مسار Build على merge SHA، ومقارنة بيئة Build (ubuntu-22.04) بمسار Verify الذي نجح 563/563. يعالج الاختبار بأصغر تعديل واختبار انحدار فقط بعد إثبات السبب. ويبقى Dependency Audit بوابة مستقلة حمراء تتطلب مراجعة متوافقة لترقية Capacitor 8 قبل أي نقل أو دمج.
+
+---
+
+## 11 ديسمبر 2026 — تشخيص اختبار القائمة، نجاح AAPT، وتنسيق PRs
+
+### تحليل فشل Playwright
+- الاختبار checklist draft stays isolated from persisted tasks until modal save كان يستدعي _checklistAdd() داخل page.evaluate(() => ...) دون انتظار نتيجته.
+- مصدر التطبيق يثبت أن _checklistAdd() يدخل _withTaskStorageLock()، وهذه الدالة تعيد Promise عند انتظار Web Lock؛ لذلك كان الاختبار يقرأ tasks قبل اكتمال الإضافة. هذا سباق في الاختبار، وليس دليلاً على خلل في تخزين المسودة أو اختلاف ثابت بين Ubuntu 22.04 وubuntu-latest.
+- أخذت الإصلاح المطابق الموجود في PR #73: جعل callback في page.evaluate غير متزامن واستعمال await _checklistAdd(). لم تُخفّف أي assertion ولم يتغير منطق التطبيق.
+- أضفت اختبار supports Capacitor 8 namespace assignment syntax إلى اختبار سياسة النسخ الاحتياطي كي لا تضيع تغطية التوافق الموجودة في PR #73 عند إبقاء مسار Cap 6 مستقلاً.
+
+### نتائج CI على المرشح AAPT السابق
+- PR head 6dd01711c218ee647a60a9f8a8d7d48ceb88147c.
+- Verify run [48735091563](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091563)، المحاولة الثانية SUCCESS: 563/563، 0 failures، 0 skipped. المحاولة الأولى فشلت فقط في اختبار Chromium #240 two real Chromium pages serialize concurrent Reset transactions and both report success: المتوقع rolling-backup generation = baseline + 2، والفعلي +1. إعادة التشغيل لنفس SHA ونفس assertions نجحت دون تغيير كود. يُسجل هذا كإشارة تزامن متقطعة منفصلة تستحق المراقبة؛ لم نخفّف الاختبار ولم نزعم إصلاحها.
+- Build run [48735091396](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396) SUCCESS: 563/563، Gradle BUILD SUCCESSFUL، مرحلة :app:processDebugResources اكتملت، وفحوص AAPT بعد البناء نجحت.
+- APK artifact [16495483828](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396/artifacts/16495483828): ZIP SHA-256 07168f4ca3510e56af6cf07e1e48fb511703cecf23a1bcd3d8eff19da50db73b؛ APK SHA-256 6d50af32a4afc7df86e6d3a62e92222ded472676486dac3bee8c7f196355be29. AAPT app id com.abac332211.timetasks.debug، version 2.9.0-debug، code 2009000. Debug artifact فقط؛ لا يثبت وجود payload bridge أو Backup/Restore round-trip أو جاهزية إنتاج.
+- Dependency Audit run [48735091362](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091362) بقي FAIL على الرأس نفسه: 6 vulnerabilities (3 moderate, 1 high, 2 critical)؛ artifact [16496710925](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091362/artifacts/16496710925).
+
+### تداخل PR #81 مع PR #73
+- PR #73 عند fb062506a26f72090ade1f9de78f98a73aff7103 يحتوي بالفعل تصحيح خصائص Backup XML غير المؤهلة، ومساعد XML recursive، وتصحيح انتظار _checklistAdd()، واختبار صيغة namespace =، بالإضافة إلى ترقية Major إلى Capacitor 8.
+- PR #81 على قاعدة أحدث 3f3c85c... يحتوي تصحيح AAPT المستقل المناسب لسلسلة Capacitor 6، ويضيف حارساً أقوى يمسح شجرة XML ويرفض الخصائص المؤهلة.
+- لا تدمج PR #81 وPR #73 معاً دون إعادة تنسيق: يتداخلان في scripts/configure-android-backup-policy.py وtests/android-backup-policy.test.cjs، ودمجهما قد يعيد كتابة الملفات أو يحذف اختبارات. يلزم اختيار مسار واحد بعد مراجعة مستقلة؛ PR #73 يتطلب قبول ترقية Major وتحديث قاعدته، بينما PR #81 لا يرفع الاعتماديات ولا يغلق Audit.
+- PR #81 يبقى Draft / OPEN / NOT MERGED إلى حين اكتمال فحوص الرأس الجديد والمراجعة البشرية. لا دمج، لا تغيير main، لا إصدار، ولا تغيير لرقم التطبيق أو مفاتيح التوقيع.
+
+### البوابة الأمنية والقرار
+- Audit ما زال حاجباً مستقلاً، والاختبار المتقطع #240 يبقى قيد المراقبة.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
+- الخطوة التالية: تشغيل Verify وBuild على الرأس الذي يتضمن انتظار _checklistAdd() واختبار صيغة namespace، ثم تدقيق الاعتماديات ومراجعة اختيار المسار قبل أي دمج.
