@@ -182,6 +182,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 }}
 """
     (java_dir / "TimeTasksBackupAgent.java").write_text(agent, encoding="utf-8")
+    gradle_path.write_text(gradle, encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 
 
