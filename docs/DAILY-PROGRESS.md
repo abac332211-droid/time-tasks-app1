@@ -1654,3 +1654,11 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 التحقق من نتائج Verify/Dependency Audit/Build المرتبطة تحديداً برأس PR #81؛ بعد ذلك يُعالج عائق Dependency Audit بصورة منفصلة ومتحفظة بمراجعة ترقية Capacitor 8 والتوافق، دون استخدام `--force` أو تجاوز المراجعة البشرية.
+
+### متابعة نتائج CI على PR #81 — 11 ديسمبر 2026
+
+- أول تشغيل كامل على الرأس `a255710b06caaad2becc23b10d411a37d00f4aaf` أنهى Verify بالفشل (562/563)؛ كشف سجل الاختبار أن `xml()` مرّر نص Python بفواصل أسطر مهروبة حرفياً، فظهر `SyntaxError: unexpected character after line continuation character`. هذا خطأ في إصلاح الاختبار نفسه، وليس في مولّد Android.
+- تشغيل Build APK على merge commit `042b83f2b5c16ab3232e4eca9c81043e425b5f9e` توقف قبل Java/Gradle عند Regression Tests. ظهر فيه أيضاً فشل منفصل لاختبار المتصفح `checklist draft stays isolated from persisted tasks until modal save` (المتوقع عنصر draft، والفعلي قائمة فارغة). لم يُنتج APK؛ لا يُنسب الفشل إلى Gradle.
+- Dependency Audit على رأس PR `a255710...` فشل مجدداً: `npm audit exit code: 1`، والتقرير artifact [16494875200](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731031420/artifacts/16494875200). سجل npm يذكر 5 ثغرات (3 moderate و1 high و1 critical).
+- **الإجراء الحالي:** تصحيح توليد فواصل الأسطر في helper باستخدام `String.fromCharCode(10)` لتجنب التباس escaping؛ سيُدفع هذا التصحيح وحده مع هذا التحديث التوثيقي، ثم يعاد التحقق على رأس جديد. لم يُغيّر التطبيق أو مولّد النسخ الاحتياطي أو شجرة الاعتماديات.
+- لا تعتبر هذه البوابة ناجحة حتى ينجح Verify على SHA الجديد. يبقى Audit حاجباً مستقلاً.
