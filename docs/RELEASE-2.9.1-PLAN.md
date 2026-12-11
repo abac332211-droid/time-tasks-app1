@@ -471,3 +471,97 @@ PR #6 ما زال Draft ولم يُدمج.
 - أرقام التطبيق ما زالت `2.9.0` عمدًا. لم يُنشأ APK Release موقّع، ولم يُنشأ GitHub Release، ولم يُدمج PR #6.
 
 **الحالة:** التحقق الآلي وبناء Debug ناجحان؛ الإصدار النهائي غير معتمد إلى حين إتمام إعداد الحماية والتوقيع والاختبار الفعلي.
+
+---
+
+## 11 ديسمبر 2026 — مزامنة الحالة الحية وتدقيق CI
+
+> هذا الملحق هو الحالة التشغيلية الأحدث، ويحل محل أي وصف تاريخي أعلاه ما زال يعرض PR #6 أو PR #4 كطلبات مفتوحة أو مسارات دمج حالية. لا يحذف السجل التاريخي ولا يغيّر قرارات الدمج.
+
+### المرجع الفعلي لفرع الاستقرار
+
+- فرع `codex/v2.9.1-stability` عند بداية هذا التشغيل: `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`.
+- الالتزام `3f3c85c` ابن مباشر لـ`b8df8c4740b375fb1424b2820868304f64d9502d`، وتغييره السابق محصور في `docs/DAILY-PROGRESS.md`.
+- PR #6: **CLOSED / NOT MERGED**؛ رأسه التاريخي `101d88062506c839f26e9beb4d80c2455c94c332`. لم يعد مسار دمج نشطاً.
+- PR #4: **CLOSED / NOT MERGED**؛ فرعه البصري التاريخي محفوظ للمقارنة ولا يُستخدم كمصدر نقل.
+- بقي `main` عند `960d5286c70f8590feddfcf5cbd107de695970d5` في آخر لقطة حالة راجعناها؛ لم يُعدّل في هذا التشغيل.
+
+### المسار الحالي للطلبات المرتبطة بالمرشح
+
+- PR #73 — ترقية Capacitor 8 ومعالجة Dependency Audit: OPEN / غير مدمج، الرأس `fb062506a26f72090ade1f9de78f98a73aff7103`، والقاعدة `b8df8c4740b375fb1424b2820868304f64d9502d`. نتائج الرأس كما وثقها تشغيل CI في PR: Verify **565/565**، Dependency Audit **0 ثغرات**، وAndroid Debug Build ناجح. الترقية Major من Capacitor 6 إلى 8 وتحتاج مراجعة بشرية للتوافق؛ لا تُنقل تلقائياً إلى فرع الاستقرار.
+- PR #74 — معالجة إذن Exact Alarm: OPEN / غير مدمج، الرأس `cb502a4c8a5d87a7e0eb1c486098f3f999fc76a4`، مبني على PR #73. توجد ملاحظة مراجعة P2 تخص اختبار الرجوع من Settings وتغيّر إذني Exact Alarm وPOST_NOTIFICATIONS؛ المطلوب اختبار صريح لمسار `appStateChange` والعودة إلى الواجهة.
+- PR #78 — تحديث بصري واختبارات المؤقت/المتصفح: OPEN / غير مدمج، الرأس `7b6b8de6737f184ed67489e7158c4fda0d7bf0b9`، مبني على PR #74. CI الموثق على ذلك الرأس: Verify **579/579**، Audit ناجح، وBuild APK ناجح. يلزم تصحيح وصف PR ليفصل بين منطق cold-start الموجود في القاعدة وبين assertions الجديدة في هذا الطلب.
+- هذه سلسلة متفرعة من `b8df8c4` وليست مدمجة في رأس فرع الاستقرار الحالي `3f3c85c`. مقارنة الالتزامات تؤكد أن فرع الاستقرار متقدم بالتزام توثيقي واحد على قاعدة السلسلة، بينما تحمل PR #73 أربعة التزامات مستقلة؛ لا تُعامل نتائجها كأنها فحوص على رأس فرع الاستقرار.
+- PR #64: OPEN / DRAFT / غير مدمج، الرأس `70872c5ff7337d642e34630b0c932739c4e92bfd` وقاعدته المسجلة `291630d00b3a9f601d5a14698c6636a2646efd04`، وهي أقدم من رأس الاستقرار الحي الذي أُبلغ عنه في تعليق التحديث. لا توجد تشغيلات CI مثبتة على رأس PR #64 نفسه. تصحيح مهم: تعليق `7588426763` سحب صراحةً الادعاء السابق الخاطئ بأن خصائص عناصر Android backup XML يجب أن تحمل بادئة `android:`؛ لا تعِد هذه البادئة إلى خصائص قواعد النسخ الاحتياطي.
+- PR #63: OPEN / DRAFT / غير مدمج، وثائقي لفجوة Backup/Restore، وقاعدته المسجلة قديمة؛ لا تخلط نتائج npm audit التاريخية على رأسه بنتائج المرشح الحالي.
+
+### فشل CI المثبت على رأس الاستقرار `3f3c85c`
+
+- Verify PWA / regression — run [48720224883](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224883): **562/563**؛ الاختبار الوحيد الفاشل `generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules` في `tests/android-backup-policy.test.cjs` بسبب `Cannot read properties of undefined (reading 'filter')`.
+- السبب المثبت من الـdiff وسجل الوظيفة: مساعد الاختبار `xml()` كان يصدّر أبناء XML بمستوى واحد، بينما الاختبار يقرأ `cloud.children` لعقدة متداخلة؛ لم يكن هذا فشل مولّد Android أو دليلاً على فساد ملف backup XML.
+- Build APK — run [48720224833](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224833): توقف في خطوة regression tests نفسها قبل إعداد Java/Gradle؛ لا يوجد APK من هذا التشغيل ولا يجوز وصفه بفشل Gradle.
+- Dependency Audit — run [48720224979](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979): `npm audit exit code: 1`، مع **6 ثغرات: 3 moderate و1 high و2 critical**؛ التقرير الكامل artifact [16490306026](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48720224979/artifacts/16490306026). هذه مشكلة منفصلة باقية، ولا يصلحها تعديل اختبار XML.
+- لم يُستخدم `npm audit fix --force`، ولم تُعدّل ملفات الاعتماديات في إصلاح هذا التشغيل.
+
+### الخطوة المحددة المنفذة في هذا المسار
+
+- أُصلح مساعد `xml()` في اختبار سياسة النسخ الاحتياطي ليبني تمثيل XML متداخلاً بصورة recursive، مع الإبقاء على شكل الجذر وخصائص التوقعات القائمة.
+- التغيير اختبار فقط؛ لا تعديل في `index.html` أو مولّد سياسة Android أو ملفات البيانات أو `package.json` أو `package-lock.json`.
+- commit: [90894a94f7daad1a5eda120624dc6e8a6e27200b](https://github.com/abac332211-droid/time-tasks-app1/commit/90894a94f7daad1a5eda120624dc6e8a6e27200b).
+- PR #81: [test(android): fix nested backup-policy XML fixture parsing](https://github.com/abac332211-droid/time-tasks-app1/pull/81)، Draft إلى `codex/v2.9.1-stability`، غير مدمج. فحوص PR على الرأس الجديد لم تكن مكتملة عند كتابة هذا الملحق؛ لا تسجل نجاحاً قبل ظهور النتائج المرتبطة بالرأس الدقيق.
+
+### بوابات ومراجعة
+
+- مراجعات PR #73 و#74 و#78 المتاحة حالياً حالتها COMMENTED وليست APPROVED؛ تعليقات المالك ليست مراجعة مستقلة. لا توجد موافقة مستقلة معتمدة على الرأس النهائي لسلسلة المرشح.
+- Gate 1A: NOT APPROVED. Gate 1B: BLOCKED / NOT STARTED. Production/Release: HOLD.
+- لا يزال اختبار Android الميداني، والتحقق من Backup/Restore الحقيقي، ومطابقة مفتاح التوقيع الأصلي، والمراجعة البشرية المستقلة غير منجزة/غير معتمدة.
+- لا دمج، لا نشر إصدار، ولا تغيير رقم الإصدار؛ تظل مصادر الإصدار 2.9.0 إلى حين اجتياز جميع البوابات واعتماد المستخدم.
+
+---
+
+## تحديث نتائج الرأس المصحح لـPR #81 — 11 ديسمبر 2026
+
+- الرأس التنفيذي لاختبار XML بعد تصحيح escaping: `eb4e87d6646febc2b204f0b90cb24fd22523d993`.
+- Verify: run [48731398298](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398298)، SUCCESS، **563/563**، 0 فشل، 0 تخطٍ؛ checkout مطابق تماماً للرأس أعلاه.
+- Build APK: run [48731398363](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398363)، FAIL قبل Gradle على merge SHA `af200b2efe401c21be276e98e3ab6b0926923acd`؛ فشل اختبار المتصفح `checklist draft stays isolated from persisted tasks until modal save` (expected draft item، actual empty list)، ولم يُنتج APK. لا نعد هذا فشل Gradle ولا ننسبه إلى XML helper.
+- Dependency Audit: run [48731398451](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451)، FAIL على رأس PR، `npm audit exit code: 1`؛ artifact [16494950681](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48731398451/artifacts/16494950681) يثبت 6 vulnerabilities: 3 moderate، 1 high، 2 critical. المتأثر: `@capacitor/cli` direct/high، `cross-spawn` و`tar` critical، و`glob` و`minimatch` و`rimraf` moderate. علاج CLI المقترح يتطلب major upgrade إلى 8.6.3؛ يلزم تقييم توافق بشري قبل استخدام تغييرات PR #73.
+- **تصحيح عددي للسجل:** artifact 16490306026 للرأس 3f3c85c وartifact 16494875200 للرأس a255710 يؤكد كل منهما 6 ثغرات، لا 5. الوصف التاريخي السابق تم تصحيحه.
+- PR #81 ما زال Draft / OPEN / NOT MERGED، ولا توجد عليه مراجعات أو تعليقات بشرية جديدة أو APPROVED مستقلة حتى وقت التحديث. لا دمج ولا تغيير إصدار.
+- الأولوية التالية: تشخيص فشل Playwright في مسار Build (ubuntu-22.04 وmerge SHA) مع مقارنته بمسار Verify الناجح؛ لا تُجرَ تغييرات على الاختبار قبل تحديد السبب. يبقى Dependency Audit مانعاً مستقلاً.
+
+---
+
+## نتائج AAPT وتشخيص اختبارات Playwright — 11 ديسمبر 2026
+
+- على الرأس 6dd01711c218ee647a60a9f8a8d7d48ceb88147c اجتاز Build 563/563 وGradle/AAPT. السبب الذي دفع لتعديل المولّد: عناصر Android Backup XML يجب أن تستخدم خصائص غير مؤهلة بالبادئة android:؛ البادئة تبقى فقط في خصائص AndroidManifest التي تشير إلى الموارد.
+- Verify run [48735091563](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091563) نجح في المحاولة الثانية 563/563. محاولة 1 فشلت في اختبار concurrent Reset #240: generation الفعلي +1 بدلاً من +2؛ المحاولة الثانية لنفس المصدر نجحت دون تغيير الكود. نسجلها intermittent race تحت المراقبة ولا نخفف assertion.
+- Build run [48735091396](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396) نجح: 563/563، Gradle BUILD SUCCESSFUL، وAAPT/permission checks نجحت. APK Debug artifact [16495483828](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091396/artifacts/16495483828)، ZIP SHA-256 07168f4ca3510e56af6cf07e1e48fb511703cecf23a1bcd3d8eff19da50db73b، وAPK SHA-256 6d50af32a4afc7df86e6d3a62e92222ded472676486dac3bee8c7f196355be29. Debug only؛ لا يثبت backup payload/restore round-trip.
+- فشل اختبار القائمة كان بسبب عدم انتظار _checklistAdd(): الدالة تعيد Promise عند انتظار Web Lock عبر _withTaskStorageLock(). نُقل الإصلاح المطابق من PR #73 إلى PR #81: await page.evaluate(async () => { ... await _checklistAdd(); }). كذلك أُضيف اختبار صيغة Capacitor 8 Gradle namespace assignment لتفادي فقد اختبار توافق موجود في #73.
+- PR #73 و#81 متداخلان في مولّد Android وملف الاختبار. لا تدمجهما معاً دون إعادة تنسيق. PR #73 يرفع Capacitor 6 إلى 8 مع معالجة الاعتماديات، وPR #81 يحتفظ بمسار Cap 6 ويضيف فحصاً أقوى لخصائص XML؛ القرار يتطلب مراجعة مستقلة.
+- Dependency Audit على الرأس 6dd0171 فشل: 6 ثغرات (3 moderate، 1 high، 2 critical)، artifact [16496710925](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091362/artifacts/16496710925). Audit لا يتأثر بإصلاح XML أو Playwright.
+- القرار: PR #81 يبقى Draft / NOT MERGED، Gate 1A NOT APPROVED، Gate 1B BLOCKED، Production/Release HOLD.
+
+---
+
+## أحدث بوابات PR #81 — 11 ديسمبر 2026 — الرأس 2bbde6d
+
+- Verify: run [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268)، SUCCESS، 564/564، 0 failures، 0 skipped؛ SHA المتحقق منه 2bbde6d1b5087cdff18210b0a3eeea312b893f6d.
+- Build: run [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326)، SUCCESS، 564/564، Gradle BUILD SUCCESSFUL، AAPT والـpermission assertions نجحت. مصدر Build هو synthetic merge SHA 173d0d225ff316c8b793558dc94f0f25602feac6، أبواه 3f3c85c (stability) و2bbde6d (PR head).
+- artifact APK Debug [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475): APK size 6,182,849 bytes؛ ZIP SHA-256 0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b؛ APK SHA-256 326d88284b70e39d0d20f657640e92d477b96fb041d652428eab023ce1b1006e. AAPT package: com.abac332211.timetasks.debug، 2.9.0-debug، code 2009000. هذا Debug فقط ولا يثبت Backup/Restore payload round-trip.
+- Audit: run [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449)، FAIL؛ npm audit exit code 1، وartifact [16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240) يثبت 6 vulnerabilities (3 moderate، 1 high، 2 critical) ضمن 100 dependency.
+- التشخيص المؤكد لفشل checklist: _checklistAdd() ينتظر Web Lock ويعيد Promise؛ test harness لم يكن ينتظر Promise. أضيف await في page.evaluate async. أضيف اختبار Capacitor 8 namespace assignment syntax دون تغيير dependency manifests.
+- فشل concurrent Reset test #240 على المحاولة الأولى من run 48735091563 عاد ناجحاً في المحاولة الثانية على نفس SHA ودون تعديل assertion؛ يبقى intermittent signal للمراقبة، لا يُصنّف كإصلاح ولا يُخفف الاختبار.
+- تداخل PR #81 مع PR #73 مثبت في مولد Backup XML وملفات الاختبار. PR #73 يحمل ترقية Major إلى Capacitor 8، وPR #81 يحمل إصلاح AAPT لمسار Cap 6 وفحص XML أوسع؛ لا تدمج الاثنين قبل اختيار مسار ومراجعة مستقلة. PR #81 DRAFT/OPEN/NOT MERGED؛ no independent APPROVE.
+- Release remains HOLD؛ لا تعديل في main أو stability، لا تغيير إصدار أو أسرار توقيع، ولا GitHub Release.
+
+
+---
+
+## أحدث تحقق تشغيلي — PR #81، 11 ديسمبر 2026
+
+- رأس PR وقت التحقق: `2bbde6d1b5087cdff18210b0a3eeea312b893f6d`؛ قاعدة الاستقرار: `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`.
+- Verify [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268): SUCCESS، 564/564، على رأس PR الدقيق.
+- Build APK [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326): SUCCESS، 564/564؛ Gradle وAAPT وفحوص الصلاحيات ناجحة على Synthetic Merge SHA `173d0d225ff316c8b793558dc94f0f25602feac6`. Debug artifact [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475)، ZIP SHA-256: `0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b`. لا يثبت هذا Backup/Restore فعلياً أو صلاحية إصدار إنتاج.
+- Dependency Audit [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449): FAIL، 6 ثغرات (2 critical، 1 high، 3 moderate)، والتقرير [artifact 16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240). الحزم المتأثرة ضمن dev dependency tree: `@capacitor/cli@6.2.3`، `cross-spawn@7.0.6`، `tar@6.2.1`، `glob@9.3.5`، `minimatch@8.0.7`، `rimraf@4.4.1`.
+- لا تُعتمد ترقية Capacitor 8 آلياً. PR #73 لديه فحوص خضراء وصفر ثغرات على رأس منفصل `fb062506...`، لكن التغيير Major والطلب `mergeable=false`؛ يحتاج مزامنة قاعدة ومراجعة توافق مستقلة قبل اعتماده.
+- PR #81 يبقى Draft / OPEN / NOT MERGED؛ لا مراجعات مسجلة. Dependency Audit حاجب، والتحقق من النسخ/الاستعادة على جهاز فعلي غير منجز؛ Production/Release HOLD. لا تعديل لـ`main` ولا إصدار.

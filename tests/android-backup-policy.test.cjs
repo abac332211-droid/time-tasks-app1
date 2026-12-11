@@ -7,7 +7,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const script = path.join(__dirname, '..', 'scripts', 'configure-android-backup-policy.py');
-const ANDROID = 'http://schemas.android.com/apk/res/android';
 const domains = ['root', 'file', 'database', 'sharedpref', 'external',
   'device_root', 'device_file', 'device_database', 'device_sharedpref'];
 
@@ -29,14 +28,29 @@ function run(root) {
   return spawnSync('python3', [script, '--root', root], { encoding: 'utf8' });
 }
 function xml(file) {
-  const code = 'import json,sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); '
-    + 'print(json.dumps({"root":r.tag,"attrs":r.attrib,"children":[{"tag":x.tag,"attrs":x.attrib} for x in r]}))';
+  const code = [
+    'import json,sys',
+    'import xml.etree.ElementTree as E',
+    'def node(element):',
+    '    return {"tag":element.tag,"attrs":element.attrib,"children":[node(child) for child in element]}',
+    'root=node(E.parse(sys.argv[1]).getroot())',
+    'print(json.dumps({"root":root["tag"],"attrs":root["attrs"],"children":root["children"]}))'
+  ].join(String.fromCharCode(10));
   const result = spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
+  const parsed = JSON.parse(result.stdout);
+  assertUnqualifiedTree(parsed);
+  return parsed;
+}
+function assertUnqualifiedTree(node) {
+  for (const name of Object.keys(node.attrs || {})) {
+    assert.equal(name.startsWith('{'), false,
+      name + ' must be unqualified in Android backup-rule XML');
+  }
+  for (const child of node.children || []) assertUnqualifiedTree(child);
 }
 function attr(node, name) {
-  return node.attrs['{' + ANDROID + '}' + name];
+  return node.attrs[name];
 }
 
 test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
@@ -100,4 +114,16 @@ test('rejects missing or ambiguous Android namespace without changing manifest',
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /exactly one valid Android namespace/);
   assert.equal(fs.readFileSync(manifest, 'utf8'), before);
+});
+
+test('supports Capacitor 8 namespace assignment syntax', (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(
+    path.join(f.root, 'android', 'app', 'build.gradle'),
+    'android {\n namespace = "com.abac332211.timetasks"\n}\n'
+  );
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.existsSync(path.join(f.root, 'android/app/src/main/res/xml/backup_rules.xml')), true);
+  assert.equal(fs.existsSync(path.join(f.root, 'android/app/src/main/res/xml/data_extraction_rules.xml')), true);
 });
