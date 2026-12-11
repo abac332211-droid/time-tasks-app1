@@ -98,8 +98,10 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   const agent = fs.readFileSync(path.join(f.src, 'java/com/abac332211/timetasks/TimeTasksBackupAgent.java'), 'utf8');
   assert.match(agent, /onFullBackup\(FullBackupDataOutput data\)/);
   assert.match(agent, /BackupAgent\.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS/);
-  assert.equal((agent.match(/SDK_INT_FULL >= VERSION_CODES_FULL\.BAKLAVA_1/g) || []).length, 2,
-    'guard both export and restore APIs on Android 16 QPR2 (API 36.1), not major API 36');
+  assert.equal((agent.match(/isAndroid16Qpr2OrLater\(\)/g) || []).length, 3,
+    'use one minor-SDK helper for both export and restore callbacks');
+  assert.equal((agent.match(/SDK_INT_FULL >= VERSION_CODES_FULL\.BAKLAVA_1/g) || []).length, 1,
+    'check API 36.1 in the helper, after short-circuiting older major SDKs');
   assert.match(agent, /onRestoreFile\(FullRestoreDataInput data\)/);
   assert.match(agent, /super\.onFullBackup\(data\)/);
   assert.match(agent, /super\.onRestoreFile\(data\)/);
