@@ -1621,3 +1621,78 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 - عند توفر بيئة الاختبار والصلاحيات: تشغيل بوابات Android الفعلية على رأس موحّد، ثم إعادة التحقق من CI والتدقيق الأمني على نفس SHA قبل أي طلب اعتماد أو تغيير إصدار.
+
+---
+
+## 11 ديسمبر 2026 — مرشح موحّد لترقية Capacitor 8 وإصلاح AAPT Backup XML
+
+### سبب إنشاء هذا المسار
+- PR #73 أثبت سابقاً أن ترقية متوافقة لمجموعة Capacitor مع CLI إلى 8.6.3 وLocal Notifications 8.3.1، مع Node 22 وoverride محدود لـCLI tar، تستطيع معالجة سلسلة الثغرات على رأسه التاريخي fb062506a26f72090ade1f9de78f98a73aff7103.
+- PR #81 أثبت على قاعدة الاستقرار الحالية أن خصائص Backup XML غير المؤهلة namespace تصلح خطأ AAPT، وأن حارس XML recursive واختبار صيغة Gradle namespace = ضروريان، وأن انتظار Promise من _checklistAdd() يجعل اختبار Chromium حتمياً.
+- الطلبان يتداخلان في مولّد Android وملفات الاختبار؛ لذلك أنشئ هذا الفرع من رأس الاستقرار الحالي 3f3c85cf76cf62c49184bcf4343578d9fef16eeb لإعادة تركيب التغييرات في مرشح واحد، بدلاً من محاولة دمج #73 و#81 المتداخلين.
+
+### نطاق التغييرات المنقولة
+- .github/workflows/build-apk.yml: إعداد JDK 21 وفحص SHA الفعلي مع مسار Build.
+- package.json وpackage-lock.json: Capacitor Android/Core/CLI 8.6.3 وLocal Notifications 8.3.1، Node >=22، وoverride scoped لـCLI tar@8.1.3.
+- scripts/configure-android-stopwatch.py وtests/android-stopwatch-plugin.test.cjs: توافق namespace assignment وصيانة تغطية الإضافة الأصلية.
+- scripts/configure-android-backup-policy.py وtests/android-backup-policy.test.cjs: Backup XML بخصائص unqualified namespace، تحليل XML recursive، رفض أي attribute مؤهل في كامل الشجرة، واختبار صيغة namespace =.
+- tests/multi-window-browser.test.cjs: انتظار _checklistAdd() قبل قراءة حالة المسودة، لأنه يعيد Promise أثناء انتظار Web Lock.
+- تحديث هذا السجل وخطة الإصدار لتوثيق المسار؛ لا تعديل في index.html أو بيانات التطبيق.
+
+### حدود السلامة والاعتماد
+- هذه ترقية Major من Capacitor 6 إلى 8؛ لا تُعتمد دون مراجعة بشرية للتوافق على الرأس الموحد وفحوص حديثة على SHA واحد.
+- لا npm audit fix --force، ولا تجاوز للتدقيق، ولا تغيير أسرار التوقيع أو هوية التطبيق.
+- نسخة التطبيق تبقى 2.9.0 في هذا المرشح؛ APK إن بُني هو Debug فقط.
+- لا دمج، لا تغيير main، لا نشر Release.
+- PR #73 وPR #81 يبقيان مفتوحين حتى اكتمال المقارنة/المراجعة البشرية؛ هذا المسار الموحد لا يمنح موافقة أو يستبدل مراجعة مستقلة.
+- لا يُسجّل أي نجاح لـVerify/Audit/Build على هذا الرأس حتى تكتمل تشغيلات Actions المرتبطة به بالضبط.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
+
+---
+
+## نتائج CI للمرشح الموحد PR #82 — 11 ديسمبر 2026
+
+الرأس الذي اجتاز البوابات الثلاث: aa14623f002f6afb3db690515ecc05fe6332d69e، قاعدة stability: 3f3c85cf76cf62c49184bcf4343578d9fef16eeb.
+
+- Verify run [48746089113](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089113): SUCCESS، 565/565 passed، 0 failed، 0 skipped. سجل checkout يثبت SHA المرشح نفسه.
+- Dependency Audit run [48746089053](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053): SUCCESS، npm audit exit code 0. تقرير JSON artifact [16500972769](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053/artifacts/16500972769): 95 dependency، 0 info، 0 low، 0 moderate، 0 high، 0 critical.
+- Build APK run [48746089157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157): SUCCESS، 565/565 passed، Gradle BUILD SUCCESSFUL in 1m 32s، AAPT وفحوص الصلاحيات نجحت. سجل source SHA يطابق الرأس aa14623.
+- AAPT package: com.abac332211.timetasks.debug، versionName 2.9.0-debug، versionCode 2009000، compileSdkVersion 36. الصلاحيات المثبتة: FOREGROUND_SERVICE، POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK.
+- Debug APK artifact [16499924726](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157/artifacts/16499924726): ZIP size 5,961,260 bytes، ZIP SHA-256 97cef3f82a12c2ba4d66cdfa5d803d4914a75ccfda1415274ad8bb2a1c6acc70؛ الملف الداخلي app-debug.apk حجمه 6,577,577 bytes، APK SHA-256 2ffcbc76748dff77f463169fa64ea5c2aa110bc92d67b8401c7c9d722a4fdf7d.
+- هذا Debug artifact فقط؛ لا يثبت وجود Backup payload bridge أو Backup/Restore round-trip على جهاز Android فعلي أو جاهزية توقيع الإنتاج.
+
+### حالة المراجعة والقرار
+- PR #82: OPEN / DRAFT / NOT MERGED؛ لا توجد مراجعات أو موافقات بشرية مسجلة حتى هذا التحديث.
+- ترقية Capacitor 6 إلى 8 تغيير Major رغم نجاح CI، وتحتاج مراجعة توافق بشرية مستقلة قبل الدمج.
+- PR #73 و#81 ما زالا مسارين أصليين متداخلين؛ PR #82 هو المرشح الموحد الحالي على القاعدة الأحدث، ولا يُدمج معهما.
+- لم تتغير main أو فرع الاستقرار؛ لم تتغير نسخة التطبيق من 2.9.0؛ لم تُستخدم أسرار أو مفاتيح توقيع؛ لا Release.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD إلى حين المراجعة المستقلة واختبار الاستعادة الفعلي.
+
+### إعادة التحقق بعد تحديث التوثيق
+هذا الملحق يوثق نتائج الرأس aa14623. أي تشغيلات تبدأ على التزام توثيقي لاحق يجب ربطها برأسها الجديد ولا تُستبدل نتائج aa14623 بها دون فحص.
+
+### إعادة التحقق على رأس التوثيق الأخير c655569 — 11 ديسمبر 2026
+
+- رأس PR #82 بعد تحديث التوثيق: c655569ff6e9a368fa2828741987c26c593b0c09.
+- Verify run [48746736672](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736672): SUCCESS، 565/565، 0 failures، 0 skipped؛ checkout مطابق لـc655569.
+- Dependency Audit run [48746736574](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574): SUCCESS، npm audit exit code 0؛ artifact [16501169883](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574/artifacts/16501169883) يثبت 95 dependency و0 vulnerabilities بجميع المستويات.
+- Build APK run [48746736570](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL in 1m 49s، AAPT والـpermission checks نجحت، ورفع الـAPK اكتمل.
+- APK Debug artifact [16502520118](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570/artifacts/16502520118): ZIP size 5,961,260 bytes، ZIP SHA-256 ab9c2874a9dac2efeaedfb938f0f04a154235d95ee33509ad8c09f36ef41c01f؛ app-debug.apk size 6,577,577 bytes، APK SHA-256 9d4e43246c8583b4fc24ddc819a3c158ab9c125c53daf5709a8e6a2bd4a8d755.
+- AAPT: package com.abac332211.timetasks.debug، versionName 2.9.0-debug، versionCode 2009000، compile SDK 36؛ تأكيد صلاحيات FOREGROUND_SERVICE وPOST_NOTIFICATIONS وRECEIVE_BOOT_COMPLETED وWAKE_LOCK.
+- لا توجد مراجعات بشرية أو APPROVED مستقلة على PR #82 حتى هذا الفحص. PR ما زال DRAFT / OPEN / NOT MERGED. لا يتغير main أو فرع stability، ولا تُنشأ نسخة Release.
+- لا يثبت Debug APK وجود Backup payload bridge أو نجاح Backup/Restore round-trip على جهاز حقيقي؛ تبقى هذه بوابة ميدانية منفصلة. ترقية Capacitor 6 إلى 8 تحتاج مراجعة توافق بشرية مستقلة.
+- حالة الإصدار: Gate 1A NOT APPROVED؛ Gate 1B BLOCKED / NOT STARTED؛ Production/Release HOLD.
+
+
+## Android-only backup policy closure — 11 December 2026
+
+- Removed the malformed `cross-platform-transfer` XML node; no iOS Bundle ID, Team ID, or content version is fabricated.
+- Added a generated native `TimeTasksBackupAgent` compiled against Android 16 QPR2 (API 36.1). It returns without emitting files for `FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS` exports and returns without applying files for matching restores.
+- Cloud backup remains limited to the encrypted `timetasks/cloud-backup-v1.json` allowlist; Android device-to-device transfer remains deny-all in `data-extraction-rules`. Legacy API 24–27 and 28–30 policy rules remain in place.
+- Added regression checks for manifest registration, SDK 36.1 configuration, deny-all device transfer, absence of incomplete iOS XML, and both BackupAgent transport gates.
+- This is a code-level mitigation, not proof of runtime behavior. The PR remains Draft until Android 16 QPR2 device/emulator backup-agent loading and a real-device backup/restore validation are completed.
+
+- Runtime API gate explicitly checks `Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1` for both export and restore, distinguishing Android 16 QPR2 (36.1) from Android 16 base (36.0).
+
+
+- Added a generated Android instrumentation smoke test and an API 35 emulator CI step to load the API 36.1 BackupAgent class on an older Android release. It specifically checks the new restore-hook signature can be reflected without breaking class loading. This does not simulate the actual iOS transfer transport or a device cloud-backup round trip.
