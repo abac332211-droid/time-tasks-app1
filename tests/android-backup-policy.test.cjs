@@ -103,6 +103,12 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(agent, /onRestoreFile\(FullRestoreDataInput data\)/);
   assert.match(agent, /super\.onFullBackup\(data\)/);
   assert.match(agent, /super\.onRestoreFile\(data\)/);
+  assert.match(agent, /Build\.VERSION\.SDK_INT >= 36/);
+  assert.match(agent, /SDK_INT_FULL >= VERSION_CODES_FULL\.BAKLAVA_1/);
+  const runtimeTest = fs.readFileSync(path.join(f.src,
+    '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentCompatibilityTest.java'), 'utf8');
+  assert.match(runtimeTest, /Class\.forName/);
+  assert.match(runtimeTest, /FullRestoreDataInput/);
 });
 
 test('configuration is idempotent and replaces conflicting manifest attributes', (t) => {

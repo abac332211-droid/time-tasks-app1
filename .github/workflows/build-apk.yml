@@ -133,6 +133,18 @@ jobs:
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
 
+      - name: Verify BackupAgent class loading on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            cd android
+            ./gradlew connectedDebugAndroidTest --no-daemon
+
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
         with:

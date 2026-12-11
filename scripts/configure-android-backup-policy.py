@@ -142,6 +142,12 @@ import java.io.IOException;
  * the platform implementation and the generated XML allowlist.
  */
 public final class TimeTasksBackupAgent extends BackupAgent {{
+    private static boolean isAndroid16Qpr2OrLater() {{
+        // SDK_INT_FULL was added in API 36; short-circuit older Android versions.
+        return Build.VERSION.SDK_INT >= 36
+                && Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1;
+    }}
+
     @Override
     public void onBackup(
             ParcelFileDescriptor oldState,
@@ -162,7 +168,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
     public void onFullBackup(FullBackupDataOutput data) throws IOException {{
         // The iOS transport flag is defined in API 36.1. Check only on Android 16+;
         // on older versions this feature and its transport flag do not exist.
-        if (Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1
+        if (isAndroid16Qpr2OrLater()
                 && (data.getTransportFlags()
                 & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
             return;
@@ -172,7 +178,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 
     @Override
     public void onRestoreFile(FullRestoreDataInput data) throws IOException {{
-        if (Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1
+        if (isAndroid16Qpr2OrLater()
                 && (data.getTransportFlags()
                 & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
             return;
@@ -182,6 +188,46 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 }}
 """
     (java_dir / "TimeTasksBackupAgent.java").write_text(agent, encoding="utf-8")
+
+    android_test_dir = app / "src" / "androidTest" / "java" / Path(*ns[0].split("."))
+    android_test_dir.mkdir(parents=True, exist_ok=True)
+    compatibility_test = f"""package {ns[0]};
+
+import android.app.backup.BackupAgent;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.lang.reflect.Method;
+
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/** Verifies that the API 36.1 agent class remains loadable on older Android releases. */
+@RunWith(AndroidJUnit4.class)
+public final class TimeTasksBackupAgentCompatibilityTest {{
+    @Test
+    public void backupAgentClassLoadsAndExposesQpr2RestoreHook() throws Exception {{
+        Class<?> agent = Class.forName("{ns[0]}.TimeTasksBackupAgent");
+        assertTrue(BackupAgent.class.isAssignableFrom(agent));
+
+        Method restoreHook = null;
+        for (Method method : agent.getDeclaredMethods()) {{
+            if ("onRestoreFile".equals(method.getName())
+                    && method.getParameterTypes().length == 1
+                    && "android.app.backup.FullRestoreDataInput".equals(
+                            method.getParameterTypes()[0].getName())) {{
+                restoreHook = method;
+                break;
+            }}
+        }}
+        assertNotNull("API 36.1 FullRestoreDataInput callback must be present", restoreHook);
+    }}
+}}
+"""
+    (android_test_dir / "TimeTasksBackupAgentCompatibilityTest.java").write_text(
+        compatibility_test, encoding="utf-8"
+    )
     gradle_path.write_text(gradle, encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 

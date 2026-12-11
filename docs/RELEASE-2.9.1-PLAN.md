@@ -514,3 +514,6 @@ PR #6 ما زال Draft ولم يُدمج.
 - Release status remains HOLD until the native agent is exercised on Android 16 QPR2 and a real-device backup/restore round-trip passes. XML tests and APK compilation alone do not close that gate.
 
 - Both BackupAgent callbacks guard transport-flag access with the full minor SDK code `BAKLAVA_1` (36.1), not the major SDK integer 36.
+
+
+- Added an Android 15 emulator instrumentation check to verify the API 36.1 BackupAgent class and its new callback signature can be loaded on an earlier Android release. Actual Android 16 QPR2 iOS transport invocation and full backup/restore still require device-level validation.

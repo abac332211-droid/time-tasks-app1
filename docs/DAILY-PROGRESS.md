@@ -1693,3 +1693,6 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - This is a code-level mitigation, not proof of runtime behavior. The PR remains Draft until Android 16 QPR2 device/emulator backup-agent loading and a real-device backup/restore validation are completed.
 
 - Runtime API gate explicitly checks `Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1` for both export and restore, distinguishing Android 16 QPR2 (36.1) from Android 16 base (36.0).
+
+
+- Added a generated Android instrumentation smoke test and an API 35 emulator CI step to load the API 36.1 BackupAgent class on an older Android release. It specifically checks the new restore-hook signature can be reflected without breaking class loading. This does not simulate the actual iOS transfer transport or a device cloud-backup round trip.
