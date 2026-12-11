@@ -1647,3 +1647,26 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - PR #73 وPR #81 يبقيان مفتوحين حتى اكتمال المقارنة/المراجعة البشرية؛ هذا المسار الموحد لا يمنح موافقة أو يستبدل مراجعة مستقلة.
 - لا يُسجّل أي نجاح لـVerify/Audit/Build على هذا الرأس حتى تكتمل تشغيلات Actions المرتبطة به بالضبط.
 - Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
+
+---
+
+## نتائج CI للمرشح الموحد PR #82 — 11 ديسمبر 2026
+
+الرأس الذي اجتاز البوابات الثلاث: aa14623f002f6afb3db690515ecc05fe6332d69e، قاعدة stability: 3f3c85cf76cf62c49184bcf4343578d9fef16eeb.
+
+- Verify run [48746089113](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089113): SUCCESS، 565/565 passed، 0 failed، 0 skipped. سجل checkout يثبت SHA المرشح نفسه.
+- Dependency Audit run [48746089053](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053): SUCCESS، npm audit exit code 0. تقرير JSON artifact [16500972769](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053/artifacts/16500972769): 95 dependency، 0 info، 0 low، 0 moderate، 0 high، 0 critical.
+- Build APK run [48746089157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157): SUCCESS، 565/565 passed، Gradle BUILD SUCCESSFUL in 1m 32s، AAPT وفحوص الصلاحيات نجحت. سجل source SHA يطابق الرأس aa14623.
+- AAPT package: com.abac332211.timetasks.debug، versionName 2.9.0-debug، versionCode 2009000، compileSdkVersion 36. الصلاحيات المثبتة: FOREGROUND_SERVICE، POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK.
+- Debug APK artifact [16499924726](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157/artifacts/16499924726): ZIP size 5,961,260 bytes، ZIP SHA-256 97cef3f82a12c2ba4d66cdfa5d803d4914a75ccfda1415274ad8bb2a1c6acc70؛ الملف الداخلي app-debug.apk حجمه 6,577,577 bytes، APK SHA-256 2ffcbc76748dff77f463169fa64ea5c2aa110bc92d67b8401c7c9d722a4fdf7d.
+- هذا Debug artifact فقط؛ لا يثبت وجود Backup payload bridge أو Backup/Restore round-trip على جهاز Android فعلي أو جاهزية توقيع الإنتاج.
+
+### حالة المراجعة والقرار
+- PR #82: OPEN / DRAFT / NOT MERGED؛ لا توجد مراجعات أو موافقات بشرية مسجلة حتى هذا التحديث.
+- ترقية Capacitor 6 إلى 8 تغيير Major رغم نجاح CI، وتحتاج مراجعة توافق بشرية مستقلة قبل الدمج.
+- PR #73 و#81 ما زالا مسارين أصليين متداخلين؛ PR #82 هو المرشح الموحد الحالي على القاعدة الأحدث، ولا يُدمج معهما.
+- لم تتغير main أو فرع الاستقرار؛ لم تتغير نسخة التطبيق من 2.9.0؛ لم تُستخدم أسرار أو مفاتيح توقيع؛ لا Release.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD إلى حين المراجعة المستقلة واختبار الاستعادة الفعلي.
+
+### إعادة التحقق بعد تحديث التوثيق
+هذا الملحق يوثق نتائج الرأس aa14623. أي تشغيلات تبدأ على التزام توثيقي لاحق يجب ربطها برأسها الجديد ولا تُستبدل نتائج aa14623 بها دون فحص.

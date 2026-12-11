@@ -482,3 +482,16 @@ PR #6 ما زال Draft ولم يُدمج.
 - نتائج PR #73 التاريخية الخضراء تخص رأسه القديم fb062506...، ونتائج PR #81 الخضراء تخص رأسه القديم 2bbde6d... . لا تُنسب تلك النتائج إلى هذا المرشح الجديد. تنتظر جميع بوابات CI إثباتاً جديداً على SHA المرشح الدقيق.
 - ترقية Capacitor Major تتطلب مراجعة توافق بشرية مستقلة؛ لا تستخدم --force ولا تغيّر إصدار التطبيق أو مفاتيح التوقيع. لا دمج ولا Release.
 - Gate 1A NOT APPROVED؛ Gate 1B BLOCKED / NOT STARTED؛ Production/Release HOLD.
+
+---
+
+## نتائج المرشح الموحد PR #82 — 11 ديسمبر 2026
+
+الرأس: aa14623f002f6afb3db690515ecc05fe6332d69e؛ القاعدة: 3f3c85cf76cf62c49184bcf4343578d9fef16eeb.
+
+- Verify [48746089113](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089113): SUCCESS، 565/565، 0 failed، 0 skipped.
+- Dependency Audit [48746089053](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053): SUCCESS، npm audit exit code 0؛ JSON artifact [16500972769](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053/artifacts/16500972769) يثبت 95 dependency و0 vulnerabilities بجميع المستويات.
+- Build [48746089157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL in 1m 32s، AAPT وpermission checks passed. AAPT package com.abac332211.timetasks.debug، version 2.9.0-debug، versionCode 2009000، compileSdk 36؛ permissions FOREGROUND_SERVICE، POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK.
+- Debug artifact [16499924726](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157/artifacts/16499924726): ZIP SHA-256 97cef3f82a12c2ba4d66cdfa5d803d4914a75ccfda1415274ad8bb2a1c6acc70؛ app-debug.apk size 6,577,577 bytes؛ APK SHA-256 2ffcbc76748dff77f463169fa64ea5c2aa110bc92d67b8401c7c9d722a4fdf7d.
+- لا يثبت Debug APK payload bridge أو Backup/Restore round-trip أو صلاحية Release signing.
+- PR #82 OPEN / DRAFT / NOT MERGED؛ لا موافقات مستقلة بعد. ترقية Capacitor Major تتطلب مراجعة بشرية للتوافق، وفحص جهاز Android فعلي قبل Gate 1B. لا دمج ولا إصدار. Gate 1A NOT APPROVED؛ Gate 1B BLOCKED؛ Production/Release HOLD.
