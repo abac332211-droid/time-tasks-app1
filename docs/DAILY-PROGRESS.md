@@ -1691,3 +1691,5 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Cloud backup remains limited to the encrypted `timetasks/cloud-backup-v1.json` allowlist; Android device-to-device transfer remains deny-all in `data-extraction-rules`. Legacy API 24–27 and 28–30 policy rules remain in place.
 - Added regression checks for manifest registration, SDK 36.1 configuration, deny-all device transfer, absence of incomplete iOS XML, and both BackupAgent transport gates.
 - This is a code-level mitigation, not proof of runtime behavior. The PR remains Draft until Android 16 QPR2 device/emulator backup-agent loading and a real-device backup/restore validation are completed.
+
+- Runtime API gate explicitly checks `Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1` for both export and restore, distinguishing Android 16 QPR2 (36.1) from Android 16 base (36.0).

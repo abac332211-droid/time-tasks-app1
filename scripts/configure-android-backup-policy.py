@@ -128,6 +128,7 @@ import android.app.backup.BackupDataOutput;
 import android.app.backup.FullBackupDataOutput;
 import android.app.backup.FullRestoreDataInput;
 import android.os.Build;
+import android.os.Build.VERSION_CODES_FULL;
 import android.os.ParcelFileDescriptor;
 
 import java.io.IOException;
@@ -161,7 +162,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
     public void onFullBackup(FullBackupDataOutput data) throws IOException {{
         // The iOS transport flag is defined in API 36.1. Check only on Android 16+;
         // on older versions this feature and its transport flag do not exist.
-        if (Build.VERSION.SDK_INT >= 36
+        if (Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1
                 && (data.getTransportFlags()
                 & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
             return;
@@ -171,7 +172,8 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 
     @Override
     public void onRestoreFile(FullRestoreDataInput data) throws IOException {{
-        if ((data.getTransportFlags()
+        if (Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1
+                && (data.getTransportFlags()
                 & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
             return;
         }}

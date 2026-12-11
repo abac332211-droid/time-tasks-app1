@@ -512,3 +512,5 @@ PR #6 ما زال Draft ولم يُدمج.
 - Android-to-Android transfer remains explicitly excluded by the `device-transfer` XML section. Encrypted cloud backup remains allowlisted to the dedicated payload file; its native payload bridge is still not installed.
 - The generated project is compiled against Android 16 QPR2 SDK 36.1 using AGP 8.13.0 or later.
 - Release status remains HOLD until the native agent is exercised on Android 16 QPR2 and a real-device backup/restore round-trip passes. XML tests and APK compilation alone do not close that gate.
+
+- Both BackupAgent callbacks guard transport-flag access with the full minor SDK code `BAKLAVA_1` (36.1), not the major SDK integer 36.
