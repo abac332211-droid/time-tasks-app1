@@ -7,7 +7,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const script = path.join(__dirname, '..', 'scripts', 'configure-android-backup-policy.py');
-const ANDROID = 'http://schemas.android.com/apk/res/android';
 const domains = ['root', 'file', 'database', 'sharedpref', 'external',
   'device_root', 'device_file', 'device_database', 'device_sharedpref'];
 
@@ -39,10 +38,19 @@ function xml(file) {
   ].join(String.fromCharCode(10));
   const result = spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
+  const parsed = JSON.parse(result.stdout);
+  assertUnqualifiedTree(parsed);
+  return parsed;
+}
+function assertUnqualifiedTree(node) {
+  for (const name of Object.keys(node.attrs || {})) {
+    assert.equal(name.startsWith('{'), false,
+      name + ' must be unqualified in Android backup-rule XML');
+  }
+  for (const child of node.children || []) assertUnqualifiedTree(child);
 }
 function attr(node, name) {
-  return node.attrs['{' + ANDROID + '}' + name];
+  return node.attrs[name];
 }
 
 test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ extraction rules', (t) => {
