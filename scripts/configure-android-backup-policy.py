@@ -13,42 +13,43 @@ import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-ANDROID_NS = "http://schemas.android.com/apk/res/android"
-ET.register_namespace("android", ANDROID_NS)
 BACKUP_PATH = "timetasks/cloud-backup-v1.json"
 DOMAINS = (
     "root", "file", "database", "sharedpref", "external",
     "device_root", "device_file", "device_database", "device_sharedpref",
 )
 
-def tag(name: str) -> str:
-    return f"{{{ANDROID_NS}}}{name}"
 
 def deny_all(parent: ET.Element) -> None:
+    # Android backup-rule XML uses unqualified attributes. The android: prefix
+    # belongs to AndroidManifest.xml attributes that reference these resources.
     for domain in DOMAINS:
-        ET.SubElement(parent, "exclude", {tag("domain"): domain, tag("path"): "."})
+        ET.SubElement(parent, "exclude", {"domain": domain, "path": "."})
+
 
 def build_legacy_rules(encrypted_cloud_only: bool) -> str:
     root = ET.Element("full-backup-content")
     if encrypted_cloud_only:
         ET.SubElement(root, "include", {
-            tag("domain"): "file",
-            tag("path"): BACKUP_PATH,
-            tag("requireFlags"): "clientSideEncryption",
+            "domain": "file",
+            "path": BACKUP_PATH,
+            "requireFlags": "clientSideEncryption",
         })
     else:
         deny_all(root)
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
+
 def build_extraction_rules() -> str:
     root = ET.Element("data-extraction-rules")
-    cloud = ET.SubElement(root, "cloud-backup", {tag("disableIfNoEncryptionCapabilities"): "true"})
-    ET.SubElement(cloud, "include", {tag("domain"): "file", tag("path"): BACKUP_PATH})
+    cloud = ET.SubElement(root, "cloud-backup", {"disableIfNoEncryptionCapabilities": "true"})
+    ET.SubElement(cloud, "include", {"domain": "file", "path": BACKUP_PATH})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
     cross = ET.SubElement(root, "cross-platform-transfer", {"platform": "ios"})
     deny_all(cross)
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
+
 
 def configure(root: Path) -> None:
     app = root / "android" / "app"
@@ -57,7 +58,7 @@ def configure(root: Path) -> None:
     if not manifest_path.is_file() or not gradle_path.is_file():
         raise ValueError("Generated Android app files are missing; run npx cap add android first.")
     gradle = gradle_path.read_text(encoding="utf-8")
-    ns = re.findall(r'(?m)^\s*namespace\s+["\']([^"\']+)["\']', gradle)
+    ns = re.findall(r'(?m)^\s*namespace\s*(?:=\s*)?["\']([^"\']+)["\']', gradle)
     if len(ns) != 1 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+", ns[0]):
         raise ValueError("Expected exactly one valid Android namespace in app/build.gradle")
 
@@ -88,6 +89,7 @@ def configure(root: Path) -> None:
     (xml_dir / "data_extraction_rules.xml").write_text(build_extraction_rules(), encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -98,6 +100,7 @@ def main() -> int:
         parser.error(str(exc))
     print("Configured fail-closed cloud-only Android backup rules (payload bridge not installed)")
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

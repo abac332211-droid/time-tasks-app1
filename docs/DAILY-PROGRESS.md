@@ -1621,3 +1621,29 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 - عند توفر بيئة الاختبار والصلاحيات: تشغيل بوابات Android الفعلية على رأس موحّد، ثم إعادة التحقق من CI والتدقيق الأمني على نفس SHA قبل أي طلب اعتماد أو تغيير إصدار.
+
+---
+
+## 11 ديسمبر 2026 — مرشح موحّد لترقية Capacitor 8 وإصلاح AAPT Backup XML
+
+### سبب إنشاء هذا المسار
+- PR #73 أثبت سابقاً أن ترقية متوافقة لمجموعة Capacitor مع CLI إلى 8.6.3 وLocal Notifications 8.3.1، مع Node 22 وoverride محدود لـCLI tar، تستطيع معالجة سلسلة الثغرات على رأسه التاريخي fb062506a26f72090ade1f9de78f98a73aff7103.
+- PR #81 أثبت على قاعدة الاستقرار الحالية أن خصائص Backup XML غير المؤهلة namespace تصلح خطأ AAPT، وأن حارس XML recursive واختبار صيغة Gradle namespace = ضروريان، وأن انتظار Promise من _checklistAdd() يجعل اختبار Chromium حتمياً.
+- الطلبان يتداخلان في مولّد Android وملفات الاختبار؛ لذلك أنشئ هذا الفرع من رأس الاستقرار الحالي 3f3c85cf76cf62c49184bcf4343578d9fef16eeb لإعادة تركيب التغييرات في مرشح واحد، بدلاً من محاولة دمج #73 و#81 المتداخلين.
+
+### نطاق التغييرات المنقولة
+- .github/workflows/build-apk.yml: إعداد JDK 21 وفحص SHA الفعلي مع مسار Build.
+- package.json وpackage-lock.json: Capacitor Android/Core/CLI 8.6.3 وLocal Notifications 8.3.1، Node >=22، وoverride scoped لـCLI tar@8.1.3.
+- scripts/configure-android-stopwatch.py وtests/android-stopwatch-plugin.test.cjs: توافق namespace assignment وصيانة تغطية الإضافة الأصلية.
+- scripts/configure-android-backup-policy.py وtests/android-backup-policy.test.cjs: Backup XML بخصائص unqualified namespace، تحليل XML recursive، رفض أي attribute مؤهل في كامل الشجرة، واختبار صيغة namespace =.
+- tests/multi-window-browser.test.cjs: انتظار _checklistAdd() قبل قراءة حالة المسودة، لأنه يعيد Promise أثناء انتظار Web Lock.
+- تحديث هذا السجل وخطة الإصدار لتوثيق المسار؛ لا تعديل في index.html أو بيانات التطبيق.
+
+### حدود السلامة والاعتماد
+- هذه ترقية Major من Capacitor 6 إلى 8؛ لا تُعتمد دون مراجعة بشرية للتوافق على الرأس الموحد وفحوص حديثة على SHA واحد.
+- لا npm audit fix --force، ولا تجاوز للتدقيق، ولا تغيير أسرار التوقيع أو هوية التطبيق.
+- نسخة التطبيق تبقى 2.9.0 في هذا المرشح؛ APK إن بُني هو Debug فقط.
+- لا دمج، لا تغيير main، لا نشر Release.
+- PR #73 وPR #81 يبقيان مفتوحين حتى اكتمال المقارنة/المراجعة البشرية؛ هذا المسار الموحد لا يمنح موافقة أو يستبدل مراجعة مستقلة.
+- لا يُسجّل أي نجاح لـVerify/Audit/Build على هذا الرأس حتى تكتمل تشغيلات Actions المرتبطة به بالضبط.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
