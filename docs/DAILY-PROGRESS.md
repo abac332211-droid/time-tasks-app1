@@ -1670,3 +1670,15 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### إعادة التحقق بعد تحديث التوثيق
 هذا الملحق يوثق نتائج الرأس aa14623. أي تشغيلات تبدأ على التزام توثيقي لاحق يجب ربطها برأسها الجديد ولا تُستبدل نتائج aa14623 بها دون فحص.
+
+### إعادة التحقق على رأس التوثيق الأخير c655569 — 11 ديسمبر 2026
+
+- رأس PR #82 بعد تحديث التوثيق: c655569ff6e9a368fa2828741987c26c593b0c09.
+- Verify run [48746736672](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736672): SUCCESS، 565/565، 0 failures، 0 skipped؛ checkout مطابق لـc655569.
+- Dependency Audit run [48746736574](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574): SUCCESS، npm audit exit code 0؛ artifact [16501169883](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574/artifacts/16501169883) يثبت 95 dependency و0 vulnerabilities بجميع المستويات.
+- Build APK run [48746736570](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL in 1m 49s، AAPT والـpermission checks نجحت، ورفع الـAPK اكتمل.
+- APK Debug artifact [16502520118](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570/artifacts/16502520118): ZIP size 5,961,260 bytes، ZIP SHA-256 ab9c2874a9dac2efeaedfb938f0f04a154235d95ee33509ad8c09f36ef41c01f؛ app-debug.apk size 6,577,577 bytes، APK SHA-256 9d4e43246c8583b4fc24ddc819a3c158ab9c125c53daf5709a8e6a2bd4a8d755.
+- AAPT: package com.abac332211.timetasks.debug، versionName 2.9.0-debug، versionCode 2009000، compile SDK 36؛ تأكيد صلاحيات FOREGROUND_SERVICE وPOST_NOTIFICATIONS وRECEIVE_BOOT_COMPLETED وWAKE_LOCK.
+- لا توجد مراجعات بشرية أو APPROVED مستقلة على PR #82 حتى هذا الفحص. PR ما زال DRAFT / OPEN / NOT MERGED. لا يتغير main أو فرع stability، ولا تُنشأ نسخة Release.
+- لا يثبت Debug APK وجود Backup payload bridge أو نجاح Backup/Restore round-trip على جهاز حقيقي؛ تبقى هذه بوابة ميدانية منفصلة. ترقية Capacitor 6 إلى 8 تحتاج مراجعة توافق بشرية مستقلة.
+- حالة الإصدار: Gate 1A NOT APPROVED؛ Gate 1B BLOCKED / NOT STARTED؛ Production/Release HOLD.
