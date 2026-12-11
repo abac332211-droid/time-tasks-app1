@@ -553,3 +553,15 @@ PR #6 ما زال Draft ولم يُدمج.
 - فشل concurrent Reset test #240 على المحاولة الأولى من run 48735091563 عاد ناجحاً في المحاولة الثانية على نفس SHA ودون تعديل assertion؛ يبقى intermittent signal للمراقبة، لا يُصنّف كإصلاح ولا يُخفف الاختبار.
 - تداخل PR #81 مع PR #73 مثبت في مولد Backup XML وملفات الاختبار. PR #73 يحمل ترقية Major إلى Capacitor 8، وPR #81 يحمل إصلاح AAPT لمسار Cap 6 وفحص XML أوسع؛ لا تدمج الاثنين قبل اختيار مسار ومراجعة مستقلة. PR #81 DRAFT/OPEN/NOT MERGED؛ no independent APPROVE.
 - Release remains HOLD؛ لا تعديل في main أو stability، لا تغيير إصدار أو أسرار توقيع، ولا GitHub Release.
+
+
+---
+
+## أحدث تحقق تشغيلي — PR #81، 11 ديسمبر 2026
+
+- رأس PR وقت التحقق: `2bbde6d1b5087cdff18210b0a3eeea312b893f6d`؛ قاعدة الاستقرار: `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`.
+- Verify [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268): SUCCESS، 564/564، على رأس PR الدقيق.
+- Build APK [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326): SUCCESS، 564/564؛ Gradle وAAPT وفحوص الصلاحيات ناجحة على Synthetic Merge SHA `173d0d225ff316c8b793558dc94f0f25602feac6`. Debug artifact [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475)، ZIP SHA-256: `0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b`. لا يثبت هذا Backup/Restore فعلياً أو صلاحية إصدار إنتاج.
+- Dependency Audit [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449): FAIL، 6 ثغرات (2 critical، 1 high، 3 moderate)، والتقرير [artifact 16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240). الحزم المتأثرة ضمن dev dependency tree: `@capacitor/cli@6.2.3`، `cross-spawn@7.0.6`، `tar@6.2.1`، `glob@9.3.5`، `minimatch@8.0.7`، `rimraf@4.4.1`.
+- لا تُعتمد ترقية Capacitor 8 آلياً. PR #73 لديه فحوص خضراء وصفر ثغرات على رأس منفصل `fb062506...`، لكن التغيير Major والطلب `mergeable=false`؛ يحتاج مزامنة قاعدة ومراجعة توافق مستقلة قبل اعتماده.
+- PR #81 يبقى Draft / OPEN / NOT MERGED؛ لا مراجعات مسجلة. Dependency Audit حاجب، والتحقق من النسخ/الاستعادة على جهاز فعلي غير منجز؛ Production/Release HOLD. لا تعديل لـ`main` ولا إصدار.
