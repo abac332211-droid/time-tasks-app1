@@ -16,6 +16,8 @@ function fixture(t) {
   const app = path.join(root, 'android', 'app');
   const src = path.join(app, 'src', 'main');
   fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(root, 'android', 'build.gradle'),
+    "buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.13.0' } }\\n");
   fs.writeFileSync(path.join(app, 'build.gradle'),
     'android {\n namespace "com.abac332211.timetasks"\n}\n');
   fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
@@ -76,17 +78,29 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.equal(cloud.children.filter(x => x.tag === 'include').length, 1);
   assert.equal(attr(cloud.children.find(x => x.tag === 'include'), 'path'),
     'timetasks/cloud-backup-v1.json');
-  for (const mode of ['device-transfer', 'cross-platform-transfer']) {
-    const section = extraction.children.find(x => x.tag === mode);
-    assert.ok(section, 'missing ' + mode + ' deny section');
-    if (mode === 'cross-platform-transfer') assert.equal(section.attrs.platform, 'ios');
-    const excluded = section.children.filter(x => x.tag === 'exclude');
-    assert.equal(excluded.length, domains.length);
-    assert.deepEqual(excluded.map(x => attr(x, 'domain')).sort(), [...domains].sort());
-  }
+  const device = extraction.children.find(x => x.tag === 'device-transfer');
+  assert.ok(device, 'missing device-transfer deny section');
+  const excluded = device.children.filter(x => x.tag === 'exclude');
+  assert.equal(excluded.length, domains.length);
+  assert.deepEqual(excluded.map(x => attr(x, 'domain')).sort(), [...domains].sort());
+  assert.equal(extraction.children.some(x => x.tag === 'cross-platform-transfer'), false,
+    'do not emit an iOS transfer block without real platform identifiers');
+
   const manifest = fs.readFileSync(path.join(f.src, 'AndroidManifest.xml'), 'utf8');
-  assert.match(manifest, /android:fullBackupContent="@xml\/backup_rules"/);
-  assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
+  assert.match(manifest, /android:allowBackup="true"/);
+  assert.match(manifest, /android:backupAgent="com\\.abac332211\\.timetasks\\.TimeTasksBackupAgent"/);
+  assert.match(manifest, /android:fullBackupOnly="true"/);
+  assert.match(manifest, /android:fullBackupContent="@xml\\/backup_rules"/);
+  assert.match(manifest, /android:dataExtractionRules="@xml\\/data_extraction_rules"/);
+
+  const moduleGradle = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
+  assert.match(moduleGradle, /compileSdk\\s*\\{[\\s\\S]*minorApiLevel\\s*=\\s*1/);
+  const agent = fs.readFileSync(path.join(f.src, 'java/com/abac332211/timetasks/TimeTasksBackupAgent.java'), 'utf8');
+  assert.match(agent, /onFullBackup\\(FullBackupDataOutput data\\)/);
+  assert.match(agent, /BackupAgent\\.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS/);
+  assert.match(agent, /onRestoreFile\\(FullRestoreDataInput data\\)/);
+  assert.match(agent, /super\\.onFullBackup\\(data\\)/);
+  assert.match(agent, /super\\.onRestoreFile\\(data\\)/);
 });
 
 test('configuration is idempotent and replaces conflicting manifest attributes', (t) => {
@@ -100,6 +114,8 @@ test('configuration is idempotent and replaces conflicting manifest attributes',
   const once = fs.readFileSync(manifestPath, 'utf8');
   assert.equal(run(f.root).status, 0);
   assert.equal(fs.readFileSync(manifestPath, 'utf8'), once);
+  assert.equal((once.match(/android:backupAgent=/g) || []).length, 1);
+  assert.equal((once.match(/android:fullBackupOnly=/g) || []).length, 1);
   assert.equal((once.match(/android:fullBackupContent=/g) || []).length, 1);
   assert.equal((once.match(/android:dataExtractionRules=/g) || []).length, 1);
 });

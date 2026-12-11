@@ -503,3 +503,12 @@ PR #6 ما زال Draft ولم يُدمج.
 - Audit [48746736574](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574): SUCCESS، 95 dependencies، 0 vulnerabilities؛ artifact 16501169883.
 - Build [48746736570](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL، AAPT والصلاحيات ناجحة. Debug artifact 16502520118؛ ZIP SHA-256 ab9c2874a9dac2efeaedfb938f0f04a154235d95ee33509ad8c09f36ef41c01f؛ APK SHA-256 9d4e43246c8583b4fc24ddc819a3c158ab9c125c53daf5709a8e6a2bd4a8d755.
 - لا يزال المرشح مسودة ولا توجد موافقة مستقلة. اختبار Android Backup/Restore ميداني ومراجعة Major upgrade مطلوبان قبل أي اعتماد. لا دمج ولا Release.
+
+
+### Android-only cross-platform transfer closure — 11 December 2026
+
+- No iOS companion app exists; no Bundle ID or Apple Team ID is supplied or invented.
+- The incomplete `cross-platform-transfer` XML section is removed. Because an absent transfer-mode section defaults to all content, the policy now has a native API 36.1 `BackupAgent` gate: reject iOS exports before calling `super.onFullBackup`, and reject iOS restore files before calling `super.onRestoreFile`.
+- Android-to-Android transfer remains explicitly excluded by the `device-transfer` XML section. Encrypted cloud backup remains allowlisted to the dedicated payload file; its native payload bridge is still not installed.
+- The generated project is compiled against Android 16 QPR2 SDK 36.1 using AGP 8.13.0 or later.
+- Release status remains HOLD until the native agent is exercised on Android 16 QPR2 and a real-device backup/restore round-trip passes. XML tests and APK compilation alone do not close that gate.

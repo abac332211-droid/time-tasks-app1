@@ -1682,3 +1682,12 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - لا توجد مراجعات بشرية أو APPROVED مستقلة على PR #82 حتى هذا الفحص. PR ما زال DRAFT / OPEN / NOT MERGED. لا يتغير main أو فرع stability، ولا تُنشأ نسخة Release.
 - لا يثبت Debug APK وجود Backup payload bridge أو نجاح Backup/Restore round-trip على جهاز حقيقي؛ تبقى هذه بوابة ميدانية منفصلة. ترقية Capacitor 6 إلى 8 تحتاج مراجعة توافق بشرية مستقلة.
 - حالة الإصدار: Gate 1A NOT APPROVED؛ Gate 1B BLOCKED / NOT STARTED؛ Production/Release HOLD.
+
+
+## Android-only backup policy closure — 11 December 2026
+
+- Removed the malformed `cross-platform-transfer` XML node; no iOS Bundle ID, Team ID, or content version is fabricated.
+- Added a generated native `TimeTasksBackupAgent` compiled against Android 16 QPR2 (API 36.1). It returns without emitting files for `FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS` exports and returns without applying files for matching restores.
+- Cloud backup remains limited to the encrypted `timetasks/cloud-backup-v1.json` allowlist; Android device-to-device transfer remains deny-all in `data-extraction-rules`. Legacy API 24–27 and 28–30 policy rules remain in place.
+- Added regression checks for manifest registration, SDK 36.1 configuration, deny-all device transfer, absence of incomplete iOS XML, and both BackupAgent transport gates.
+- This is a code-level mitigation, not proof of runtime behavior. The PR remains Draft until Android 16 QPR2 device/emulator backup-agent loading and a real-device backup/restore validation are completed.

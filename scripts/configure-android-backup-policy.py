@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Generate a fail-closed Android Auto Backup policy for the generated Capacitor app.
+"""Generate the Android Auto Backup policy and API 36.1 iOS-transfer guard.
 
 API 24-27: no automatic backup.
-API 28-30: cloud backup only when client-side encryption is available.
-API 31+: cloud backup only; device-to-device and cross-platform transfer denied.
+API 28-30: encrypted-cloud-only file backup.
+API 31+: encrypted cloud backup only; Android D2D is denied by XML rules.
+Android 16 QPR2+: the BackupAgent rejects all iOS cross-platform export/restore
+callbacks. No iOS companion identifiers are required or fabricated.
 The payload file is intentionally provisioned by a later native-plugin change.
 """
 from __future__ import annotations
@@ -46,8 +48,9 @@ def build_extraction_rules() -> str:
     ET.SubElement(cloud, "include", {"domain": "file", "path": BACKUP_PATH})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
-    cross = ET.SubElement(root, "cross-platform-transfer", {"platform": "ios"})
-    deny_all(cross)
+    # Do not emit <cross-platform-transfer>: Android requires real iOS app
+    # identifiers there. Android 16 QPR2's BackupAgent transport callbacks
+    # fail closed instead, before export or restore data is handled.
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
 
@@ -58,6 +61,30 @@ def configure(root: Path) -> None:
     if not manifest_path.is_file() or not gradle_path.is_file():
         raise ValueError("Generated Android app files are missing; run npx cap add android first.")
     gradle = gradle_path.read_text(encoding="utf-8")
+    root_gradle_path = root / "android" / "build.gradle"
+    if not root_gradle_path.is_file():
+        raise ValueError("Generated Android root build.gradle is missing")
+    root_gradle = root_gradle_path.read_text(encoding="utf-8")
+    agp_versions = re.findall(
+        r"com\\.android\\.tools\\.build:gradle:([0-9]+\\.[0-9]+\\.[0-9]+)", root_gradle
+    )
+    if len(agp_versions) != 1 or tuple(map(int, agp_versions[0].split("."))) < (8, 13, 0):
+        raise ValueError("Android 16 QPR2 requires exactly one Android Gradle Plugin version >= 8.13.0")
+
+    compile_sdk_36_1 = """compileSdk {
+        version = release(36) {
+            it.minorApiLevel = 1
+        }
+    }"""
+    compile_sdk_default = "compileSdk = rootProject.ext.compileSdkVersion"
+    if compile_sdk_default in gradle:
+        gradle = gradle.replace(compile_sdk_default, compile_sdk_36_1, 1)
+    elif not re.search(
+        r"(?s)compileSdk\\s*\\{\\s*version\\s*=\\s*release\\(36\\)\\s*\\{\\s*it\\.minorApiLevel\\s*=\\s*1\\s*\\}\\s*\\}",
+        gradle,
+    ):
+        raise ValueError("Could not find the expected compileSdk setting or an existing API 36.1 setting")
+
     ns = re.findall(r'(?m)^\s*namespace\s*(?:=\s*)?["\']([^"\']+)["\']', gradle)
     if len(ns) != 1 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+", ns[0]):
         raise ValueError("Expected exactly one valid Android namespace in app/build.gradle")
@@ -68,6 +95,9 @@ def configure(root: Path) -> None:
         raise ValueError("Could not find Android application element")
     opening = app_match.group(0)
     attrs = {
+        "android:allowBackup": "true",
+        "android:backupAgent": f"{ns[0]}.TimeTasksBackupAgent",
+        "android:fullBackupOnly": "true",
         "android:fullBackupContent": "@xml/backup_rules",
         "android:dataExtractionRules": "@xml/data_extraction_rules",
     }
@@ -87,6 +117,69 @@ def configure(root: Path) -> None:
     (xml_dir / "backup_rules.xml").write_text(build_legacy_rules(False), encoding="utf-8")
     (xml_v28_dir / "backup_rules.xml").write_text(build_legacy_rules(True), encoding="utf-8")
     (xml_dir / "data_extraction_rules.xml").write_text(build_extraction_rules(), encoding="utf-8")
+
+    java_dir = app / "src" / "main" / "java" / Path(*ns[0].split("."))
+    java_dir.mkdir(parents=True, exist_ok=True)
+    agent = f"""package {ns[0]};
+
+import android.app.backup.BackupAgent;
+import android.app.backup.BackupDataInput;
+import android.app.backup.BackupDataOutput;
+import android.app.backup.FullBackupDataOutput;
+import android.app.backup.FullRestoreDataInput;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+
+import java.io.IOException;
+
+/**
+ * Enforces the Android-only backup policy.
+ *
+ * Android 16 QPR2 marks iOS cross-platform exports/restores with a dedicated
+ * transport flag. We intentionally emit no files for that transport and ignore
+ * every incoming file from it. Other full-backup transports continue through
+ * the platform implementation and the generated XML allowlist.
+ */
+public final class TimeTasksBackupAgent extends BackupAgent {{
+    @Override
+    public void onBackup(
+            ParcelFileDescriptor oldState,
+            BackupDataOutput data,
+            ParcelFileDescriptor newState) {{
+        // Key/value backup is disabled by android:fullBackupOnly="true".
+    }}
+
+    @Override
+    public void onRestore(
+            BackupDataInput data,
+            int appVersionCode,
+            ParcelFileDescriptor newState) {{
+        // Key/value restore is disabled by android:fullBackupOnly="true".
+    }}
+
+    @Override
+    public void onFullBackup(FullBackupDataOutput data) throws IOException {{
+        // The iOS transport flag is defined in API 36.1. Check only on Android 16+;
+        // on older versions this feature and its transport flag do not exist.
+        if (Build.VERSION.SDK_INT >= 36
+                && (data.getTransportFlags()
+                & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
+            return;
+        }}
+        super.onFullBackup(data);
+    }}
+
+    @Override
+    public void onRestoreFile(FullRestoreDataInput data) throws IOException {{
+        if ((data.getTransportFlags()
+                & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
+            return;
+        }}
+        super.onRestoreFile(data);
+    }}
+}}
+"""
+    (java_dir / "TimeTasksBackupAgent.java").write_text(agent, encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 
 
