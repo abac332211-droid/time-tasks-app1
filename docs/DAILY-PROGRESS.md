@@ -1704,3 +1704,37 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - Audit ما زال حاجباً مستقلاً، والاختبار المتقطع #240 يبقى قيد المراقبة.
 - Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
 - الخطوة التالية: تشغيل Verify وBuild على الرأس الذي يتضمن انتظار _checklistAdd() واختبار صيغة namespace، ثم تدقيق الاعتماديات ومراجعة اختيار المسار قبل أي دمج.
+
+---
+
+## 11 ديسمبر 2026 — نتائج الرأس 2bbde6d: Verify/Build ناجحان، Audit ما زال حاجباً
+
+### الرأس والبوابات المرتبطة به
+- رأس PR #81 قبل هذا التحديث التوثيقي: 2bbde6d1b5087cdff18210b0a3eeea312b893f6d.
+- Verify PWA run [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268): **SUCCESS — 564/564، 0 failures، 0 skipped**. سجل checkout يثبت تطابق SHA مع رأس PR أعلاه.
+- Build APK run [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326): **SUCCESS — 564/564**، Gradle BUILD SUCCESSFUL، AAPT resource processing، وفحوص صلاحيات التطبيق بعد البناء كلها ناجحة.
+- Build اختبر synthetic merge commit [173d0d225ff316c8b793558dc94f0f25602feac6](https://github.com/abac332211-droid/time-tasks-app1/commit/173d0d225ff316c8b793558dc94f0f25602feac6)، وله parentان: رأس الاستقرار 3f3c85cf76cf62c49184bcf4343578d9fef16eeb ورأس PR 2bbde6d1b5087cdff18210b0a3eeea312b893f6d. لذلك يثبت Build التكامل مع قاعدة الاستقرار، بينما Verify تحقق من رأس PR مباشرة.
+- APK Debug artifact [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475): يحتوي app-debug.apk بحجم 6,182,849 بايت. SHA-256 للأرشيف ZIP: 0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b. SHA-256 للـAPK: 326d88284b70e39d0d20f657640e92d477b96fb041d652428eab023ce1b1006e.
+- AAPT أثبت applicationId = com.abac332211.timetasks.debug، versionName = 2.9.0-debug، versionCode = 2009000. نجحت assertions لصلاحيات FOREGROUND_SERVICE وPOST_NOTIFICATIONS وRECEIVE_BOOT_COMPLETED وWAKE_LOCK.
+- هذا Debug APK فقط؛ لا يثبت وجود Backup payload bridge أو نجاح Backup/Restore round-trip أو صلاحية إصدار إنتاجي.
+
+### تشخيص الاختبار وإصلاحه
+- سبب flaky checklist test كان عدم انتظار Promise من _checklistAdd() أثناء انتظار Web Lock عبر _withTaskStorageLock(). أُصلح test harness باستخدام async page.evaluate مع await _checklistAdd()؛ لم يتغير كود التطبيق.
+- أضيف اختبار لصيغة Capacitor 8 Gradle namespace assignment syntax حتى لا تضيع تغطية موجودة في PR #73.
+- نتيجة Verify النهائية على SHA 2bb: 564/564، من ضمنها التغييران أعلاه.
+
+### التدقيق الأمني — ما زال فاشلاً
+- Dependency Audit run [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449): npm audit exit code 1.
+- تقرير JSON artifact [16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240) يثبت 6 ثغرات ضمن 100 dependency: 3 moderate، 1 high، 2 critical.
+- الحزم المسجلة: @capacitor/cli (direct/high، عبر rimraf وtar)، cross-spawn (critical)، glob (moderate)، minimatch (moderate)، rimraf (moderate)، tar (critical).
+- fixAvailable للـCLI هو @capacitor/cli 8.6.3 مع ترقية SemVer major. لا يتم استخدام npm audit fix --force ولا تحديث عشوائي للاعتماديات.
+
+### تداخل PR #81 وPR #73 والقرار
+- PR #73 يقدم ترقية متوافقة لمجموعة Capacitor إلى 8.6.3 / local-notifications 8.3.1 مع override scoped لـCLI tar@8.1.3، ونتائج CI سابقة ناجحة وصفر ثغرات على رأسه. لكنه تغيير Major ويتطلب مراجعة توافق مستقلة وتحديث قاعدة CI قبل الاعتماد.
+- PR #81 يقدم إصلاح AAPT على قاعدة Capacitor 6 الحالية، وحارساً recursive أقوى لخصائص XML، وإصلاح await للاختبار، واختبار namespace assignment. يتداخل مع PR #73 في نفس مولد Android وملفات الاختبار؛ لا تدمج الطلبين معاً قبل اختيار مسار واحد وإعادة تنسيق التغييرات الفريدة.
+- PR #81 ما زال OPEN / DRAFT / NOT MERGED، ولا توجد مراجعة مستقلة أو APPROVED عليه. PR #73 لديه COMMENTED فقط في سجل المراجعة المتاح؛ لا تعتبر التعليق موافقة.
+- لم تتغير main ولا فرع الاستقرار في هذا العمل. لم يتغير package.json أو package-lock.json، ولم تتغير نسخة التطبيق أو مفاتيح التوقيع، ولم يُنشأ Release.
+- Gate 1A: NOT APPROVED؛ Gate 1B: BLOCKED / NOT STARTED؛ Production/Release: HOLD.
+
+### الخطوة التالية
+اختيار مسار واحد بعد مراجعة مستقلة: إما اعتماد إصلاح XML المنفصل على Capacitor 6 ثم إبقاء Audit حاجباً، أو تقييم ترقية Capacitor 8 في PR #73 كحل شامل للتدقيق بعد تحقق التوافق على قاعدة الاستقرار الحالية. لا دمج ولا إصدار قبل المراجعة واختبار جهاز Android الحقيقي.

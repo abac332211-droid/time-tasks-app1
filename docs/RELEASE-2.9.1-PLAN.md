@@ -540,3 +540,16 @@ PR #6 ما زال Draft ولم يُدمج.
 - PR #73 و#81 متداخلان في مولّد Android وملف الاختبار. لا تدمجهما معاً دون إعادة تنسيق. PR #73 يرفع Capacitor 6 إلى 8 مع معالجة الاعتماديات، وPR #81 يحتفظ بمسار Cap 6 ويضيف فحصاً أقوى لخصائص XML؛ القرار يتطلب مراجعة مستقلة.
 - Dependency Audit على الرأس 6dd0171 فشل: 6 ثغرات (3 moderate، 1 high، 2 critical)، artifact [16496710925](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48735091362/artifacts/16496710925). Audit لا يتأثر بإصلاح XML أو Playwright.
 - القرار: PR #81 يبقى Draft / NOT MERGED، Gate 1A NOT APPROVED، Gate 1B BLOCKED، Production/Release HOLD.
+
+---
+
+## أحدث بوابات PR #81 — 11 ديسمبر 2026 — الرأس 2bbde6d
+
+- Verify: run [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268)، SUCCESS، 564/564، 0 failures، 0 skipped؛ SHA المتحقق منه 2bbde6d1b5087cdff18210b0a3eeea312b893f6d.
+- Build: run [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326)، SUCCESS، 564/564، Gradle BUILD SUCCESSFUL، AAPT والـpermission assertions نجحت. مصدر Build هو synthetic merge SHA 173d0d225ff316c8b793558dc94f0f25602feac6، أبواه 3f3c85c (stability) و2bbde6d (PR head).
+- artifact APK Debug [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475): APK size 6,182,849 bytes؛ ZIP SHA-256 0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b؛ APK SHA-256 326d88284b70e39d0d20f657640e92d477b96fb041d652428eab023ce1b1006e. AAPT package: com.abac332211.timetasks.debug، 2.9.0-debug، code 2009000. هذا Debug فقط ولا يثبت Backup/Restore payload round-trip.
+- Audit: run [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449)، FAIL؛ npm audit exit code 1، وartifact [16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240) يثبت 6 vulnerabilities (3 moderate، 1 high، 2 critical) ضمن 100 dependency.
+- التشخيص المؤكد لفشل checklist: _checklistAdd() ينتظر Web Lock ويعيد Promise؛ test harness لم يكن ينتظر Promise. أضيف await في page.evaluate async. أضيف اختبار Capacitor 8 namespace assignment syntax دون تغيير dependency manifests.
+- فشل concurrent Reset test #240 على المحاولة الأولى من run 48735091563 عاد ناجحاً في المحاولة الثانية على نفس SHA ودون تعديل assertion؛ يبقى intermittent signal للمراقبة، لا يُصنّف كإصلاح ولا يُخفف الاختبار.
+- تداخل PR #81 مع PR #73 مثبت في مولد Backup XML وملفات الاختبار. PR #73 يحمل ترقية Major إلى Capacitor 8، وPR #81 يحمل إصلاح AAPT لمسار Cap 6 وفحص XML أوسع؛ لا تدمج الاثنين قبل اختيار مسار ومراجعة مستقلة. PR #81 DRAFT/OPEN/NOT MERGED؛ no independent APPROVE.
+- Release remains HOLD؛ لا تعديل في main أو stability، لا تغيير إصدار أو أسرار توقيع، ولا GitHub Release.
