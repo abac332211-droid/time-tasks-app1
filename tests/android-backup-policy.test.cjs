@@ -19,7 +19,7 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, 'android', 'build.gradle'),
     "buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.13.0' } }\n");
   fs.writeFileSync(path.join(app, 'build.gradle'),
-    'android {\n namespace "com.abac332211.timetasks"\n}\n');
+    'android {\n namespace "com.abac332211.timetasks"\n compileSdk = rootProject.ext.compileSdkVersion\n}\n');
   fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
     + '  <application android:label="TimeTasks"><activity android:name=".MainActivity" /></application>\n'
@@ -125,7 +125,7 @@ test('configuration is idempotent and replaces conflicting manifest attributes',
 test('rejects missing or ambiguous Android namespace without changing manifest', (t) => {
   const f = fixture(t);
   const gradle = path.join(f.root, 'android/app/build.gradle');
-  fs.writeFileSync(gradle, 'android { }\n');
+  fs.writeFileSync(gradle, 'android {\n compileSdk = rootProject.ext.compileSdkVersion\n}\n');
   const manifest = path.join(f.src, 'AndroidManifest.xml');
   const before = fs.readFileSync(manifest, 'utf8');
   const result = run(f.root);
@@ -138,7 +138,7 @@ test('supports Capacitor 8 namespace assignment syntax', (t) => {
   const f = fixture(t);
   fs.writeFileSync(
     path.join(f.root, 'android', 'app', 'build.gradle'),
-    'android {\n namespace = "com.abac332211.timetasks"\n}\n'
+    'android {\n namespace = "com.abac332211.timetasks"\n compileSdk = rootProject.ext.compileSdkVersion\n}\n'
   );
   const result = run(f.root);
   assert.equal(result.status, 0, result.stderr);
