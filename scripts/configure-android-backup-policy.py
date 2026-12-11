@@ -66,7 +66,7 @@ def configure(root: Path) -> None:
         raise ValueError("Generated Android root build.gradle is missing")
     root_gradle = root_gradle_path.read_text(encoding="utf-8")
     agp_versions = re.findall(
-        r"com\\.android\\.tools\\.build:gradle:([0-9]+\\.[0-9]+\\.[0-9]+)", root_gradle
+        r"com\.android\.tools\.build:gradle:([0-9]+\.[0-9]+\.[0-9]+)", root_gradle
     )
     if len(agp_versions) != 1 or tuple(map(int, agp_versions[0].split("."))) < (8, 13, 0):
         raise ValueError("Android 16 QPR2 requires exactly one Android Gradle Plugin version >= 8.13.0")
@@ -80,7 +80,7 @@ def configure(root: Path) -> None:
     if compile_sdk_default in gradle:
         gradle = gradle.replace(compile_sdk_default, compile_sdk_36_1, 1)
     elif not re.search(
-        r"(?s)compileSdk\\s*\\{\\s*version\\s*=\\s*release\\(36\\)\\s*\\{\\s*it\\.minorApiLevel\\s*=\\s*1\\s*\\}\\s*\\}",
+        r"(?s)compileSdk\s*\{\s*version\s*=\s*release\(36\)\s*\{\s*it\.minorApiLevel\s*=\s*1\s*\}\s*\}",
         gradle,
     ):
         raise ValueError("Could not find the expected compileSdk setting or an existing API 36.1 setting")

@@ -17,7 +17,7 @@ function fixture(t) {
   const src = path.join(app, 'src', 'main');
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(path.join(root, 'android', 'build.gradle'),
-    "buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.13.0' } }\\n");
+    "buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.13.0' } }\n");
   fs.writeFileSync(path.join(app, 'build.gradle'),
     'android {\n namespace "com.abac332211.timetasks"\n}\n');
   fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
@@ -88,19 +88,19 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
 
   const manifest = fs.readFileSync(path.join(f.src, 'AndroidManifest.xml'), 'utf8');
   assert.match(manifest, /android:allowBackup="true"/);
-  assert.match(manifest, /android:backupAgent="com\\.abac332211\\.timetasks\\.TimeTasksBackupAgent"/);
+  assert.match(manifest, /android:backupAgent="com\.abac332211\.timetasks\.TimeTasksBackupAgent"/);
   assert.match(manifest, /android:fullBackupOnly="true"/);
-  assert.match(manifest, /android:fullBackupContent="@xml\\/backup_rules"/);
-  assert.match(manifest, /android:dataExtractionRules="@xml\\/data_extraction_rules"/);
+  assert.match(manifest, /android:fullBackupContent="@xml\/backup_rules"/);
+  assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
 
   const moduleGradle = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
-  assert.match(moduleGradle, /compileSdk\\s*\\{[\\s\\S]*minorApiLevel\\s*=\\s*1/);
+  assert.match(moduleGradle, /compileSdk\s*\{[\s\S]*minorApiLevel\s*=\s*1/);
   const agent = fs.readFileSync(path.join(f.src, 'java/com/abac332211/timetasks/TimeTasksBackupAgent.java'), 'utf8');
-  assert.match(agent, /onFullBackup\\(FullBackupDataOutput data\\)/);
-  assert.match(agent, /BackupAgent\\.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS/);
-  assert.match(agent, /onRestoreFile\\(FullRestoreDataInput data\\)/);
-  assert.match(agent, /super\\.onFullBackup\\(data\\)/);
-  assert.match(agent, /super\\.onRestoreFile\\(data\\)/);
+  assert.match(agent, /onFullBackup\(FullBackupDataOutput data\)/);
+  assert.match(agent, /BackupAgent\.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS/);
+  assert.match(agent, /onRestoreFile\(FullRestoreDataInput data\)/);
+  assert.match(agent, /super\.onFullBackup\(data\)/);
+  assert.match(agent, /super\.onRestoreFile\(data\)/);
 });
 
 test('configuration is idempotent and replaces conflicting manifest attributes', (t) => {
