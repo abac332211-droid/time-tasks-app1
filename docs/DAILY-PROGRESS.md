@@ -1738,3 +1738,16 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 اختيار مسار واحد بعد مراجعة مستقلة: إما اعتماد إصلاح XML المنفصل على Capacitor 6 ثم إبقاء Audit حاجباً، أو تقييم ترقية Capacitor 8 في PR #73 كحل شامل للتدقيق بعد تحقق التوافق على قاعدة الاستقرار الحالية. لا دمج ولا إصدار قبل المراجعة واختبار جهاز Android الحقيقي.
+
+
+---
+
+## تحقق CI على رأس PR #81 الحالي — 11 ديسمبر 2026
+
+- رأس الفرع وقت التحقق: `2bbde6d1b5087cdff18210b0a3eeea312b893f6d`؛ قاعدة الاستقرار: `3f3c85cf76cf62c49184bcf4343578d9fef16eeb`.
+- Verify [48744779268](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779268): **SUCCESS، 564/564، صفر فشل**؛ checkout مطابق لرأس PR أعلاه.
+- Build APK [48744779326](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326): **SUCCESS**؛ تحقق من Synthetic Merge SHA `173d0d225ff316c8b793558dc94f0f25602feac6` (رأس PR مع قاعدة الاستقرار)، ونجحت 564/564 اختبارات، وGradle `BUILD SUCCESSFUL`، وفحوص AAPT والحزمة والصلاحيات. الحزمة `com.abac332211.timetasks.debug`، `2.9.0-debug`، versionCode `2009000`، compile SDK 34.
+- APK Debug artifact [16499479475](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779326/artifacts/16499479475)، ZIP SHA-256: `0eddd24257121e0112bd2c2f473d3a45076501268fd4bdd03f1bf85b87fa6c9b`. بناء Debug فقط؛ لا يثبت Backup/Restore round-trip أو جاهزية Release.
+- Dependency Audit [48744779449](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449): **FAIL**؛ artifact [16500342240](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48744779449/artifacts/16500342240) يثبت 6 ثغرات: 2 critical و1 high و3 moderate. الإصدارات المتأثرة في dev dependency tree: `@capacitor/cli@6.2.3`، `cross-spawn@7.0.6`، `tar@6.2.1`، `glob@9.3.5`، `minimatch@8.0.7`، `rimraf@4.4.1`. اقتراح npm الآلي يرفع CLI إلى `8.6.3` بترقية major؛ لا تستخدم `--force` أو overrides غير متوافقة.
+- PR #73 مسار منفصل اجتاز Verify 565/565 وAudit بصفر ثغرات وBuild على رأسه `fb062506...`؛ لكنه ترقية Capacitor major، مبني على قاعدة أقدم، وGitHub يعرض `mergeable=false`، ولا توجد موافقة مستقلة. لا تعتبر نجاحه معالجة مطبقة على PR #81.
+- PR #81: Draft / OPEN / NOT MERGED؛ لا مراجعات مسجلة. لم يتغير `main` ولم يحدث دمج أو إصدار. فحص النسخ/الاستعادة على جهاز فعلي غير منجز؛ Production/Release HOLD بسبب Audit.
