@@ -524,13 +524,13 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
         raise ValueError("Could not find MainActivity package declaration for backup plugin")
     plugin_import = f"import {ns[0]}.TimeTasksBackupPlugin;"
     if plugin_import not in activity:
-        activity = activity.replace(package_decl, package_decl + "\\n" + plugin_import, 1)
+        activity = activity.replace(package_decl, package_decl + "\n" + plugin_import, 1)
     registration = "registerPlugin(TimeTasksBackupPlugin.class);"
     if registration not in activity:
         super_call = "super.onCreate(savedInstanceState);"
         if super_call not in activity:
             raise ValueError("Could not find MainActivity.onCreate super call for backup plugin registration")
-        activity = activity.replace(super_call, registration + "\\n        " + super_call, 1)
+        activity = activity.replace(super_call, registration + "\n        " + super_call, 1)
     activity_path.write_text(activity, encoding="utf-8")
 
     android_test_dir = app / "src" / "androidTest" / "java" / Path(*ns[0].split("."))
