@@ -148,9 +148,10 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: true
           emulator-boot-timeout: 900
+          # Each script entry is executed in a fresh shell by the action.
+          # Keep the directory change and Gradle invocation in the same shell.
           script: |
-            cd android
-            ./gradlew connectedDebugAndroidTest --no-daemon
+            cd android && ./gradlew connectedDebugAndroidTest --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.2
