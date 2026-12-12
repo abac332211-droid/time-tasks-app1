@@ -16,6 +16,15 @@ function fixture(t) {
   const app = path.join(root, 'android', 'app');
   const src = path.join(app, 'src', 'main');
   fs.mkdirSync(src, { recursive: true });
+  const javaDir = path.join(src, 'java/com/abac332211/timetasks');
+  fs.mkdirSync(javaDir, { recursive: true });
+  fs.writeFileSync(path.join(javaDir, 'MainActivity.java'),
+    'package com.abac332211.timetasks;\\n'
+    + 'import android.os.Bundle;\\n'
+    + 'import com.getcapacitor.BridgeActivity;\\n'
+    + 'public class MainActivity extends BridgeActivity {\\n'
+    + '  @Override public void onCreate(Bundle savedInstanceState) { super.onCreate(savedInstanceState); }\\n'
+    + '}\\n');
   fs.writeFileSync(path.join(root, 'android', 'build.gradle'),
     "buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.13.0' } }\n");
   fs.writeFileSync(path.join(app, 'build.gradle'),
@@ -111,6 +120,26 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentCompatibilityTest.java'), 'utf8');
   assert.match(runtimeTest, /Class\.forName/);
   assert.match(runtimeTest, /FullRestoreDataInput/);
+
+  const payloadStore = fs.readFileSync(path.join(f.src,
+    'java/com/abac332211/timetasks/TimeTasksBackupPayloadStore.java'), 'utf8');
+  assert.match(payloadStore, /new AtomicFile\\(payloadFile\\)/);
+  assert.match(payloadStore, /atomicFile\\.startWrite\\(\\)/);
+  assert.match(payloadStore, /atomicFile\\.finishWrite\\(output\\)/);
+  assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 10 \\* 1024 \\* 1024/);
+  const payloadPlugin = fs.readFileSync(path.join(f.src,
+    'java/com/abac332211/timetasks/TimeTasksBackupPlugin.java'), 'utf8');
+  assert.match(payloadPlugin, /BackupManager\\.dataChanged/);
+  assert.match(payloadPlugin, /needsRestore/);
+  assert.match(payloadPlugin, /confirmPayloadRestored/);
+  const payloadRuntimeTest = fs.readFileSync(path.join(f.src,
+    '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
+  assert.match(payloadRuntimeTest, /writesAndReadsTheExactPayload/);
+  assert.match(payloadRuntimeTest, /WithoutReplacingExistingBackup/);
+  const activity = fs.readFileSync(path.join(f.src,
+    'java/com/abac332211/timetasks/MainActivity.java'), 'utf8');
+  assert.match(activity, /import com\\.abac332211\\.timetasks\\.TimeTasksBackupPlugin;/);
+  assert.match(activity, /registerPlugin\\(TimeTasksBackupPlugin\\.class\\)/);
 });
 
 test('configuration is idempotent and replaces conflicting manifest attributes', (t) => {
@@ -128,6 +157,8 @@ test('configuration is idempotent and replaces conflicting manifest attributes',
   assert.equal((once.match(/android:fullBackupOnly=/g) || []).length, 1);
   assert.equal((once.match(/android:fullBackupContent=/g) || []).length, 1);
   assert.equal((once.match(/android:dataExtractionRules=/g) || []).length, 1);
+  assert.equal((once.match(/registerPlugin\\(TimeTasksBackupPlugin.class\\)/g) || []).length, 1);
+  assert.equal((once.match(/TimeTasksBackupPlugin/g) || []).length, 2);
 });
 
 test('rejects missing or ambiguous Android namespace without changing manifest', (t) => {
