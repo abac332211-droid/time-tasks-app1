@@ -52,7 +52,7 @@ jobs:
           SDKMANAGER="$(find "${ANDROID_HOME:?ANDROID_HOME is not set}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0" "system-images;android-36.1;google_apis;x86_64"
 
       - name: Prepare web files
         run: |
@@ -142,6 +142,21 @@ jobs:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 900
+          working-directory: ./android
+          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.abac332211.timetasks.TimeTasksBackupAgentCompatibilityTest
+
+      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36.1
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
