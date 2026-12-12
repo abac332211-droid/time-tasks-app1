@@ -2345,3 +2345,99 @@ test('backup export retains a valid durable credit ledger and only defaults when
   );
   assert.equal(JSON.stringify(legacyWithoutLedger.data.creditOperations), '[]');
 });
+
+
+test('Android cloud backup writes the validated application snapshot while holding the shared transaction lock', async () => {
+  const backup = {
+    backupFormatVersion: 2,
+    schemaVersion: 2,
+    exportedAt: '2026-12-12T12:00:00.000Z',
+    data: { tasks: [{ id: 7, name: 'fixture' }], dailyLogs: [] }
+  };
+  let lockHeld = false;
+  let captured = null;
+  const plugin = {
+    writePayload(args) {
+      assert.equal(lockHeld, true, 'native file write must run under the shared app data lock');
+      captured = JSON.parse(args.json);
+      return Promise.resolve({ saved: true });
+    }
+  };
+  const context = {
+    window: { Capacitor: { Plugins: { TimeTasksBackup: plugin } } },
+    _androidCloudBackupSyncPromise: null,
+    _appInitCompleted: true,
+    storageRecoveryRequired: false,
+    _withStopwatchTransactionLock(callback) {
+      lockHeld = true;
+      return Promise.resolve().then(callback).finally(() => { lockHeld = false; });
+    },
+    buildBackupObject() {
+      assert.equal(lockHeld, true);
+      return backup;
+    },
+    Promise,
+    Error,
+    JSON
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('_syncAndroidCloudBackupPayload'),
+    '({ _syncAndroidCloudBackupPayload })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+  const result = await api._syncAndroidCloudBackupPayload();
+
+  assert.equal(result.saved, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(captured)), backup);
+  assert.equal(lockHeld, false);
+});
+
+test('Android cloud restore validates the payload before entering the existing transactional import preview', async () => {
+  const backup = {
+    backupFormatVersion: 2,
+    schemaVersion: 2,
+    exportedAt: '2026-12-12T12:00:00.000Z',
+    data: { tasks: [], dailyLogs: [] }
+  };
+  let previewed = null;
+  const context = {
+    window: {
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: JSON.stringify(backup) }),
+            confirmPayloadRestored: () => Promise.resolve({ confirmed: true })
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup(value) {
+      return value && value.data && Array.isArray(value.data.tasks)
+        ? { valid: true } : { valid: false, reason: 'invalid_fixture' };
+    },
+    showImportPreview(value, afterSuccessfulImport) {
+      previewed = value;
+      assert.equal(typeof afterSuccessfulImport, 'function');
+    },
+    showAlertModal(title, message) {
+      throw new Error(title + ': ' + message);
+    },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+  assert.equal(await api.restoreAndroidCloudBackup(), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(previewed)), backup);
+  assert.match(html, /function showImportPreview\\(obj, afterSuccessfulImport\\)/);
+  assert.match(html, /afterSuccessfulImport\\(\\)/);
+});
+
