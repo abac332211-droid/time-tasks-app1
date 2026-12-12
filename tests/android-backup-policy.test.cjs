@@ -131,6 +131,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
     'java/com/abac332211/timetasks/TimeTasksBackupPlugin.java'), 'utf8');
   assert.match(payloadPlugin, /BackupManager\.dataChanged/);
   assert.match(payloadPlugin, /needsRestore/);
+  assert.match(payloadPlugin, /requiresUserRestore/);
   assert.match(payloadPlugin, /confirmPayloadRestored/);
   const payloadRuntimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
