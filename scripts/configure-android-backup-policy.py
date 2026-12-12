@@ -54,6 +54,261 @@ def build_extraction_rules() -> str:
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
 
+
+def _payload_store_source(package: str) -> str:
+    return f'''package {package};
+
+import android.content.Context;
+import android.util.AtomicFile;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+
+final class TimeTasksBackupPayloadStore {{
+    static final int MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
+
+    private final File payloadFile;
+    private final AtomicFile atomicFile;
+
+    TimeTasksBackupPayloadStore(Context context) {{
+        File directory = new File(context.getFilesDir(), "timetasks");
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {{
+            throw new IllegalStateException("Could not create private backup directory");
+        }}
+        payloadFile = new File(directory, "cloud-backup-v1.json");
+        atomicFile = new AtomicFile(payloadFile);
+    }}
+
+    static byte[] validateAndEncode(String json) throws IOException {{
+        if (json == null || json.trim().isEmpty()) {{
+            throw new IOException("Backup payload is empty");
+        }}
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_PAYLOAD_BYTES) {{
+            throw new IOException("Backup payload exceeds the 10 MiB limit");
+        }}
+        try {{
+            JSONObject root = new JSONObject(json);
+            if (!root.has("backupFormatVersion") || root.optJSONObject("data") == null) {{
+                throw new IOException("Backup payload has no supported root/data object");
+            }}
+        }} catch (JSONException error) {{
+            throw new IOException("Backup payload is not valid UTF-8 JSON object data", error);
+        }}
+        return bytes;
+    }}
+
+    synchronized void write(String json) throws IOException {{
+        byte[] bytes = validateAndEncode(json);
+        FileOutputStream output = null;
+        try {{
+            output = atomicFile.startWrite();
+            output.write(bytes);
+            output.flush();
+            output.getFD().sync();
+            atomicFile.finishWrite(output);
+            output = null;
+        }} catch (IOException error) {{
+            if (output != null) atomicFile.failWrite(output);
+            throw error;
+        }} catch (RuntimeException error) {{
+            if (output != null) atomicFile.failWrite(output);
+            throw error;
+        }}
+    }}
+
+    synchronized String read() throws IOException {{
+        if (!payloadFile.isFile()) return null;
+        long size = payloadFile.length();
+        if (size <= 0L || size > MAX_PAYLOAD_BYTES) {{
+            throw new IOException("Backup payload file is empty or exceeds the 10 MiB limit");
+        }}
+        byte[] bytes;
+        try (FileInputStream input = atomicFile.openRead();
+             ByteArrayOutputStream output = new ByteArrayOutputStream((int) size)) {{
+            byte[] buffer = new byte[8192];
+            int count;
+            int total = 0;
+            while ((count = input.read(buffer)) != -1) {{
+                total += count;
+                if (total > MAX_PAYLOAD_BYTES) {{
+                    throw new IOException("Backup payload exceeds the 10 MiB limit");
+                }}
+                output.write(buffer, 0, count);
+            }}
+            bytes = output.toByteArray();
+        }}
+        final String json;
+        try {{
+            json = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString();
+        }} catch (CharacterCodingException error) {{
+            throw new IOException("Backup payload contains invalid UTF-8", error);
+        }}
+        validateAndEncode(json);
+        return json;
+    }}
+
+    synchronized boolean exists() {{
+        return payloadFile.isFile() && payloadFile.length() > 0L;
+    }}
+
+    synchronized long sizeBytes() {{
+        return payloadFile.isFile() ? payloadFile.length() : 0L;
+    }}
+
+    synchronized long lastModified() {{
+        return payloadFile.isFile() ? payloadFile.lastModified() : 0L;
+    }}
+
+    synchronized void delete() {{
+        atomicFile.delete();
+    }}
+
+    File payloadFileForTest() {{
+        return payloadFile;
+    }}
+}}
+'''
+
+
+def _payload_plugin_source(package: str) -> str:
+    return f'''package {package};
+
+import android.app.backup.BackupManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.IOException;
+
+@CapacitorPlugin(name = "TimeTasksBackup")
+public final class TimeTasksBackupPlugin extends Plugin {{
+    private static final String PREFS = "time_tasks_cloud_backup";
+    private static final String PAYLOAD_INITIALIZED = "payload_initialized";
+
+    private TimeTasksBackupPayloadStore store() {{
+        return new TimeTasksBackupPayloadStore(getContext());
+    }}
+
+    private SharedPreferences preferences() {{
+        return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }}
+
+    private boolean needsRestore(TimeTasksBackupPayloadStore payloadStore) {{
+        return payloadStore.exists()
+            && !preferences().getBoolean(PAYLOAD_INITIALIZED, false);
+    }}
+
+    @PluginMethod
+    public void getPayloadStatus(PluginCall call) {{
+        try {{
+            TimeTasksBackupPayloadStore payloadStore = store();
+            JSObject result = new JSObject();
+            result.put("available", payloadStore.exists());
+            result.put("sizeBytes", payloadStore.sizeBytes());
+            result.put("lastModified", payloadStore.lastModified());
+            result.put("needsRestore", needsRestore(payloadStore));
+            call.resolve(result);
+        }} catch (RuntimeException error) {{
+            call.reject("تعذر فحص ملف النسخة السحابية: " + error.getMessage());
+        }}
+    }}
+
+    @PluginMethod
+    public void writePayload(PluginCall call) {{
+        String json = call.getString("json");
+        if (json == null) {{
+            call.reject("بيانات النسخة الاحتياطية غير موجودة");
+            return;
+        }}
+        TimeTasksBackupPayloadStore payloadStore;
+        try {{
+            payloadStore = store();
+            if (needsRestore(payloadStore)) {{
+                call.reject("توجد نسخة سحابية مستعادة لم تُراجع بعد؛ استعدها أولًا قبل استبدالها");
+                return;
+            }}
+            SharedPreferences prefs = preferences();
+            if (!prefs.getBoolean(PAYLOAD_INITIALIZED, false)
+                    && !prefs.edit().putBoolean(PAYLOAD_INITIALIZED, true).commit()) {{
+                call.reject("تعذر تثبيت حالة النسخة المحلية؛ لم نكتب ملف النسخة");
+                return;
+            }}
+            payloadStore.write(json);
+            BackupManager.dataChanged(getContext().getPackageName());
+            JSObject result = new JSObject();
+            result.put("saved", true);
+            result.put("sizeBytes", payloadStore.sizeBytes());
+            result.put("lastModified", payloadStore.lastModified());
+            call.resolve(result);
+        }} catch (IOException | RuntimeException error) {{
+            call.reject("تعذر حفظ ملف النسخة السحابية ذريًا: " + error.getMessage());
+        }}
+    }}
+
+    @PluginMethod
+    public void readPayload(PluginCall call) {{
+        try {{
+            TimeTasksBackupPayloadStore payloadStore = store();
+            String json = payloadStore.read();
+            if (json == null) {{
+                call.reject("لا توجد نسخة سحابية مستعادة على هذا الجهاز");
+                return;
+            }}
+            JSObject result = new JSObject();
+            result.put("available", true);
+            result.put("json", json);
+            result.put("sizeBytes", payloadStore.sizeBytes());
+            result.put("needsRestore", needsRestore(payloadStore));
+            call.resolve(result);
+        }} catch (IOException | RuntimeException error) {{
+            call.reject("ملف النسخة السحابية تالف أو تعذرت قراءته: " + error.getMessage());
+        }}
+    }}
+
+    @PluginMethod
+    public void confirmPayloadRestored(PluginCall call) {{
+        try {{
+            TimeTasksBackupPayloadStore payloadStore = store();
+            if (payloadStore.read() == null) {{
+                call.reject("لا يمكن تأكيد استعادة ملف غير موجود");
+                return;
+            }}
+            boolean committed = preferences().edit()
+                .putBoolean(PAYLOAD_INITIALIZED, true).commit();
+            if (!committed) {{
+                call.reject("تم استيراد البيانات محليًا لكن تعذر تثبيت علامة اكتمال استعادة النسخة السحابية");
+                return;
+            }}
+            JSObject result = new JSObject();
+            result.put("confirmed", true);
+            call.resolve(result);
+        }} catch (IOException | RuntimeException error) {{
+            call.reject("تعذر تأكيد استعادة النسخة السحابية: " + error.getMessage());
+        }}
+    }}
+}}
+'''
+
+
 def configure(root: Path) -> None:
     app = root / "android" / "app"
     manifest_path = app / "src" / "main" / "AndroidManifest.xml"
@@ -228,6 +483,108 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
     (android_test_dir / "TimeTasksBackupAgentCompatibilityTest.java").write_text(
         compatibility_test, encoding="utf-8"
     )
+    # Register the file-backed cloud payload bridge beside the existing native
+    # stopwatch plugin. The payload lives under files/, the only allowlisted
+    # backup domain/path; SharedPreferences marker is intentionally not backed up.
+    payload_store = java_dir / "TimeTasksBackupPayloadStore.java"
+    payload_plugin = java_dir / "TimeTasksBackupPlugin.java"
+    payload_store.write_text(_payload_store_source(ns[0]), encoding="utf-8")
+    payload_plugin.write_text(_payload_plugin_source(ns[0]), encoding="utf-8")
+
+    activity_path = app / "src" / "main" / "java" / Path(*ns[0].split(".")) / "MainActivity.java"
+    if not activity_path.is_file():
+        raise ValueError("Generated Android MainActivity is missing; cannot register TimeTasksBackupPlugin")
+    activity = activity_path.read_text(encoding="utf-8")
+    package_line = re.search(r"(?m)^package\\s+[^;]+;\\s*$", activity)
+    if not package_line:
+        raise ValueError("Could not find MainActivity package declaration for backup plugin")
+    plugin_import = f"import {ns[0]}.TimeTasksBackupPlugin;"
+    if plugin_import not in activity:
+        activity = activity[:package_line.end()] + "\\n" + plugin_import + activity[package_line.end():]
+    registration = "registerPlugin(TimeTasksBackupPlugin.class);"
+    if registration not in activity:
+        super_call = re.search(r"(?m)^\\s*super\\.onCreate\\(savedInstanceState\\);\\s*$", activity)
+        if not super_call:
+            raise ValueError("Could not find MainActivity.onCreate super call for backup plugin registration")
+        indent = re.match(r"\\s*", super_call.group(0)).group(0)
+        activity = activity[:super_call.start()] + indent + registration + "\\n" + activity[super_call.start():]
+    activity_path.write_text(activity, encoding="utf-8")
+
+    android_test_dir = app / "src" / "androidTest" / "java" / Path(*ns[0].split("."))
+    payload_test = f\"\"\"package {ns[0]};
+
+import android.content.Context;
+
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
+
+/** Exercises the real app-private AtomicFile payload store on an Android device/emulator. */
+@RunWith(AndroidJUnit4.class)
+public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
+    private static final String VALID = "{{\\\"backupFormatVersion\\\":2,\\\"schemaVersion\\\":2,\\\"data\\\":{{\\\"tasks\\\":[],\\\"dailyLogs\\\":[]}}}}";
+
+    private TimeTasksBackupPayloadStore store() {{
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        return new TimeTasksBackupPayloadStore(context);
+    }}
+
+    @Test
+    public void writesAndReadsTheExactPayloadAndDeletesIt() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        try {{
+            payloadStore.write(VALID);
+            assertEquals(VALID, payloadStore.read());
+            assertEquals(true, payloadStore.exists());
+        }} finally {{
+            payloadStore.delete();
+        }}
+        assertEquals(null, payloadStore.read());
+    }}
+
+    @Test
+    public void rejectsInvalidOrOversizedPayloadWithoutReplacingExistingBackup() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        try {{
+            payloadStore.write(VALID);
+            try {{
+                payloadStore.write("{{\\\"backupFormatVersion\\\":2,\\\"data\\\":[]}}");
+                fail("invalid backup data object must be rejected");
+            }} catch (java.io.IOException expected) {{
+                // Expected: reject before starting the atomic replacement.
+            }}
+            assertEquals(VALID, payloadStore.read());
+
+            StringBuilder oversized = new StringBuilder(VALID);
+            while (oversized.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                    <= TimeTasksBackupPayloadStore.MAX_PAYLOAD_BYTES) {{
+                oversized.append(' ');
+            }}
+            try {{
+                payloadStore.write(oversized.toString());
+                fail("oversized backup must be rejected");
+            }} catch (java.io.IOException expected) {{
+                // Expected: the previous atomic payload must remain intact.
+            }}
+            assertEquals(VALID, payloadStore.read());
+        }} finally {{
+            payloadStore.delete();
+        }}
+    }}
+}}
+\"\"\"
+    (android_test_dir / "TimeTasksBackupPayloadStoreInstrumentationTest.java").write_text(
+        payload_test, encoding="utf-8"
+    )
+
     gradle_path.write_text(gradle, encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 
