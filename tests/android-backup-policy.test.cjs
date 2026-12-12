@@ -157,8 +157,10 @@ test('configuration is idempotent and replaces conflicting manifest attributes',
   assert.equal((once.match(/android:fullBackupOnly=/g) || []).length, 1);
   assert.equal((once.match(/android:fullBackupContent=/g) || []).length, 1);
   assert.equal((once.match(/android:dataExtractionRules=/g) || []).length, 1);
-  assert.equal((once.match(/registerPlugin\(TimeTasksBackupPlugin.class\)/g) || []).length, 1);
-  assert.equal((once.match(/TimeTasksBackupPlugin/g) || []).length, 2);
+  const activityOnce = fs.readFileSync(path.join(f.src,
+    'java/com/abac332211/timetasks/MainActivity.java'), 'utf8');
+  assert.equal((activityOnce.match(/registerPlugin\\(TimeTasksBackupPlugin.class\\)/g) || []).length, 1);
+  assert.equal((activityOnce.match(/TimeTasksBackupPlugin/g) || []).length, 2);
 });
 
 test('rejects missing or ambiguous Android namespace without changing manifest', (t) => {
