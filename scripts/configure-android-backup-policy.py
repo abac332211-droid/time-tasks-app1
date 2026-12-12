@@ -500,18 +500,18 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
         raise ValueError("Could not find MainActivity package declaration for backup plugin")
     plugin_import = f"import {ns[0]}.TimeTasksBackupPlugin;"
     if plugin_import not in activity:
-        activity = activity[:package_line.end()] + "\\n" + plugin_import + activity[package_line.end():]
+        activity = activity[:package_line.end()] + "\n" + plugin_import + activity[package_line.end():]
     registration = "registerPlugin(TimeTasksBackupPlugin.class);"
     if registration not in activity:
         super_call = re.search(r"(?m)^\s*super\.onCreate\(savedInstanceState\);\s*$", activity)
         if not super_call:
             raise ValueError("Could not find MainActivity.onCreate super call for backup plugin registration")
-        indent = re.match(r"\\s*", super_call.group(0)).group(0)
-        activity = activity[:super_call.start()] + indent + registration + "\\n" + activity[super_call.start():]
+        indent = re.match(r"\s*", super_call.group(0)).group(0)
+        activity = activity[:super_call.start()] + indent + registration + "\n" + activity[super_call.start():]
     activity_path.write_text(activity, encoding="utf-8")
 
     android_test_dir = app / "src" / "androidTest" / "java" / Path(*ns[0].split("."))
-    payload_test = f\"\"\"package {ns[0]};
+    payload_test = f"""package {ns[0]};
 
 import android.content.Context;
 
@@ -580,7 +580,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         }}
     }}
 }}
-\"\"\"
+"""
     (android_test_dir / "TimeTasksBackupPayloadStoreInstrumentationTest.java").write_text(
         payload_test, encoding="utf-8"
     )
