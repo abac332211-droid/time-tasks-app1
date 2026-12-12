@@ -2437,7 +2437,7 @@ test('Android cloud restore validates the payload before entering the existing t
   const api = vm.runInNewContext(source, context);
   assert.equal(await api.restoreAndroidCloudBackup(), true);
   assert.deepEqual(JSON.parse(JSON.stringify(previewed)), backup);
-  assert.match(html, /function showImportPreview\\(obj, afterSuccessfulImport\\)/);
-  assert.match(html, /afterSuccessfulImport\\(\\)/);
+  assert.match(html, /function showImportPreview\(obj, afterSuccessfulImport\)/);
+  assert.match(html, /afterSuccessfulImport\(\)/);
 });
 
