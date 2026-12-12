@@ -67,6 +67,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -128,14 +129,21 @@ final class TimeTasksBackupPayloadStore {{
     }}
 
     synchronized String read() throws IOException {{
-        if (!payloadFile.isFile()) return null;
-        long size = payloadFile.length();
-        if (size <= 0L || size > MAX_PAYLOAD_BYTES) {{
-            throw new IOException("Backup payload file is empty or exceeds the 10 MiB limit");
+        final FileInputStream opened;
+        try {{
+            // AtomicFile.openRead() first recovers a valid .bak after an interrupted
+            // write, rather than rejecting the file based on a half-written base.
+            opened = atomicFile.openRead();
+        }} catch (FileNotFoundException missing) {{
+            return null;
         }}
         byte[] bytes;
-        try (FileInputStream input = atomicFile.openRead();
-             ByteArrayOutputStream output = new ByteArrayOutputStream((int) size)) {{
+        try (FileInputStream input = opened) {{
+            long size = payloadFile.length();
+            if (size <= 0L || size > MAX_PAYLOAD_BYTES) {{
+                throw new IOException("Backup payload file is empty or exceeds the 10 MiB limit");
+            }}
+            ByteArrayOutputStream output = new ByteArrayOutputStream((int) size);
             byte[] buffer = new byte[8192];
             int count;
             int total = 0;
@@ -147,6 +155,7 @@ final class TimeTasksBackupPayloadStore {{
                 output.write(buffer, 0, count);
             }}
             bytes = output.toByteArray();
+            output.close();
         }}
         final String json;
         try {{
@@ -212,9 +221,14 @@ public final class TimeTasksBackupPlugin extends Plugin {{
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }}
 
-    private boolean needsRestore(TimeTasksBackupPayloadStore payloadStore) {{
+    static boolean requiresUserRestore(
+            TimeTasksBackupPayloadStore payloadStore, SharedPreferences prefs) {{
         return payloadStore.exists()
-            && !preferences().getBoolean(PAYLOAD_INITIALIZED, false);
+            && !prefs.getBoolean(PAYLOAD_INITIALIZED, false);
+    }}
+
+    private boolean needsRestore(TimeTasksBackupPayloadStore payloadStore) {{
+        return requiresUserRestore(payloadStore, preferences());
     }}
 
     @PluginMethod
