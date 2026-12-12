@@ -116,6 +116,12 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(agent, /super\.onRestoreFile\(data\)/);
   assert.match(agent, /Build\.VERSION\.SDK_INT >= 36/);
   assert.match(agent, /SDK_INT_FULL >= VERSION_CODES_FULL\.BAKLAVA_1/);
+  assert.ok(agent.includes("isIosCrossPlatformTransfer(data.getTransportFlags())"));
+  const qpr2Test = fs.readFileSync(path.join(f.src,
+    '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentQpr2Test.java'), 'utf8');
+  assert.ok(qpr2Test.includes('FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS'));
+  assert.ok(qpr2Test.includes('BAKLAVA_1'));
+  assert.ok(qpr2Test.includes('FLAG_CLIENT_SIDE_ENCRYPTION_ENABLED'));
   const runtimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentCompatibilityTest.java'), 'utf8');
   assert.match(runtimeTest, /Class\.forName/);
