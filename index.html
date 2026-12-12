@@ -1772,6 +1772,7 @@ function _writeSecondaryStorageVerified(key, serializedValue) {
     }
     _secondaryStorageBaselines[key] = verified;
     delete _secondaryStorageConflicts[key];
+    _scheduleAndroidCloudBackupSync();
     return true;
   } catch (readbackError) {
     _secondaryStorageConflicts[key] = true;
@@ -5091,6 +5092,7 @@ function saveData() {
         showAlertModal("تحذير اتساق التخزين", "تم التحقق من حفظ البيانات الأساسية، لكن تعذر إنشاء لقطة استرداد متسقة أو قراءة بياناتها. أوقفنا الكتابة اللاحقة حتى تُراجع الحالة.");
       }
     }
+    _scheduleAndroidCloudBackupSync();
     return true;
   } catch (e) {
     showAlertModal("تنبيه الحفظ", "تعذر حفظ البيانات. مساحة التخزين المحلية ممتلئة.");
@@ -8820,7 +8822,7 @@ function _recoverInterruptedImport() {
 }
 
 
-function showImportPreview(obj) {
+function showImportPreview(obj, afterSuccessfulImport) {
   if (typeof _hasPersistedPendingFocusCommit === "function"
       && _hasPersistedPendingFocusCommit()) {
     showAlertModal("الاستيراد محظور مؤقتًا",
@@ -9252,8 +9254,23 @@ function showImportPreview(obj) {
             "تم التحقق من المجموعات المستوردة، لكن لم نتمكن من اعتماد النسخة الدوّارة داخل القفل. احتُفظت بنسخة التراجع ولم نعلن اكتمال العملية.");
           return;
         }
-        try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
-        _reloadAfterVerifiedOperation();
+        function _finishVerifiedImportReload() {
+          try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
+          _scheduleAndroidCloudBackupSync();
+          _reloadAfterVerifiedOperation();
+        }
+        if (typeof afterSuccessfulImport === "function") {
+          Promise.resolve().then(afterSuccessfulImport).then(function() {
+            _finishVerifiedImportReload();
+          }).catch(function(cloudRestoreMarkerError) {
+            console.error("Imported app data is valid, but cloud-restore completion marker failed:", cloudRestoreMarkerError);
+            showAlertModal("تم استيراد البيانات مع تنبيه",
+              "تم التحقق من بيانات التطبيق واستعادتها، لكن تعذر تثبيت علامة اكتمال استعادة النسخة السحابية. لن يستبدل التطبيق ملف النسخة القديم تلقائيًا؛ أعد فتح الاستعادة للتحقق من الحالة.");
+            _finishVerifiedImportReload();
+          });
+        } else {
+          _finishVerifiedImportReload();
+        }
         }).catch(function(importLockError) {
           console.error("Manual import could not acquire the Stopwatch lock:", importLockError);
           showAlertModal("تعذر تأمين الاستيراد",
