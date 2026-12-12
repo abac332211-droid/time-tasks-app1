@@ -76,7 +76,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 final class TimeTasksBackupPayloadStore {{
-    static final int MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
+    static final int MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
 
     private final File payloadFile;
     private final AtomicFile atomicFile;
@@ -96,7 +96,7 @@ final class TimeTasksBackupPayloadStore {{
         }}
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_PAYLOAD_BYTES) {{
-            throw new IOException("Backup payload exceeds the 10 MiB limit");
+            throw new IOException("Backup payload exceeds the 20 MiB limit");
         }}
         try {{
             JSONObject root = new JSONObject(json);
@@ -141,7 +141,7 @@ final class TimeTasksBackupPayloadStore {{
         try (FileInputStream input = opened) {{
             long size = payloadFile.length();
             if (size <= 0L || size > MAX_PAYLOAD_BYTES) {{
-                throw new IOException("Backup payload file is empty or exceeds the 10 MiB limit");
+                throw new IOException("Backup payload file is empty or exceeds the 20 MiB limit");
             }}
             ByteArrayOutputStream output = new ByteArrayOutputStream((int) size);
             byte[] buffer = new byte[8192];
@@ -150,7 +150,7 @@ final class TimeTasksBackupPayloadStore {{
             while ((count = input.read(buffer)) != -1) {{
                 total += count;
                 if (total > MAX_PAYLOAD_BYTES) {{
-                    throw new IOException("Backup payload exceeds the 10 MiB limit");
+                    throw new IOException("Backup payload exceeds the 20 MiB limit");
                 }}
                 output.write(buffer, 0, count);
             }}
