@@ -1772,7 +1772,7 @@ function _writeSecondaryStorageVerified(key, serializedValue) {
     }
     _secondaryStorageBaselines[key] = verified;
     delete _secondaryStorageConflicts[key];
-    _scheduleAndroidCloudBackupSync();
+    if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
     return true;
   } catch (readbackError) {
     _secondaryStorageConflicts[key] = true;
@@ -5092,7 +5092,7 @@ function saveData() {
         showAlertModal("تحذير اتساق التخزين", "تم التحقق من حفظ البيانات الأساسية، لكن تعذر إنشاء لقطة استرداد متسقة أو قراءة بياناتها. أوقفنا الكتابة اللاحقة حتى تُراجع الحالة.");
       }
     }
-    _scheduleAndroidCloudBackupSync();
+    if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
     return true;
   } catch (e) {
     showAlertModal("تنبيه الحفظ", "تعذر حفظ البيانات. مساحة التخزين المحلية ممتلئة.");
@@ -9256,7 +9256,7 @@ function showImportPreview(obj, afterSuccessfulImport) {
         }
         function _finishVerifiedImportReload() {
           try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
-          _scheduleAndroidCloudBackupSync();
+          if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
           _reloadAfterVerifiedOperation();
         }
         if (typeof afterSuccessfulImport === "function") {
