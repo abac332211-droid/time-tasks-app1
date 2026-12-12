@@ -87,3 +87,74 @@
 - هل حدثت المشكلة بعد استعادة نسخة احتياطية أم في استخدام جديد.
 
 لا ترفق نسخة احتياطية تحتوي بيانات شخصية عند الإبلاغ عن خطأ؛ أنشئ عينة اختبار خالية من المعلومات الخاصة.
+
+## 8. Android cloud Backup/Restore — isolated Debug test only
+
+> **Safety boundary:** run these steps only against **com.abac332211.timetasks.debug** and synthetic test data. Do not uninstall, clear storage, overwrite, or restore over **com.abac332211.timetasks** or any production installation. Keep the exact Debug APK artifact used for the backup so the same APK/signing identity is used for reinstall.
+
+### Prepare the isolated test dataset
+
+Create only synthetic records and note their IDs/counts:
+- at least two tasks, one project, a distinct setting value, and two focus-session records;
+- one Stopwatch session and one Pomodoro session with known elapsed values;
+- one pending Pomodoro phase confirmation, if the fixture supports it.
+
+Record task/project/session counts and timer state before backup. Do not import real user records into this Debug package.
+
+### Request and verify the Android backup
+
+1. Install the Debug APK and confirm the package is **com.abac332211.timetasks.debug**.
+2. In Android Settings, enable device backup and confirm the account/transport reports client-side encryption capability. Do not assume the app's local JSON file is separately password-encrypted: Android's Auto Backup transport supplies the cloud client-side encryption gate; the payload file stays in the app-private files directory and is protected at rest by Android's device storage encryption.
+3. In TimeTasks Debug, use **«إنشاء أو تحديث نسخة Android السحابية»**. The app should confirm only that it wrote the payload file locally and notified BackupManager; that message is not proof that the remote cloud backup has completed.
+4. On a test device with ADB, run and save the output:
+       adb shell bmgr list transports
+       adb shell bmgr backupnow com.abac332211.timetasks.debug
+       adb shell dumpsys backup
+5. Also capture the Android Settings backup status/time. The selected transport must be the intended cloud transport; a local/test transport is not evidence of a Google cloud backup.
+
+### Restore round-trip
+
+1. Keep the exact same Debug APK artifact and the synthetic dataset. Confirm the cloud backup has completed before proceeding.
+2. Uninstall **only** com.abac332211.timetasks.debug; never uninstall the production package.
+3. Reinstall the same Debug APK artifact. Allow Android's restore flow to complete.
+4. Open TimeTasks Debug and select **«استعادة النسخة السحابية على Android»**. Review the import preview before confirming.
+5. Verify tasks, projects, settings, focus sessions, and all counts/IDs against the recorded fixture. Verify that repeating the same restore does not append duplicate focus sessions.
+6. Verify Stopwatch and Pomodoro return paused at the saved elapsed value. No time spent while the app was absent may be added. A pending Pomodoro phase must remain pending for one confirmation only.
+7. Capture dumpsys backup, Android Settings backup status, application logs, package name, Android build fingerprint, APK SHA-256, and the tested source SHA.
+
+### Failure and rollback cases
+
+- Corrupt JSON and unsupported schema must be rejected before the local import transaction starts. CI fixtures cover those inputs; never corrupt a payload containing real user information.
+- Import write/readback failure must roll back to the pre-import snapshot. Use only disposable Debug fixtures and automated fault-injection tests for intentional failure.
+- AtomicFile recovery must restore the previous .bak after an interrupted write; the Android instrumentation test exercises this with a synthetic payload.
+- A restored cloud payload must not be silently overwritten by an automatic save before the user reviews and confirms the restore.
+
+### Android lifecycle and notifications
+
+On the same isolated Debug installation:
+- grant and deny notification permission, then verify the UI and scheduling result match the permission state;
+- set a reminder for a synthetic task and verify create/update/complete/delete do not leave duplicate pending notifications;
+- test Doze and battery saver, and record actual delivery time rather than assuming exact-minute delivery;
+- reboot and verify the documented reminder recovery behavior;
+- force-stop, then reopen manually and verify recovery; do not interpret a force-stopped package as a normally running background app;
+- exercise Stopwatch/Pomodoro through backgrounding, process death, and reboot, checking pause/recovery behavior.
+
+### Evidence record
+
+Fill this record for every physical-device run:
+
+| Field | Value |
+|---|---|
+| Source branch and full SHA | |
+| Debug APK SHA-256 | |
+| Package ID | com.abac332211.timetasks.debug |
+| Device model / Android build fingerprint | |
+| Android SDK / full minor API version | |
+| Backup transport and encryption state | |
+| Backup request result and system backup status | |
+| Restore result and counts/IDs comparison | |
+| Stopwatch / Pomodoro state before and after | |
+| Doze / reboot / Force Stop observations | |
+| Logs and evidence locations | |
+
+**Not yet executed by CI or this document:** an actual physical-device cloud Backup/Restore round-trip. The API 36.1 emulator flag test checks the iOS-transfer decision logic, but does not simulate the platform's real iOS hand-off transport. Since TimeTasks has no iOS companion app, that real hand-off cannot be produced from the current product configuration.
