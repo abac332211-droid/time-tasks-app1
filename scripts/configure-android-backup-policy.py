@@ -527,6 +527,7 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
     payload_test = f"""package {ns[0]};
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -560,6 +561,25 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
             payloadStore.delete();
         }}
         assertEquals(null, payloadStore.read());
+    }}
+
+    @Test
+    public void restoredPayloadRequiresExplicitResolutionBeforeAutomaticReplacement() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SharedPreferences prefs = context.getSharedPreferences(
+            "time_tasks_cloud_backup", Context.MODE_PRIVATE);
+        payloadStore.delete();
+        prefs.edit().clear().commit();
+        try {{
+            payloadStore.write(VALID);
+            assertEquals(true, TimeTasksBackupPlugin.requiresUserRestore(payloadStore, prefs));
+            assertEquals(true, prefs.edit().putBoolean("payload_initialized", true).commit());
+            assertEquals(false, TimeTasksBackupPlugin.requiresUserRestore(payloadStore, prefs));
+        }} finally {{
+            payloadStore.delete();
+            prefs.edit().clear().commit();
+        }}
     }}
 
     @Test
