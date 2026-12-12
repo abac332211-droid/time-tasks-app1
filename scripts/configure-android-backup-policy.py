@@ -170,16 +170,26 @@ final class TimeTasksBackupPayloadStore {{
         return json;
     }}
 
+    private File backupFile() {{
+        return new File(payloadFile.getPath() + ".bak");
+    }}
+
     synchronized boolean exists() {{
-        return payloadFile.isFile() && payloadFile.length() > 0L;
+        File backup = backupFile();
+        return (payloadFile.isFile() && payloadFile.length() > 0L)
+            || (backup.isFile() && backup.length() > 0L);
     }}
 
     synchronized long sizeBytes() {{
-        return payloadFile.isFile() ? payloadFile.length() : 0L;
+        File backup = backupFile();
+        if (payloadFile.isFile() && payloadFile.length() > 0L) return payloadFile.length();
+        return backup.isFile() ? backup.length() : 0L;
     }}
 
     synchronized long lastModified() {{
-        return payloadFile.isFile() ? payloadFile.lastModified() : 0L;
+        File backup = backupFile();
+        if (payloadFile.isFile() && payloadFile.length() > 0L) return payloadFile.lastModified();
+        return backup.isFile() ? backup.lastModified() : 0L;
     }}
 
     synchronized void delete() {{
@@ -536,7 +546,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /** Exercises the real app-private AtomicFile payload store on an Android device/emulator. */
@@ -579,6 +591,27 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         }} finally {{
             payloadStore.delete();
             prefs.edit().clear().commit();
+        }}
+    }}
+
+    @Test
+    public void interruptedAtomicWriteRecoversThePreviousBackupFile() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        java.io.File base = payloadStore.payloadFileForTest();
+        java.io.File backup = new java.io.File(base.getPath() + ".bak");
+        try {{
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(backup)) {{
+                output.write(VALID.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                output.getFD().sync();
+            }}
+            assertTrue("backup sidecar must be discoverable after interrupted write", payloadStore.exists());
+            assertEquals(VALID, payloadStore.read());
+            assertTrue("AtomicFile must restore the prior base file", base.isFile());
+            assertFalse("AtomicFile must remove the consumed backup sidecar", backup.exists());
+        }} finally {{
+            payloadStore.delete();
+            backup.delete();
         }}
     }}
 
