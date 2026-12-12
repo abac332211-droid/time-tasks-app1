@@ -135,12 +135,19 @@ jobs:
 
       - name: Verify BackupAgent class loading on Android 15
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Hosted Ubuntu runners lack /dev/kvm. Explicitly permit QEMU TCG
+          # when the action disables KVM acceleration; otherwise QEMU exits
+          # before ADB can discover emulator-5554.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 900
           script: |
             cd android
             ./gradlew connectedDebugAndroidTest --no-daemon
