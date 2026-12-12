@@ -2441,3 +2441,87 @@ test('Android cloud restore validates the payload before entering the existing t
   assert.match(html, /then\(afterSuccessfulImport\)/);
 });
 
+
+
+test('Android cloud restore rejects corrupt JSON without entering the local import transaction', async () => {
+  let importCalls = 0;
+  const alerts = [];
+  const context = {
+    window: {
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: '{"backupFormatVersion":2,' })
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup() {
+      throw new Error('validateBackup must not be called for invalid JSON');
+    },
+    showImportPreview() { importCalls += 1; },
+    showAlertModal(title, message) { alerts.push({ title, message }); },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+
+  assert.equal(await api.restoreAndroidCloudBackup(), false);
+  assert.equal(importCalls, 0);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].title, /ملف النسخة تالف/);
+});
+
+test('Android cloud restore rejects unsupported schema before touching existing local data', async () => {
+  let importCalls = 0;
+  let validationCalls = 0;
+  const alerts = [];
+  const unsupported = {
+    backupFormatVersion: 999,
+    schemaVersion: 999,
+    data: { tasks: [], dailyLogs: [] }
+  };
+  const context = {
+    window: {
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: JSON.stringify(unsupported) })
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup() {
+      validationCalls += 1;
+      return { valid: false, reason: 'unsupported_version_fixture' };
+    },
+    showImportPreview() { importCalls += 1; },
+    showAlertModal(title, message) { alerts.push({ title, message }); },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+
+  assert.equal(await api.restoreAndroidCloudBackup(), false);
+  assert.equal(validationCalls, 1);
+  assert.equal(importCalls, 0);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].title, /غير متوافقة/);
+});
+
