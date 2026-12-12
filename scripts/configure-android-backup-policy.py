@@ -427,6 +427,10 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
                 && Build.VERSION.SDK_INT_FULL >= VERSION_CODES_FULL.BAKLAVA_1;
     }}
 
+    static boolean isIosCrossPlatformTransfer(int transportFlags) {{
+        return (transportFlags & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0;
+    }}
+
     @Override
     public void onBackup(
             ParcelFileDescriptor oldState,
@@ -448,8 +452,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
         // The iOS transport flag is defined in API 36.1. Check only on Android 16+;
         // on older versions this feature and its transport flag do not exist.
         if (isAndroid16Qpr2OrLater()
-                && (data.getTransportFlags()
-                & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
+                && isIosCrossPlatformTransfer(data.getTransportFlags())) {{
             return;
         }}
         super.onFullBackup(data);
@@ -458,8 +461,7 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
     @Override
     public void onRestoreFile(FullRestoreDataInput data) throws IOException {{
         if (isAndroid16Qpr2OrLater()
-                && (data.getTransportFlags()
-                & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0) {{
+                && isIosCrossPlatformTransfer(data.getTransportFlags())) {{
             return;
         }}
         super.onRestoreFile(data);
@@ -506,6 +508,44 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
 """
     (android_test_dir / "TimeTasksBackupAgentCompatibilityTest.java").write_text(
         compatibility_test, encoding="utf-8"
+    )
+
+    qpr2_test = f"""package {ns[0]};
+
+import android.app.backup.BackupAgent;
+import android.os.Build;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/** Exercises the exact API 36.1 transport flag predicate on Android 16 QPR2. */
+@RunWith(AndroidJUnit4.class)
+public final class TimeTasksBackupAgentQpr2Test {{
+    @Test
+    public void rejectsIosExportAndImportFlagsButAllowsEncryptedCloudBackup() {{
+        assertTrue("test must run on Android 16 QPR2 / API 36.1",
+            Build.VERSION.SDK_INT >= 36
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1);
+
+        int ios = BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS;
+        int cloudEncryption = BackupAgent.FLAG_CLIENT_SIDE_ENCRYPTION_ENABLED;
+        int deviceTransfer = BackupAgent.FLAG_DEVICE_TO_DEVICE_TRANSFER;
+
+        assertTrue(TimeTasksBackupAgent.isIosCrossPlatformTransfer(ios));
+        assertTrue(TimeTasksBackupAgent.isIosCrossPlatformTransfer(ios | cloudEncryption));
+        assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(0));
+        assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(cloudEncryption));
+        assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(deviceTransfer));
+    }}
+}}
+"""
+    (android_test_dir / "TimeTasksBackupAgentQpr2Test.java").write_text(
+        qpr2_test, encoding="utf-8"
     )
     # Register the file-backed cloud payload bridge beside the existing native
     # stopwatch plugin. The payload lives under files/, the only allowlisted
