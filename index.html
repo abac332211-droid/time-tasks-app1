@@ -1345,7 +1345,10 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
   <div class="card">
     <h3>📦 النسخ الاحتياطي الكامل</h3>
     <p class="small">احفظ نسخة كاملة من كل بياناتك في ملف واحد. يمكنك استعادته لاحقًا أو على هاتف آخر.</p>
-    <button class="btn-primary" onclick="exportBackup()">📦 تصدير نسخة احتياطية</button>
+    <button class="btn-primary" onclick="exportBackup()">📦 تصدير نسخة احتياطية إلى ملف</button>
+    <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="syncAndroidCloudBackup()">☁️ إنشاء أو تحديث نسخة Android السحابية</button>
+    <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="restoreAndroidCloudBackup()">☁️ استعادة النسخة السحابية على Android</button>
+    <p class="small">تُحفظ نسخة Android في ملف التطبيق الخاص، ويُسمح بنسخها السحابي فقط عند توفر تشفير النقل من Android. لا يشمل ذلك نقل الجهاز إلى جهاز آخر.</p>
   </div>
 
   <div class="card">
@@ -8196,6 +8199,109 @@ function showBackupTextModal(text, filename) {
     else trapFocus(e);
   };
   document.addEventListener("keydown", _modalKeyHandler);
+}
+
+var _androidCloudBackupSyncTimer = null;
+var _androidCloudBackupSyncPromise = null;
+
+function _androidCloudBackupPlugin() {
+  try {
+    return window.Capacitor && window.Capacitor.Plugins
+      ? window.Capacitor.Plugins.TimeTasksBackup || null : null;
+  } catch (e) { return null; }
+}
+
+function _syncAndroidCloudBackupPayload() {
+  var plugin = _androidCloudBackupPlugin();
+  if (!plugin || typeof plugin.writePayload !== "function") {
+    return Promise.reject(new Error("نسخ Android السحابي غير متاح في هذه البيئة."));
+  }
+  if (_androidCloudBackupSyncPromise) return _androidCloudBackupSyncPromise;
+  var operation = _withStopwatchTransactionLock(function() {
+    if (!_appInitCompleted || storageRecoveryRequired) {
+      throw new Error("التطبيق لم يكمل فحص سلامة التخزين؛ لم نُنشئ نسخة سحابية.");
+    }
+    var backup = buildBackupObject();
+    return plugin.writePayload({ json: JSON.stringify(backup) });
+  }).then(function(result) {
+    if (!result || result.saved !== true) throw new Error("لم يؤكد Android حفظ ملف النسخة.");
+    return result;
+  });
+  _androidCloudBackupSyncPromise = Promise.resolve(operation).finally(function() {
+    _androidCloudBackupSyncPromise = null;
+  });
+  return _androidCloudBackupSyncPromise;
+}
+
+function syncAndroidCloudBackup() {
+  return _syncAndroidCloudBackupPayload().then(function(result) {
+    showToast("✅ حُفظ ملف النسخة السحابية محليًا وأُبلغ Android بوجود بيانات جديدة.");
+    return result;
+  }).catch(function(error) {
+    console.warn("Android cloud backup payload sync was not completed:", error);
+    showAlertModal("تعذر تحديث النسخة السحابية",
+      escapeHTML(error && error.message ? error.message : "تعذر حفظ ملف النسخة."));
+    return false;
+  });
+}
+
+function _scheduleAndroidCloudBackupSync() {
+  if (!_androidCloudBackupPlugin()) return false;
+  if (_androidCloudBackupSyncTimer !== null) clearTimeout(_androidCloudBackupSyncTimer);
+  _androidCloudBackupSyncTimer = setTimeout(function() {
+    _androidCloudBackupSyncTimer = null;
+    _syncAndroidCloudBackupPayload().catch(function(error) {
+      // A restored cloud payload is deliberately protected from automatic
+      // replacement until the user reviews and confirms its import.
+      console.warn("Deferred Android cloud backup sync was not completed:", error);
+    });
+  }, 1500);
+  return true;
+}
+
+function restoreAndroidCloudBackup() {
+  var plugin = _androidCloudBackupPlugin();
+  if (!plugin || typeof plugin.getPayloadStatus !== "function"
+      || typeof plugin.readPayload !== "function") {
+    showAlertModal("النسخة السحابية غير متاحة",
+      "هذه الوظيفة تتطلب إصدار Android الذي يحتوي على جسر النسخ الاحتياطي.");
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(plugin.getPayloadStatus()).then(function(status) {
+    if (!status || status.available !== true) {
+      showAlertModal("لا توجد نسخة سحابية",
+        "لم يُستعد ملف نسخة Android على هذا الجهاز. أنشئ نسخة سحابية من الجهاز المصدر أولًا، وتأكد من تفعيل Android Backup.");
+      return null;
+    }
+    return plugin.readPayload();
+  }).then(function(payload) {
+    if (!payload) return false;
+    var backup;
+    try {
+      backup = JSON.parse(payload.json);
+    } catch (error) {
+      showAlertModal("ملف النسخة تالف", "تعذر تحليل محتوى النسخة السحابية. لم نغيّر أي بيانات محلية.");
+      return false;
+    }
+    var check = validateBackup(backup);
+    if (!check.valid) {
+      showAlertModal("النسخة السحابية غير متوافقة",
+        escapeHTML(check.reason) + "<br>لم نغيّر أي بيانات محلية.");
+      return false;
+    }
+    showImportPreview(backup, function() {
+      if (typeof plugin.confirmPayloadRestored !== "function") {
+        return Promise.reject(new Error("إصدار الجسر لا يدعم تأكيد اكتمال الاستعادة."));
+      }
+      return plugin.confirmPayloadRestored();
+    });
+    return true;
+  }).catch(function(error) {
+    console.warn("Android cloud backup restore could not be prepared:", error);
+    showAlertModal("تعذر قراءة النسخة السحابية",
+      escapeHTML(error && error.message ? error.message : "تعذرت قراءة ملف النسخة."));
+    return false;
+  });
 }
 
 function exportBackup() {
