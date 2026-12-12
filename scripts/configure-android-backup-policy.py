@@ -6,7 +6,7 @@ API 28-30: encrypted-cloud-only file backup.
 API 31+: encrypted cloud backup only; Android D2D is denied by XML rules.
 Android 16 QPR2+: the BackupAgent rejects all iOS cross-platform export/restore
 callbacks. No iOS companion identifiers are required or fabricated.
-The payload file is intentionally provisioned by a later native-plugin change.
+A native Capacitor plugin maintains the allowlisted payload using atomic app-private file writes.
 """
 from __future__ import annotations
 
@@ -495,7 +495,7 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
     if not activity_path.is_file():
         raise ValueError("Generated Android MainActivity is missing; cannot register TimeTasksBackupPlugin")
     activity = activity_path.read_text(encoding="utf-8")
-    package_line = re.search(r"(?m)^package\\s+[^;]+;\\s*$", activity)
+    package_line = re.search(r"(?m)^package\s+[^;]+;\s*$", activity)
     if not package_line:
         raise ValueError("Could not find MainActivity package declaration for backup plugin")
     plugin_import = f"import {ns[0]}.TimeTasksBackupPlugin;"
@@ -503,7 +503,7 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
         activity = activity[:package_line.end()] + "\\n" + plugin_import + activity[package_line.end():]
     registration = "registerPlugin(TimeTasksBackupPlugin.class);"
     if registration not in activity:
-        super_call = re.search(r"(?m)^\\s*super\\.onCreate\\(savedInstanceState\\);\\s*$", activity)
+        super_call = re.search(r"(?m)^\s*super\.onCreate\(savedInstanceState\);\s*$", activity)
         if not super_call:
             raise ValueError("Could not find MainActivity.onCreate super call for backup plugin registration")
         indent = re.match(r"\\s*", super_call.group(0)).group(0)
@@ -597,7 +597,7 @@ def main() -> int:
         configure(args.root.resolve())
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print("Configured fail-closed cloud-only Android backup rules (payload bridge not installed)")
+    print("Configured encrypted-cloud-only Android payload bridge and API 36.1 transfer guard")
     return 0
 
 
