@@ -132,7 +132,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadStore, /new AtomicFile\(payloadFile\)/);
   assert.match(payloadStore, /atomicFile\.startWrite\(\)/);
   assert.match(payloadStore, /atomicFile\.finishWrite\(output\)/);
-  assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 10 \* 1024 \* 1024/);
+  assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 20 \* 1024 \* 1024/);
   const payloadPlugin = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/TimeTasksBackupPlugin.java'), 'utf8');
   assert.match(payloadPlugin, /BackupManager\.dataChanged/);
