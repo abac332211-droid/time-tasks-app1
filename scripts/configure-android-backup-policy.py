@@ -372,10 +372,12 @@ public final class TimeTasksBackupPlugin extends Plugin {{
     public void rejectPayloadRestore(PluginCall call) {{
         try {{
             TimeTasksBackupPayloadStore payloadStore = store();
-            if (!needsRestore(payloadStore)) {{
-                call.reject("لا توجد نسخة سحابية مستعادة معلقة لرفضها");
+            if (!payloadStore.exists()) {{
+                call.reject("لا يوجد ملف نسخة سحابية لعزله");
                 return;
             }}
+            // The UI invokes this only after explicit user confirmation. Permit
+            // rejection of a damaged local payload as well as a cloud-restored one.
             File quarantined = payloadStore.quarantineAndDelete();
             boolean committed = preferences().edit()
                 .putBoolean(PAYLOAD_INITIALIZED, true).commit();
@@ -743,6 +745,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
             quarantined = payloadStore.quarantineAndDelete();
             assertFalse("rejected payload must leave the allowlisted path", payloadStore.exists());
             assertTrue("rejected bytes must remain in app-private quarantine", quarantined.isFile());
+            assertEquals("rejected", quarantined.getParentFile().getName());
             assertEquals(java.util.Arrays.toString(corrupt),
                 java.util.Arrays.toString(java.nio.file.Files.readAllBytes(quarantined.toPath())));
             java.io.File quarantinedBackup = new java.io.File(quarantined.getPath() + ".bak");
