@@ -1728,3 +1728,7 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 
 - CI emulator-only installation mitigation: before instrumented tests, the ephemeral API 35 / API 36.1 emulators disable Play Protect package verification for ADB-installed test APKs (`package_verifier_enable=0`, `verifier_verify_adb_installs=0`) and increase the app-integrity verification timeout to 600000 ms. The workflow asserts the settings values. This is limited to disposable CI emulators; it does not change app permissions or production devices.
+
+
+- فحص إضافي لكشف عيبين حدوديين: (1) مزامنة الإشعارات كانت تتجاوز فحص إذن exact alarm إذا طابق التنبيه الموجود البيانات المتوقعة؛ أضيف preflight مركزي حتى لا تُسجل المزامنة ناجحة بعد سحب الإذن، مع إبقاء التذكير القائم دون إلغاء. (2) ملف النسخة صفر الحجم كان يُعامل كأنه غير موجود؛ أصبح وجود ملف base أو `.bak` كافياً لإظهاره كحمولة تحتاج مراجعة، وأضيف اختبار instrumentation يعزله مع الاحتفاظ بالملف الفارغ.
+- هذه التغييرات على رأس لاحق من PR #83؛ لم تُختبر بعد على CI أو هاتف فعلي.

@@ -12453,6 +12453,9 @@ async function _syncAllTaskNotifications() {
       if (remainingIds.length) await LN.cancel({ notifications: remainingIds });
       return false;
     }
+    // Even when the pending alarm metadata matches, Android may have revoked
+    // exact-alarm access independently. Never report a healthy sync in that state.
+    if (!await _checkExactAlarmPermission(LN)) return false;
 
     for (var i = 0; i < desired.length; i++) {
       var entry = desired[i];

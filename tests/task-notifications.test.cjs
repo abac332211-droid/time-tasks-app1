@@ -205,6 +205,29 @@ test('missing exact-alarm access preserves the previous task reminder and report
   assert.equal(harness.pending()[0].body, 'التذكير القائم');
 });
 
+test('matching existing task reminders still report failed sync after exact-alarm access is revoked', async () => {
+  const task = { id: 74, name: 'تذكير قائم', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const harness = makeNotificationHarness({ tasks: [task], exactAlarm: 'denied' });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+  const id = fns._taskNotificationId(task.id);
+  const at = fns._taskReminderAt(task);
+  harness.pending().push({
+    id,
+    title: 'تذكير بمهمة',
+    body: 'تذكير قائم',
+    schedule: { at },
+    isExactNotification: true,
+    isExactMandatory: true,
+    extra: { kind: 'task-reminder', taskId: String(task.id), deliveryMode: 'allowWhileIdle' }
+  });
+
+  assert.equal(await fns._syncAllTaskNotifications(), false);
+  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.cancel.length, 0);
+  assert.equal(harness.calls.schedule.length, 0);
+  assert.equal(harness.pending().length, 1);
+});
+
 test('time-critical reminders require exact alarms and never accept an inexact fallback', async () => {
   const { _scheduleExactCapacitorNotification } = loadFunctions(['_scheduleExactCapacitorNotification']);
   const calls = { scheduled: [], cancelled: [] };

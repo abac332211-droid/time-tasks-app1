@@ -176,8 +176,7 @@ final class TimeTasksBackupPayloadStore {{
 
     synchronized boolean exists() {{
         File backup = backupFile();
-        return (payloadFile.isFile() && payloadFile.length() > 0L)
-            || (backup.isFile() && backup.length() > 0L);
+        return payloadFile.isFile() || backup.isFile();
     }}
 
     synchronized long sizeBytes() {{
@@ -725,6 +724,33 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         }} finally {{
             payloadStore.delete();
             backup.delete();
+        }}
+    }}
+
+    @Test
+    public void zeroBytePayloadIsDetectedAndCanBeQuarantined() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        java.io.File original = payloadStore.payloadFileForTest();
+        java.io.File quarantined = null;
+        try {{
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{
+                output.getFD().sync();
+            }}
+            assertTrue("zero-byte base file is still an existing corrupt payload", payloadStore.exists());
+            try {{
+                payloadStore.read();
+                fail("empty payload must not be accepted");
+            }} catch (java.io.IOException expected) {{
+                // Expected: the empty file must be visible so the user can reject/quarantine it.
+            }}
+            quarantined = payloadStore.quarantineAndDelete();
+            assertTrue("empty rejected file must be retained for recovery", quarantined.isFile());
+            assertEquals(0L, quarantined.length());
+            assertFalse("quarantine must release the allowlisted payload path", payloadStore.exists());
+        }} finally {{
+            payloadStore.delete();
+            if (quarantined != null) quarantined.delete();
         }}
     }}
 
