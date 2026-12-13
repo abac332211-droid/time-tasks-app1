@@ -144,7 +144,10 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadPlugin, /requiresUserRestore/);
   assert.match(payloadPlugin, /confirmPayloadRestored/);
   assert.match(payloadPlugin, /rejectPayloadRestore/);
+  assert.match(payloadPlugin, /if \(!payloadStore\.exists\(\)\)/,
+    'an explicit rejection must also release a corrupt local payload when it was not restored from cloud');
   assert.match(payloadStore, /quarantineAndDelete/);
+  assert.match(payloadStore, /new File\\(payloadFile\\.getParentFile\\(\\), "rejected"\\)/);
   const payloadRuntimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
   assert.match(payloadRuntimeTest, /writesAndReadsTheExactPayload/);
