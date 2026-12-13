@@ -195,8 +195,14 @@ final class TimeTasksBackupPayloadStore {{
     synchronized File quarantineAndDelete() throws IOException {{
         // Preserve a user-rejected restore outside the sole Auto Backup allowlist.
         // Same-directory renames keep the original bytes and avoid parsing untrusted data.
-        File rejected = new File(payloadFile.getParentFile(),
-            "cloud-backup-v1.rejected-" + System.nanoTime() + ".json");
+        File quarantineDirectory = new File(payloadFile.getParentFile(), "rejected");
+        if (!quarantineDirectory.isDirectory()
+                && !quarantineDirectory.mkdirs()
+                && !quarantineDirectory.isDirectory()) {{
+            throw new IOException("Could not create the local rejected-backup quarantine");
+        }}
+        File rejected = new File(quarantineDirectory,
+            "cloud-backup-v1-rejected-" + System.nanoTime() + ".json");
         File rejectedBackup = new File(rejected.getPath() + ".bak");
         File backup = backupFile();
         boolean movedPayload = false;
