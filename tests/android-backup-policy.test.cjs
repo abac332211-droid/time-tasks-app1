@@ -125,7 +125,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   const runtimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentCompatibilityTest.java'), 'utf8');
   assert.match(runtimeTest, /Class\.forName/);
-  assert.match(runtimeTest, /assignableFrom/);
+  assert.match(runtimeTest, /isAssignableFrom/);
   assert.doesNotMatch(runtimeTest, /getDeclaredMethods|getParameterTypes|FullRestoreDataInput/,
     'API 35 must load the class without resolving API 36.1 callback parameter types');
   assert.match(qpr2Test, /FullRestoreDataInput/);
