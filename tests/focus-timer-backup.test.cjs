@@ -2525,3 +2525,22 @@ test('Android cloud restore rejects unsupported schema before touching existing 
   assert.match(alerts[0].title, /غير متوافقة/);
 });
 
+
+
+test('rejecting an invalid Android cloud restore requires consent and quarantines before resnapshot', () => {
+  const rejectStart = html.indexOf('function _rejectAndroidCloudBackupRestore(');
+  const restoreStart = html.indexOf('function restoreAndroidCloudBackup()');
+  assert.notEqual(rejectStart, -1, 'missing explicit rejection flow');
+  assert.ok(restoreStart > rejectStart, 'rejection helper must precede restore flow');
+  const rejectSource = html.slice(rejectStart, restoreStart);
+  assert.match(rejectSource, /window\.confirm/);
+  assert.match(rejectSource, /plugin\.rejectPayloadRestore\(\)/);
+  assert.match(rejectSource, /result\.quarantined !== true/);
+  assert.match(rejectSource, /_syncAndroidCloudBackupPayload\(\)/);
+  assert.match(rejectSource, /لم تُستورد بياناتها/);
+  const restoreEnd = html.indexOf('\n}', restoreStart);
+  const restoreSource = html.slice(restoreStart, restoreEnd + 2);
+  assert.match(restoreSource, /_rejectAndroidCloudBackupRestore\(plugin/);
+  assert.match(restoreSource, /validateBackup\(backup\)/);
+  assert.match(restoreSource, /confirmPayloadRestored/);
+});
