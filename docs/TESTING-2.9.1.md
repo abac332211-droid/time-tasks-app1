@@ -128,6 +128,8 @@ Record task/project/session counts and timer state before backup. Do not import 
 - Import write/readback failure must roll back to the pre-import snapshot. Use only disposable Debug fixtures and automated fault-injection tests for intentional failure.
 - AtomicFile recovery must restore the previous .bak after an interrupted write; the Android instrumentation test exercises this with a synthetic payload.
 - A restored cloud payload must not be silently overwritten by an automatic save before the user reviews and confirms the restore.
+- For a corrupt JSON/UTF-8 payload or unsupported schema, first cancel the rejection prompt and verify the original payload and local task data are unchanged. Retry with synthetic data and explicitly accept rejection: the raw payload and any AtomicFile `.bak` sidecar must be quarantined under the app-private `files/timetasks/` directory but outside the exact `cloud-backup-v1.json` allowlist; no records from the rejected payload may be imported.
+- After rejection, verify the app can write a fresh snapshot of the existing local test dataset. The quarantined file is local recovery material, not a cloud backup and not separately encrypted by the app. Never run these destructive/rejection cases against production data.
 
 ### Android lifecycle and notifications
 
