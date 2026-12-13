@@ -99,6 +99,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
 }
 
 const reminderFunctions = [
+  '_scheduleExactCapacitorNotification',
   '_taskNotificationId',
   '_taskReminderAt',
   '_cancelTaskNotification',
@@ -152,11 +153,55 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
   assert.deepEqual(harness.calls.schedule.map((item) => item.id), [fns._taskNotificationId(task.id)]);
   assert.equal(harness.calls.schedule[0].title, 'تذكير بمهمة');
   assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
+  assert.equal(harness.calls.schedule[0].isExactNotification, true);
+  assert.equal(harness.calls.schedule[0].isExactMandatory, true);
   const cancelled = harness.calls.cancel.flat();
   assert.ok(cancelled.includes(999));
   assert.ok(cancelled.includes(fns._taskNotificationId(task.id)));
   assert.ok(!cancelled.includes(2000000000));
   assert.equal(harness.calls.schedule.length, 1);
+});
+
+test('time-critical reminders require exact alarms and never accept an inexact fallback', async () => {
+  const { _scheduleExactCapacitorNotification } = loadFunctions(['_scheduleExactCapacitorNotification']);
+  const calls = { scheduled: [], cancelled: [] };
+  const exact = await _scheduleExactCapacitorNotification({
+    async schedule(options) {
+      calls.scheduled.push(options);
+      return { notifications: [{ id: 44 }] };
+    },
+    async cancel(options) { calls.cancelled.push(options.notifications); }
+  }, { notifications: [{ id: 44, isExactNotification: true, isExactMandatory: true }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(exact)), { notifications: [{ id: 44 }] });
+  assert.equal(calls.cancelled.length, 0);
+
+  await assert.rejects(() => _scheduleExactCapacitorNotification({
+    async schedule(options) {
+      calls.scheduled.push(options);
+      return { notifications: [{ id: 45 }], warning: {
+        code: 'OS-PLUG-LNOT-0017',
+        message: 'scheduled as inexact'
+      } };
+    },
+    async cancel(options) { calls.cancelled.push(options.notifications); }
+  }, { notifications: [{ id: 45, isExactNotification: true, isExactMandatory: true }] }),
+  /downgraded an exact alarm/);
+  assert.deepEqual(calls.cancelled[0], [{ id: 45 }]);
+  assert.equal(calls.scheduled[0].notifications[0].isExactMandatory, true);
+  assert.equal(calls.scheduled[1].notifications[0].isExactMandatory, true);
+});
+
+test('Pomodoro and immediate focus notification paths require exact alarm delivery', () => {
+  for (const name of ['_scheduleFocusPhaseNotification', '_sendCapacitorNotification']) {
+    const source = extractFunction(name);
+    assert.match(source, /_scheduleExactCapacitorNotification/);
+    assert.match(source, /isExactNotification:\s*true/);
+    assert.match(source, /isExactMandatory:\s*true/);
+  }
+  const source = extractFunction('_syncTaskNotification');
+  assert.match(source, /_scheduleExactCapacitorNotification/);
+  assert.ok((source.match(/isExactMandatory:\s*true/g) || []).length >= 2,
+    'task reminder scheduling and rollback must both require exact alarms');
 });
 
 test('disabling notifications removes task reminders without cancelling unrelated focus notifications', async () => {

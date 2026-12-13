@@ -86,6 +86,7 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE/);
   assert.match(manifest, /android:foregroundServiceType="specialUse"/);
   assert.match(manifest, /PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
+  assert.match(manifest, /android\\.permission\\.SCHEDULE_EXACT_ALARM/);
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(manifest, /android:name="\.StopwatchNotificationActionReceiver"[^>]*android:exported="false"/);
 });

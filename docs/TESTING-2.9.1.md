@@ -160,3 +160,11 @@ Fill this record for every physical-device run:
 | Logs and evidence locations | |
 
 **Not yet executed by CI or this document:** an actual physical-device cloud Backup/Restore round-trip. The API 36.1 emulator flag test checks the iOS-transfer decision logic, but does not simulate the platform's real iOS hand-off transport. Since TimeTasks has no iOS companion app, that real hand-off cannot be produced from the current product configuration.
+
+## Android exact-alarm permission — API 31 and later
+
+- Confirm the merged APK declares `android.permission.SCHEDULE_EXACT_ALARM`. Do not add `USE_EXACT_ALARM`; TimeTasks uses the user-granted special-access path.
+- On a fresh Android 13+ install, enable task notifications and follow the Android **Alarms & reminders** settings flow. Confirm exact-alarm access is granted before relying on task and Pomodoro reminder timing.
+- Deny or revoke exact-alarm access and retry scheduling. The app must report synchronization failure; it must not accept an inexact fallback as a successful exact reminder. Verify that a previously scheduled task reminder is not lost merely because permission is missing.
+- Restore the access and confirm the app can schedule task and Pomodoro alerts again. Repeat after restoring onto a new Android 14+ device; exact-alarm access does not transfer to the new device and must be granted again.
+- Test Doze separately. `allowWhileIdle` does not remove Android's per-app idle-alarm rate limit; it is not evidence that repeated alarms can fire at arbitrary short intervals.

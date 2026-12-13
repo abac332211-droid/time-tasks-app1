@@ -509,7 +509,7 @@ PR #6 ما زال Draft ولم يُدمج.
 
 - No iOS companion app exists; no Bundle ID or Apple Team ID is supplied or invented.
 - The incomplete `cross-platform-transfer` XML section is removed. Because an absent transfer-mode section defaults to all content, the policy now has a native API 36.1 `BackupAgent` gate: reject iOS exports before calling `super.onFullBackup`, and reject iOS restore files before calling `super.onRestoreFile`.
-- Android-to-Android transfer remains explicitly excluded by the `device-transfer` XML section. Encrypted cloud backup remains allowlisted to the dedicated payload file; its native payload bridge is still not installed.
+- Android-to-Android device transfer remains excluded by the `device-transfer` XML section. PR #83 adds the native file-backed payload bridge and a rejection/quarantine path for invalid payloads; CI source tests cover these paths, but a real Android Auto Backup cloud round-trip remains unverified. The local payload is JSON without separate app-level encryption/MAC; cloud client-side encryption remains conditional on Android transport capability.
 - The generated project is compiled against Android 16 QPR2 SDK 36.1 using AGP 8.13.0 or later.
 - Release status remains HOLD until the native agent is exercised on Android 16 QPR2 and a real-device backup/restore round-trip passes. XML tests and APK compilation alone do not close that gate.
 

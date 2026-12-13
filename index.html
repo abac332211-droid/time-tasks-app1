@@ -1951,6 +1951,21 @@ function _cancelFocusPhaseNotification() {
   });
 }
 
+function _scheduleExactCapacitorNotification(LN, options) {
+  return Promise.resolve(LN.schedule(options)).then(function(result) {
+    if (!result || !result.warning) return result;
+    var notifications = Array.isArray(options && options.notifications)
+      ? options.notifications : [];
+    var ids = notifications.map(function(item) { return { id: item.id }; });
+    return Promise.resolve(LN.cancel({ notifications: ids })).then(function() {
+      throw new Error("Android downgraded an exact alarm to an inexact alarm; the scheduled reminder was cancelled.");
+    }, function(cancelError) {
+      throw new Error("Android downgraded an exact alarm and cancellation failed: "
+        + String(cancelError && cancelError.message ? cancelError.message : cancelError));
+    });
+  });
+}
+
 function _scheduleFocusPhaseNotification() {
   var FOCUS_PHASE_NOTIFICATION_ID = 2000000000;
   if (!_focusTimer || !_focusTimer.running || _focusTimer.mode !== "pomodoro"
@@ -1974,11 +1989,13 @@ function _scheduleFocusPhaseNotification() {
       "long-break": ["🌿 انتهت الاستراحة الطويلة", "حان وقت العودة للتركيز"]
     };
     var copy = labels[phase] || labels.work;
-    return LN.schedule({ notifications: [{
+    return _scheduleExactCapacitorNotification(LN, { notifications: [{
       id: FOCUS_PHASE_NOTIFICATION_ID,
       title: copy[0],
       body: task && task.name ? copy[1] + " — " + String(task.name).slice(0, 80) : copy[1],
       schedule: { at: new Date(Date.now() + remainingMs), allowWhileIdle: true },
+      isExactNotification: true,
+      isExactMandatory: true,
       extra: { kind: "focus-transition", phase: phase,
         sessionStartAt: String(_focusTimer.sessionStartAt || "") }
     }] }).then(function() { return true; });
@@ -12330,12 +12347,14 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
     }
     await LN.cancel({ notifications: [{ id: id }] });
     try {
-      await LN.schedule({
+      await _scheduleExactCapacitorNotification(LN, {
         notifications: [{
           id: id,
           title: "تذكير بمهمة",
           body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
           schedule: { at: at, allowWhileIdle: true },
+          isExactNotification: true,
+          isExactMandatory: true,
           sound: null,
           autoCancel: true,
           extra: { kind: "task-reminder", taskId: String(task.id), deliveryMode: "allowWhileIdle" }
@@ -12347,7 +12366,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       if (previous && previous.extra && previous.extra.kind === "task-reminder"
           && previous.schedule && previous.schedule.at) {
         try {
-          await LN.schedule({
+          await _scheduleExactCapacitorNotification(LN, {
             notifications: [{
               id: id,
               title: previous.title || "تذكير بمهمة",
@@ -12356,6 +12375,8 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
               at: new Date(previous.schedule.at),
               allowWhileIdle: !!(previous.extra && previous.extra.deliveryMode === "allowWhileIdle")
             },
+              isExactNotification: true,
+              isExactMandatory: true,
               sound: previous.sound === undefined ? null : previous.sound,
               autoCancel: previous.autoCancel !== false,
               extra: previous.extra
@@ -12706,12 +12727,14 @@ function _sendCapacitorNotification(title, body) {
     var LN = window.Capacitor.Plugins.LocalNotifications;
     LN.checkPermissions().then(function(perm) {
       if (!perm || perm.display !== "granted") return null;
-      return LN.schedule({
+      return _scheduleExactCapacitorNotification(LN, {
         notifications: [{
           id: 2000000000,
           title: String(title || "").slice(0, 100),
           body: String(body || "").slice(0, 200),
           schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
+          isExactNotification: true,
+          isExactMandatory: true,
           ongoing: false,
           autoCancel: true,
           extra: { kind: "focus-transition" }
