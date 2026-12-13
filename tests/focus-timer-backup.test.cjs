@@ -2480,7 +2480,7 @@ test('Android cloud restore cancels corrupt JSON rejection without touching the 
     extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
     extractTopLevelSource('restoreAndroidCloudBackup'),
     '({ restoreAndroidCloudBackup })'
-  ].join('\\n');
+  ].join('\n');
   const api = vm.runInNewContext(source, context);
 
   assert.equal(await api.restoreAndroidCloudBackup(), false);
@@ -2534,7 +2534,7 @@ test('Android cloud restore cancels unsupported schema rejection without touchin
     extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
     extractTopLevelSource('restoreAndroidCloudBackup'),
     '({ restoreAndroidCloudBackup })'
-  ].join('\\n');
+  ].join('\n');
   const api = vm.runInNewContext(source, context);
 
   assert.equal(await api.restoreAndroidCloudBackup(), false);
@@ -2585,7 +2585,7 @@ test('confirmed corrupt cloud restore is quarantined and replaced from local dat
     extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
     extractTopLevelSource('restoreAndroidCloudBackup'),
     '({ restoreAndroidCloudBackup })'
-  ].join('\\n');
+  ].join('\n');
   const api = vm.runInNewContext(source, context);
   assert.equal(await api.restoreAndroidCloudBackup(), true);
   assert.equal(rejectionCalls, 1);
