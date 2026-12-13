@@ -1688,11 +1688,24 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 - Removed the malformed `cross-platform-transfer` XML node; no iOS Bundle ID, Team ID, or content version is fabricated.
 - Added a generated native `TimeTasksBackupAgent` compiled against Android 16 QPR2 (API 36.1). It returns without emitting files for `FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS` exports and returns without applying files for matching restores.
-- Cloud backup remains limited to the encrypted `timetasks/cloud-backup-v1.json` allowlist; Android device-to-device transfer remains deny-all in `data-extraction-rules`. Legacy API 24–27 and 28–30 policy rules remain in place.
+- Cloud backup remains limited to the `timetasks/cloud-backup-v1.json` allowlist and Android's `clientSideEncryption` capability gate (`disableIfNoEncryptionCapabilities=true`). The local payload is JSON and has no separate app-level encryption/MAC; device-to-device transfer remains deny-all in `data-extraction-rules`. Legacy API 24–27 and 28–30 policy rules remain in place.
 - Added regression checks for manifest registration, SDK 36.1 configuration, deny-all device transfer, absence of incomplete iOS XML, and both BackupAgent transport gates.
 - This is a code-level mitigation, not proof of runtime behavior. The PR remains Draft until Android 16 QPR2 device/emulator backup-agent loading and a real-device backup/restore validation are completed.
 
 - Runtime API gate explicitly checks `Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1` for both export and restore, distinguishing Android 16 QPR2 (36.1) from Android 16 base (36.0).
 
 
-- Added a generated Android instrumentation smoke test and an API 35 emulator CI step to load the API 36.1 BackupAgent class on an older Android release. It specifically checks the new restore-hook signature can be reflected without breaking class loading. This does not simulate the actual iOS transfer transport or a device cloud-backup round trip.
+- Added a generated Android instrumentation smoke test and an API 35 emulator CI step to load the API 36.1 BackupAgent class on an older Android release. API 35 checks class loading/BackupAgent inheritance only; it must not reflect on the API 36.1 callback parameter type. Signature inspection belongs in the API 36.1 instrumentation test. Neither test simulates a real iOS transport hand-off or a cloud-backup round trip.
+
+
+---
+
+## متابعة إصلاح Android CI وحسم النسخ السحابية غير الصالحة — 13 ديسمبر 2026
+
+- رأس PR #83 قبل هذا التحديث: `60a71929002ac17d15f7dc2b554947cee1bb4c3f`. PR #83 ما زال Draft ومفتوحًا وغير مدمج؛ لا تغيير على `main`.
+- سجل Build على ذلك الرأس يثبت أن محاكي Android 15 أقلع ووصل إلى تشغيل الاختبار، ثم فشل اختبار التوافق عند استدعاء `Method.getParameterTypes()` بسبب عدم وجود `FullRestoreDataInput` على API 35. هذا فشل في تصميم الاختبار، وليس دليلاً على أن المحاكي لم يقلع.
+- فصل الاختبار: API 35 يكتفي بتحميل `TimeTasksBackupAgent` والتحقق من وراثته دون تفحص توقيع API 36.1؛ اختبار التوقيع ينتقل إلى API 36.1.
+- أضيف مسار رفض صريح للنسخة المستعادة غير القابلة للقراءة/التحليل/المتوافقة: موافقة المستخدم مطلوبة، ثم ينقل الجسر الملف الأصلي وملف `.bak` إن وجد إلى حجر داخل مساحة التطبيق وخارج مسار النسخ الاحتياطي المسموح، وبعدها يحاول إنشاء نسخة جديدة من بيانات الجهاز الحالية. إلغاء الحوار لا يغير الملف أو بيانات التطبيق.
+- أضيف اختبار instrumentation لحفظ بايتات JSON التالفة وملف الاسترداد `.bak` كما هي في الحجر، واختبار JavaScript يثبت اشتراط موافقة المستخدم قبل الرفض.
+- حد الحماية لم يتغير: ملف الحمولة المحلي JSON، ولا يوجد تشفير تطبيقي مستقل أو MAC. النسخ السحابي مشروط بقدرة Android على client-side encryption. لا يُدّعى اكتمال دورة سحابية أو تحقق ميداني.
+- لم تُثبت بعد نتائج CI على الرأس الجديد، ولا اختبار API 36.1 runtime، ولا دورة سحابية على جهاز حقيقي. يبقى الإصدار HOLD، ولا دمج أو نشر أو تعديل على `main`.
