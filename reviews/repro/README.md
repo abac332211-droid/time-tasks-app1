@@ -34,7 +34,7 @@ The source may also be supplied through `TT_SOURCE`. The script defaults to the 
 
 ## What is executed
 
-The harness extracts the production function bodies from their pinned line ranges and evaluates them in isolated Node VM contexts. Browser storage, Web Lock ownership, UI rendering, and selected collaborators are deterministic test doubles. The primary `saveData`, `convertMentalItemToTask`, `deleteProject`, `_loadMentalInbox`, `_saveMentalInbox`, `_loadProjects`, `_saveProjects`, and `_writeSecondaryStorageVerified` function bodies are taken from the pinned source. For the crash tests, one `process.exit` guard is injected into an in-memory copy of the production function; the checked-out source file is never edited.
+The harness extracts the production function bodies from their pinned line ranges and evaluates them in isolated Node VM contexts. Browser storage, Web Lock ownership, UI rendering, and selected collaborators are deterministic test doubles. The primary `saveData`, `convertMentalItemToTask`, `deleteProject`, `_loadMentalInbox`, `_saveMentalInbox`, `_loadProjects`, `_saveProjects`, and `_writeSecondaryStorageVerified` function bodies are taken from the pinned source. For the crash tests, one `process.exit` guard is injected into an in-memory copy of the production function; the checked-out source file is never edited. The Web Lock, localStorage host, recovery-checkpoint publisher, and UI collaborators are test doubles. `validateV2` is also reduced to a minimal schema/tasks-shape check because this harness targets transaction ordering and process-death recovery, not the full schema validator. The task fixtures contain no credit-ledger fields, so credit-ledger validation paths are not exercised.
 
 - **TT-DB-001:** child process exits with code `77` after the primary task record is committed and verified, before the mental-inbox item is marked converted. A second child process retries conversion and the harness asserts that two same-name tasks now exist for one source idea.
 - **TT-DB-002:** child process exits with code `78` after the task record is committed with `projectId: null`, before the project collection is saved. A second process retries deletion; the harness asserts that the project is removed while the task remains present.
@@ -50,3 +50,7 @@ A successful run prints four `PASS` lines, the injected process exit codes (`77`
 ## Evidence limits
 
 These are repeatable **isolated Node/VM reproductions** of the relevant code paths. They are not Chromium/PWA integration tests, Android instrumentation tests, physical-device tests, nor a simulation of every browser storage implementation. The stubs are listed above so an independent reviewer can distinguish the production code under test from the environment being modelled. The overall Batch 1 and release status remain `NOT CLOSED` / `HOLD` until the defects are fixed and the broader acceptance gates are passed.
+
+## Validation status of the attached harness
+
+The script passed a local syntax check with Node.js `v22.16.0` (`node --check`). The full four-scenario execution was **not** run in the authoring environment because the exact pinned source file was not mounted there. Therefore this attachment provides a guarded, repeatable third-party harness; it does not claim that this newly published script has already emitted four passing runtime results.
