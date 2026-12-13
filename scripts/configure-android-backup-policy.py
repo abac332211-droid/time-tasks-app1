@@ -194,7 +194,7 @@ final class TimeTasksBackupPayloadStore {{
 
     synchronized File quarantineAndDelete() throws IOException {{
         // Preserve a user-rejected restore outside the sole Auto Backup allowlist.
-        // Same-directory renames keep the original bytes and avoid parsing untrusted data.
+        // Same-filesystem renames keep the original bytes and avoid parsing untrusted data.
         File quarantineDirectory = new File(payloadFile.getParentFile(), "rejected");
         if (!quarantineDirectory.isDirectory()
                 && !quarantineDirectory.mkdirs()
@@ -260,9 +260,13 @@ import java.io.IOException;
 public final class TimeTasksBackupPlugin extends Plugin {{
     private static final String PREFS = "time_tasks_cloud_backup";
     private static final String PAYLOAD_INITIALIZED = "payload_initialized";
+    private TimeTasksBackupPayloadStore payloadStore;
 
-    private TimeTasksBackupPayloadStore store() {{
-        return new TimeTasksBackupPayloadStore(getContext());
+    private synchronized TimeTasksBackupPayloadStore store() {{
+        if (payloadStore == null) {{
+            payloadStore = new TimeTasksBackupPayloadStore(getContext());
+        }}
+        return payloadStore;
     }}
 
     private SharedPreferences preferences() {{
