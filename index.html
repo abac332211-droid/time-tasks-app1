@@ -1951,6 +1951,17 @@ function _cancelFocusPhaseNotification() {
   });
 }
 
+function _checkExactAlarmPermission(LN) {
+  var platform = window.Capacitor && typeof window.Capacitor.getPlatform === "function"
+    ? window.Capacitor.getPlatform() : "web";
+  if (platform !== "android") return Promise.resolve(true);
+  if (!LN || typeof LN.checkExactNotificationSetting !== "function")
+    return Promise.resolve(false);
+  return Promise.resolve(LN.checkExactNotificationSetting()).then(function(status) {
+    return !!(status && status.exact_alarm === "granted");
+  });
+}
+
 function _scheduleExactCapacitorNotification(LN, options) {
   return Promise.resolve(LN.schedule(options)).then(function(result) {
     if (!result || !result.warning) return result;
@@ -12334,12 +12345,13 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       return true;
     }
 
-    // Do not destroy the currently scheduled reminder merely because permission
-    // is missing or has been revoked.
+    // Do not destroy an existing reminder if either notification or exact-alarm
+    // access is absent. Android may revoke exact-alarm access independently.
     if (!permissionAlreadyGranted) {
       var permission = await LN.checkPermissions();
       if (!permission || permission.display !== "granted") return false;
     }
+    if (!await _checkExactAlarmPermission(LN)) return false;
 
     if (previous && (!previous.extra || previous.extra.kind !== "task-reminder")) {
       console.warn("Refusing to replace a notification not owned by the task-reminder feature:", id);
@@ -12646,6 +12658,22 @@ async function _setCapacitorNotificationsEnabled(enabled) {
       await _setNotificationsPrefWithLock(false);
       _taskReminderSyncStatus = false;
       _updateNotifToggleUI();
+      return false;
+    }
+    var exactAlarmGranted = await _checkExactAlarmPermission(LN);
+    if (!exactAlarmGranted && window.Capacitor
+        && typeof window.Capacitor.getPlatform === "function"
+        && window.Capacitor.getPlatform() === "android"
+        && typeof LN.changeExactNotificationSetting === "function") {
+      await LN.changeExactNotificationSetting();
+      exactAlarmGranted = await _checkExactAlarmPermission(LN);
+    }
+    if (!exactAlarmGranted) {
+      await _setNotificationsPrefWithLock(false);
+      _taskReminderSyncStatus = false;
+      _updateNotifToggleUI();
+      showAlertModal("إذن المنبهات الدقيقة مطلوب",
+        "لضمان توقيت تذكيرات المهام ومراحل Pomodoro بدقة، فعّل إذن «المنبهات والتنبيهات» لهذا التطبيق من إعدادات Android، ثم أعد تفعيل الإشعارات.");
       return false;
     }
     if (!await _setNotificationsPrefWithLock(true)) return false;

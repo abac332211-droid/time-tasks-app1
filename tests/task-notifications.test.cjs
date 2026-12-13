@@ -41,8 +41,8 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
-function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0 } = {}) {
-  const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0 };
+function makeNotificationHarness({ enabled = true, permission = 'granted', exactAlarm = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0 } = {}) {
+  const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, checkExactNotificationSetting: 0, changeExactNotificationSetting: 0, cancelAll: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
   let enabledState = enabled;
   let scheduleAttempts = 0;
@@ -63,6 +63,14 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     async requestPermissions() {
       calls.requestPermissions++;
       return { display: permission === 'prompt' ? 'granted' : permission };
+    },
+    async checkExactNotificationSetting() {
+      calls.checkExactNotificationSetting++;
+      return { exact_alarm: exactAlarm };
+    },
+    async changeExactNotificationSetting() {
+      calls.changeExactNotificationSetting++;
+      return { exact_alarm: exactAlarm };
     },
     async schedule(options) {
       scheduleAttempts++;
@@ -86,7 +94,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', tasks
     _isTaskStorageLockHeld: () => true,
     _withTaskStorageLock(callback) { return Promise.resolve(callback()); },
     _hasCapacitorLocalNotifications: () => true,
-    window: { Capacitor: { Plugins: { LocalNotifications: LN } } },
+    window: { Capacitor: { getPlatform: () => 'android', Plugins: { LocalNotifications: LN } } },
     isValidCalendarDate: validDate,
     isValidLocalTime: validTime,
     _setNotificationsPref: (value) => { enabledState = !!value; context.preference = enabledState; return true; },
@@ -162,6 +170,26 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
   assert.equal(harness.calls.schedule.length, 1);
 });
 
+test('missing exact-alarm access preserves the previous task reminder and reports failed sync', async () => {
+  const task = { id: 73, name: 'تذكير دقيق', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const previous = {
+    id: 73,
+    title: 'تذكير بمهمة',
+    body: 'التذكير القائم',
+    schedule: { at: new Date(2099, 11, 31, 22, 30) },
+    extra: { kind: 'task-reminder', taskId: '73' }
+  };
+  const harness = makeNotificationHarness({ tasks: [task], pending: [previous], exactAlarm: 'denied' });
+  const fns = loadFunctions(reminderFunctions, harness.context);
+
+  assert.equal(await fns._syncAllTaskNotifications(), false);
+  assert.equal(harness.calls.checkExactNotificationSetting, 1);
+  assert.equal(harness.calls.cancel.length, 0, 'do not cancel the existing reminder without exact-alarm access');
+  assert.equal(harness.calls.schedule.length, 0);
+  assert.equal(harness.pending().length, 1);
+  assert.equal(harness.pending()[0].body, 'التذكير القائم');
+});
+
 test('time-critical reminders require exact alarms and never accept an inexact fallback', async () => {
   const { _scheduleExactCapacitorNotification } = loadFunctions(['_scheduleExactCapacitorNotification']);
   const calls = { scheduled: [], cancelled: [] };
@@ -189,6 +217,21 @@ test('time-critical reminders require exact alarms and never accept an inexact f
   assert.deepEqual(calls.cancelled[0], [{ id: 45 }]);
   assert.equal(calls.scheduled[0].notifications[0].isExactMandatory, true);
   assert.equal(calls.scheduled[1].notifications[0].isExactMandatory, true);
+});
+
+test('notification enabling opens exact-alarm settings and does not enable on denial', async () => {
+  const harness = makeNotificationHarness({ enabled: false, permission: 'granted', exactAlarm: 'denied' });
+  const alerts = [];
+  harness.context.showAlertModal = (title, message) => alerts.push({ title, message });
+  harness.context._updateNotifToggleUI = () => {};
+  harness.context._queueAllTaskReminderSync = async () => true;
+  const fns = loadFunctions(['_setNotificationsPrefWithLock', '_checkExactAlarmPermission', '_setCapacitorNotificationsEnabled'], harness.context);
+
+  assert.equal(await fns._setCapacitorNotificationsEnabled(true), false);
+  assert.equal(harness.calls.changeExactNotificationSetting, 1);
+  assert.equal(harness.context.preference, false);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].title, /المنبهات الدقيقة/);
 });
 
 test('Pomodoro and immediate focus notification paths require exact alarm delivery', () => {
