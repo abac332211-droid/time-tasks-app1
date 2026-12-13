@@ -184,8 +184,10 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
 
 test('missing exact-alarm access preserves the previous task reminder and reports failed sync', async () => {
   const task = { id: 73, name: 'تذكير دقيق', status: 'pending', plannedDate: '2099-12-31', plannedTime: '23:59' };
+  const { _taskNotificationId } = loadFunctions(['_taskNotificationId']);
+  const reminderId = _taskNotificationId(73);
   const previous = {
-    id: 73,
+    id: reminderId,
     title: 'تذكير بمهمة',
     body: 'التذكير القائم',
     schedule: { at: new Date(2099, 11, 31, 22, 30) },
@@ -194,6 +196,7 @@ test('missing exact-alarm access preserves the previous task reminder and report
   const harness = makeNotificationHarness({ tasks: [task], pending: [previous], exactAlarm: 'denied' });
   const fns = loadFunctions(reminderFunctions, harness.context);
 
+  assert.equal(harness.calls.schedule.length, 0);
   assert.equal(await fns._syncAllTaskNotifications(), false);
   assert.equal(harness.calls.checkExactNotificationSetting, 1);
   assert.equal(harness.calls.cancel.length, 0, 'do not cancel the existing reminder without exact-alarm access');
@@ -226,7 +229,8 @@ test('time-critical reminders require exact alarms and never accept an inexact f
     async cancel(options) { calls.cancelled.push(options.notifications); }
   }, { notifications: [{ id: 45, isExactNotification: true, isExactMandatory: true }] }),
   /downgraded an exact alarm/);
-  assert.deepEqual(calls.cancelled[0], [{ id: 45 }]);
+  assert.equal(calls.cancelled[0].length, 1);
+  assert.equal(calls.cancelled[0][0].id, 45);
   assert.equal(calls.scheduled[0].notifications[0].isExactMandatory, true);
   assert.equal(calls.scheduled[1].notifications[0].isExactMandatory, true);
 });
