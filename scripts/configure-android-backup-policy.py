@@ -247,6 +247,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
 import java.io.IOException;
 
 @CapacitorPlugin(name = "TimeTasksBackup")
@@ -379,7 +380,7 @@ public final class TimeTasksBackupPlugin extends Plugin {{
             BackupManager.dataChanged(getContext().getPackageName());
             JSObject result = new JSObject();
             result.put("rejected", true);
-            result.put("quarantined", quarantined.isFile());
+            result.put("quarantined", true);
             call.resolve(result);
         }} catch (IOException | RuntimeException error) {{
             call.reject("تعذر حفظ النسخة المرفوضة في الحجر المحلي: " + error.getMessage());
