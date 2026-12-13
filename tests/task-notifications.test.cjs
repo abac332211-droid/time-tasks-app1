@@ -26,7 +26,8 @@ function loadFunctions(names, context = {}) {
   const dependencies = new Set(names);
   if (names.some((name) => [
     '_syncTaskNotification',
-    '_setCapacitorNotificationsEnabled'
+    '_setCapacitorNotificationsEnabled',
+    '_toggleCapacitorNotifications'
   ].includes(name))) dependencies.add('_checkExactAlarmPermission');
   if (names.some((name) => [
     '_syncTaskNotification',
@@ -317,6 +318,26 @@ test('first native toggle requests permission instead of silently switching off 
   assert.equal(result.ok, true);
   assert.equal(harness.calls.requestPermissions, 1);
   assert.equal(harness.context.preference, true);
+});
+
+test('revoked exact-alarm access reopens settings instead of toggling an enabled preference off', async () => {
+  const harness = makeNotificationHarness({ enabled: true, permission: 'granted', exactAlarm: 'denied' });
+  const alerts = [];
+  harness.context.showAlertModal = (title, message) => alerts.push({ title, message });
+  harness.context._updateNotifToggleUI = () => {};
+  const fns = loadFunctions([
+    '_setNotificationsPrefWithLock',
+    '_checkExactAlarmPermission',
+    '_setCapacitorNotificationsEnabled',
+    '_toggleCapacitorNotifications'
+  ], harness.context);
+  const result = await fns._toggleCapacitorNotifications();
+
+  assert.equal(result.enabled, false);
+  assert.equal(result.ok, false);
+  assert.equal(harness.calls.changeExactNotificationSetting, 1);
+  assert.equal(harness.context.preference, false);
+  assert.equal(alerts.length, 1);
 });
 
 test('enabling notifications reports a failed reminder reconciliation instead of false success', async () => {

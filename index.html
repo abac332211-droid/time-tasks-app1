@@ -12697,12 +12697,16 @@ async function _setCapacitorNotificationsEnabled(enabled) {
 async function _toggleCapacitorNotifications() {
   if (!_hasCapacitorLocalNotifications()) return { enabled: false, ok: false };
   var pref = _getNotificationsPref();
-  var permission = await window.Capacitor.Plugins.LocalNotifications.checkPermissions();
-  // On first use (or after revocation), the button must request permission instead
-  // of treating the default stored preference as an instruction to switch off.
-  var newValue = permission && permission.display === "granted" ? !pref.enabled : true;
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  var permission = await LN.checkPermissions();
+  // If exact-alarm access was revoked while the stored preference stayed enabled,
+  // the next tap must reopen the access flow rather than silently turning alerts off.
+  var exactAlarmGranted = permission && permission.display === "granted"
+    ? await _checkExactAlarmPermission(LN) : false;
+  var newValue = permission && permission.display === "granted"
+    && pref.enabled && exactAlarmGranted ? false : true;
   var ok = await _setCapacitorNotificationsEnabled(newValue);
-  return { enabled: newValue, ok: ok };
+  return { enabled: !!_getNotificationsPref().enabled, ok: ok };
 }
 
 /* فك قفل الصوت (Web Audio Unlock) */
