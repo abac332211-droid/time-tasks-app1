@@ -125,7 +125,11 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   const runtimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupAgentCompatibilityTest.java'), 'utf8');
   assert.match(runtimeTest, /Class\.forName/);
-  assert.match(runtimeTest, /FullRestoreDataInput/);
+  assert.match(runtimeTest, /assignableFrom/);
+  assert.doesNotMatch(runtimeTest, /getDeclaredMethods|getParameterTypes|FullRestoreDataInput/,
+    'API 35 must load the class without resolving API 36.1 callback parameter types');
+  assert.match(qpr2Test, /FullRestoreDataInput/);
+  assert.match(qpr2Test, /api361RestoreCallbackUsesFullRestoreDataInput/);
 
   const payloadStore = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/TimeTasksBackupPayloadStore.java'), 'utf8');
@@ -139,10 +143,13 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadPlugin, /needsRestore/);
   assert.match(payloadPlugin, /requiresUserRestore/);
   assert.match(payloadPlugin, /confirmPayloadRestored/);
+  assert.match(payloadPlugin, /rejectPayloadRestore/);
+  assert.match(payloadStore, /quarantineAndDelete/);
   const payloadRuntimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
   assert.match(payloadRuntimeTest, /writesAndReadsTheExactPayload/);
   assert.match(payloadRuntimeTest, /WithoutReplacingExistingBackup/);
+  assert.match(payloadRuntimeTest, /rejectedCorruptPayloadIsQuarantinedWithoutLosingOriginalBytes/);
   const activity = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/MainActivity.java'), 'utf8');
   assert.match(activity, /import com\.abac332211\.timetasks\.TimeTasksBackupPlugin;/);
