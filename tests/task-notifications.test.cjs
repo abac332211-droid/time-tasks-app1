@@ -107,6 +107,7 @@ function makeNotificationHarness({ enabled = true, permission = 'granted', exact
 }
 
 const reminderFunctions = [
+  '_checkExactAlarmPermission',
   '_scheduleExactCapacitorNotification',
   '_taskNotificationId',
   '_taskReminderAt',
