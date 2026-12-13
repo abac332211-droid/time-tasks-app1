@@ -2534,6 +2534,7 @@ test('rejecting an invalid Android cloud restore requires consent and quarantine
   assert.ok(restoreStart > rejectStart, 'rejection helper must precede restore flow');
   const rejectSource = html.slice(rejectStart, restoreStart);
   assert.match(rejectSource, /window\.confirm/);
+  assert.match(rejectSource, /_withStopwatchTransactionLock\(function\(\)/);
   assert.match(rejectSource, /plugin\.rejectPayloadRestore\(\)/);
   assert.match(rejectSource, /result\.quarantined !== true/);
   assert.match(rejectSource, /_syncAndroidCloudBackupPayload\(\)/);
