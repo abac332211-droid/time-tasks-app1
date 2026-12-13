@@ -1725,3 +1725,6 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 - استكمال تدقيق exact alarm: أضيف فحص `checkExactNotificationSetting()` قبل إلغاء تذكير قائم؛ عند فقد الصلاحية لا تُلغى النسخة المجدولة. عند تفعيل الإشعارات بإجراء المستخدم، يفتح التطبيق `changeExactNotificationSetting()` ويعيد الفحص؛ إذا بقي الإذن مرفوضًا يُبقي تفضيل الإشعارات معطلاً ويعرض سببًا صريحًا.
 - اختبارات جديدة تغطي رفض الإذن مع حفظ التذكير الموجود، ومحاولة فتح الإعدادات، وعدم تفعيل الإشعارات بعد الرفض. لم تُنفذ هذه الحالة على Android حقيقي بعد.
+
+
+- CI emulator-only installation mitigation: before instrumented tests, the ephemeral API 35 / API 36.1 emulators disable Play Protect package verification for ADB-installed test APKs (`package_verifier_enable=0`, `verifier_verify_adb_installs=0`) and increase the app-integrity verification timeout to 600000 ms. The workflow asserts the settings values. This is limited to disposable CI emulators; it does not change app permissions or production devices.
