@@ -17,7 +17,7 @@ const PINNED_COMMIT = 'ce49b77da0e82f4b9c515f62314e9c744c6e62af';
 const EXPECTED_INDEX_BLOB = '358bada875b2c2d18cc349ebfd05b41689d2d076';
 const STORAGE_KEY = 'timeTasksApp_v1';
 const MENTAL_INBOX_KEY = 'timeTasksApp_mentalInbox';
-const PROJECTS_KEY = 'timeTasksApp_projects';
+const PROJECTS_KEY = 'timeTasksApp_projects_v1';
 const FOCUS_SETTINGS_KEY = 'timeTasksApp_focusSettings';
 const NOTIFICATIONS_KEY = 'timeTasksApp_notifications';
 

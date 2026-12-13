@@ -54,3 +54,8 @@ These are repeatable **isolated Node/VM reproductions** of the relevant code pat
 ## Validation status of the attached harness
 
 The script passed a local syntax check with Node.js `v22.16.0` (`node --check`). The full four-scenario execution was **not** run in the authoring environment because the exact pinned source file was not mounted there. Therefore this attachment provides a guarded, repeatable third-party harness; it does not claim that this newly published script has already emitted four passing runtime results.
+
+
+## Project key correction (14 Dec 2026)
+
+The harness now uses `PROJECTS_KEY = 'timeTasksApp_projects_v1'`, matching the constant in the pinned `index.html` at `ce49b77`. The previous harness revision used `timeTasksApp_projects` and must not be used for TT-DB-002. The corrected script passed `node --check` under Node.js v22.16.0. Full four-scenario execution and raw runtime logs remain pending until the exact pinned `index.html` is available in the execution filesystem; the script rejects any source whose Git blob SHA differs from `358bada875b2c2d18cc349ebfd05b41689d2d076`.
