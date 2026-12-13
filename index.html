@@ -8276,7 +8276,9 @@ function _rejectAndroidCloudBackupRestore(plugin, reason) {
     showToast("لم نرفض النسخة؛ بقي الملف الأصلي دون تغيير.");
     return Promise.resolve(false);
   }
-  return Promise.resolve(plugin.rejectPayloadRestore()).then(function(result) {
+  return _withStopwatchTransactionLock(function() {
+    return plugin.rejectPayloadRestore();
+  }).then(function(result) {
     if (!result || result.rejected !== true || result.quarantined !== true) {
       throw new Error("لم يؤكد Android عزل ملف النسخة المرفوضة.");
     }
