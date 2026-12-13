@@ -23,7 +23,17 @@ function extractFunction(name) {
 }
 
 function loadFunctions(names, context = {}) {
-  const source = names.map(extractFunction).join('\n')
+  const dependencies = new Set(names);
+  if (names.some((name) => [
+    '_syncTaskNotification',
+    '_setCapacitorNotificationsEnabled'
+  ].includes(name))) dependencies.add('_checkExactAlarmPermission');
+  if (names.some((name) => [
+    '_syncTaskNotification',
+    '_scheduleFocusPhaseNotification',
+    '_sendCapacitorNotification'
+  ].includes(name))) dependencies.add('_scheduleExactCapacitorNotification');
+  const source = Array.from(dependencies).map(extractFunction).join('\n')
     + '\n({ ' + names.map((name) => name + ': ' + name).join(', ') + ' })';
   return vm.runInNewContext(source, context);
 }
