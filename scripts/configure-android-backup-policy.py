@@ -192,6 +192,37 @@ final class TimeTasksBackupPayloadStore {{
         return backup.isFile() ? backup.lastModified() : 0L;
     }}
 
+    synchronized File quarantineAndDelete() throws IOException {{
+        // Preserve a user-rejected restore outside the sole Auto Backup allowlist.
+        // Same-directory renames keep the original bytes and avoid parsing untrusted data.
+        File rejected = new File(payloadFile.getParentFile(),
+            "cloud-backup-v1.rejected-" + System.nanoTime() + ".json");
+        File rejectedBackup = new File(rejected.getPath() + ".bak");
+        File backup = backupFile();
+        boolean movedPayload = false;
+        boolean movedBackup = false;
+
+        if (payloadFile.isFile()) {{
+            if (!payloadFile.renameTo(rejected)) {{
+                throw new IOException("Could not quarantine the rejected backup payload");
+            }}
+            movedPayload = true;
+        }}
+        if (backup.isFile()) {{
+            if (!backup.renameTo(rejectedBackup)) {{
+                if (movedPayload && !rejected.renameTo(payloadFile)) {{
+                    throw new IOException("Could not restore the original payload after quarantine failed");
+                }}
+                throw new IOException("Could not quarantine the interrupted-write recovery file");
+            }}
+            movedBackup = true;
+        }}
+        if (!movedPayload && !movedBackup) {{
+            throw new IOException("There is no restored backup payload to reject");
+        }}
+        return rejected;
+    }}
+
     synchronized void delete() {{
         atomicFile.delete();
     }}
@@ -327,6 +358,31 @@ public final class TimeTasksBackupPlugin extends Plugin {{
             call.resolve(result);
         }} catch (IOException | RuntimeException error) {{
             call.reject("تعذر تأكيد استعادة النسخة السحابية: " + error.getMessage());
+        }}
+    }}
+
+    @PluginMethod
+    public void rejectPayloadRestore(PluginCall call) {{
+        try {{
+            TimeTasksBackupPayloadStore payloadStore = store();
+            if (!needsRestore(payloadStore)) {{
+                call.reject("لا توجد نسخة سحابية مستعادة معلقة لرفضها");
+                return;
+            }}
+            File quarantined = payloadStore.quarantineAndDelete();
+            boolean committed = preferences().edit()
+                .putBoolean(PAYLOAD_INITIALIZED, true).commit();
+            if (!committed) {{
+                call.reject("حُفظت النسخة المرفوضة في الحجر المحلي، لكن تعذر تثبيت قرار الرفض");
+                return;
+            }}
+            BackupManager.dataChanged(getContext().getPackageName());
+            JSObject result = new JSObject();
+            result.put("rejected", true);
+            result.put("quarantined", quarantined.isFile());
+            call.resolve(result);
+        }} catch (IOException | RuntimeException error) {{
+            call.reject("تعذر حفظ النسخة المرفوضة في الحجر المحلي: " + error.getMessage());
         }}
     }}
 }}
@@ -481,28 +537,15 @@ import org.junit.runner.RunWith;
 
 import java.lang.reflect.Method;
 
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-/** Verifies that the API 36.1 agent class remains loadable on older Android releases. */
+/** Verifies API 36.1 agent class loading without resolving newer callback types on API 35. */
 @RunWith(AndroidJUnit4.class)
 public final class TimeTasksBackupAgentCompatibilityTest {{
     @Test
-    public void backupAgentClassLoadsAndExposesQpr2RestoreHook() throws Exception {{
+    public void backupAgentClassLoadsOnAndroid15WithoutReflectingOnQpr2Types() throws Exception {{
         Class<?> agent = Class.forName("{ns[0]}.TimeTasksBackupAgent");
         assertTrue(BackupAgent.class.isAssignableFrom(agent));
-
-        Method restoreHook = null;
-        for (Method method : agent.getDeclaredMethods()) {{
-            if ("onRestoreFile".equals(method.getName())
-                    && method.getParameterTypes().length == 1
-                    && "android.app.backup.FullRestoreDataInput".equals(
-                            method.getParameterTypes()[0].getName())) {{
-                restoreHook = method;
-                break;
-            }}
-        }}
-        assertNotNull("API 36.1 FullRestoreDataInput callback must be present", restoreHook);
     }}
 }}
 """
@@ -513,12 +556,15 @@ public final class TimeTasksBackupAgentCompatibilityTest {{
     qpr2_test = f"""package {ns[0]};
 
 import android.app.backup.BackupAgent;
+import android.app.backup.FullRestoreDataInput;
 import android.os.Build;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.lang.reflect.Method;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -541,6 +587,20 @@ public final class TimeTasksBackupAgentQpr2Test {{
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(0));
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(cloudEncryption));
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(deviceTransfer));
+    }}
+
+    @Test
+    public void api361RestoreCallbackUsesFullRestoreDataInput() throws Exception {{
+        Method restoreHook = null;
+        for (Method method : TimeTasksBackupAgent.class.getDeclaredMethods()) {{
+            if ("onRestoreFile".equals(method.getName())
+                    && method.getParameterTypes().length == 1
+                    && method.getParameterTypes()[0] == FullRestoreDataInput.class) {{
+                restoreHook = method;
+                break;
+            }}
+        }}
+        assertTrue("API 36.1 restore callback must be present", restoreHook != null);
     }}
 }}
 """
@@ -652,6 +712,43 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         }} finally {{
             payloadStore.delete();
             backup.delete();
+        }}
+    }}
+
+    @Test
+    public void rejectedCorruptPayloadIsQuarantinedWithoutLosingOriginalBytes() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        java.io.File original = payloadStore.payloadFileForTest();
+        java.io.File originalBackup = new java.io.File(original.getPath() + ".bak");
+        byte[] corrupt = new byte[] {{ (byte) 0xc3, (byte) 0x28, 0x00, 0x7f }};
+        byte[] interrupted = new byte[] {{ 0x01, 0x02, 0x03 }};
+        java.io.File quarantined = null;
+        try {{
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{
+                output.write(corrupt);
+                output.getFD().sync();
+            }}
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(originalBackup)) {{
+                output.write(interrupted);
+                output.getFD().sync();
+            }}
+            quarantined = payloadStore.quarantineAndDelete();
+            assertFalse("rejected payload must leave the allowlisted path", payloadStore.exists());
+            assertTrue("rejected bytes must remain in app-private quarantine", quarantined.isFile());
+            assertEquals(java.util.Arrays.toString(corrupt),
+                java.util.Arrays.toString(java.nio.file.Files.readAllBytes(quarantined.toPath())));
+            java.io.File quarantinedBackup = new java.io.File(quarantined.getPath() + ".bak");
+            assertTrue("AtomicFile recovery bytes must also be preserved", quarantinedBackup.isFile());
+            assertEquals(java.util.Arrays.toString(interrupted),
+                java.util.Arrays.toString(java.nio.file.Files.readAllBytes(quarantinedBackup.toPath())));
+        }} finally {{
+            payloadStore.delete();
+            originalBackup.delete();
+            if (quarantined != null) {{
+                quarantined.delete();
+                new java.io.File(quarantined.getPath() + ".bak").delete();
+            }}
         }}
     }}
 
