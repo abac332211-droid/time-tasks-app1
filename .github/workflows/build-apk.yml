@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2026-12-12-backup-bridge-and-ci, codex/fix-kotlin-jdk-stdlib-alignment-2026-12-14]
+    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2026-12-12-backup-bridge-and-ci, codex/fix-kotlin-jdk-stdlib-alignment-2026-12-14, codex/verify-kotlin-dependency-graph-2026-12-14]
   pull_request:
     branches: [codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1]
 
@@ -118,6 +118,39 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Capture resolved Kotlin stdlib graph after alignment
+        run: |
+          set -euo pipefail
+          mkdir -p kotlin-dependency-reports
+          ./gradlew projects --console=plain > kotlin-dependency-reports/projects.txt
+          projects=(app capacitor-android capacitor-local-notifications capacitor-cordova-android-plugins)
+          configurations=(debugCompileClasspath debugRuntimeClasspath debugAndroidTestCompileClasspath debugAndroidTestRuntimeClasspath releaseCompileClasspath releaseRuntimeClasspath)
+          for project in "${projects[@]}"; do
+            for configuration in "${configurations[@]}"; do
+              for module in kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
+                report="kotlin-dependency-reports/${project}__${configuration}__${module}.txt"
+                if ./gradlew ":${project}:dependencyInsight" --configuration "$configuration" --dependency "org.jetbrains.kotlin:${module}" --console=plain > "$report" 2>&1; then
+                  echo "CAPTURED :${project} $configuration $module"
+                elif grep -Eq "Configuration ['\x27]${configuration}['\x27] not found|configuration ['\x27]${configuration}['\x27] not found" "$report"; then
+                  echo "NOT_EXPOSED :${project} $configuration $module"
+                  printf '\nREPORT_STATUS=CONFIGURATION_NOT_EXPOSED\n' >> "$report"
+                else
+                  cat "$report"
+                  echo "Dependency insight failed for :${project} $configuration $module" >&2
+                  exit 1
+                fi
+              done
+            done
+          done
+          echo "Dependency insight collection completed."
+          
+      - name: Upload Kotlin dependency insight reports
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: kotlin-dependency-insight-after-alignment
+          path: kotlin-dependency-reports/
+          retention-days: 30
 
       - name: Verify merged Android notification permissions
         run: |
