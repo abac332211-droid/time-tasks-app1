@@ -4385,9 +4385,10 @@ function _acquireRollingRecoveryCheckpointHold(enabled) {
   };
 }
 
-function _completeRollingRecoveryCheckpoint(reason, title, message) {
+function _completeRollingRecoveryCheckpoint(reason, title, message, minIntervalMs) {
+  var interval = Number.isFinite(minIntervalMs) && minIntervalMs > 0 ? minIntervalMs : 0;
   if (typeof _storeRollingRecoveryBackup !== "function"
-      || _storeRollingRecoveryBackup(reason, 0)) return true;
+      || _storeRollingRecoveryBackup(reason, interval)) return true;
   if (_isOptionalRollingRecoveryBackupFailure()) {
     _rollingRecoveryBackupStale = true;
     var detail = _rollingRecoveryBackupLastFailure === "lock_pending"
@@ -5878,8 +5879,9 @@ function persistDailyLog(log) {
     var serialized=JSON.stringify(data);localStorage.setItem(STORAGE_KEY,serialized);
     if(localStorage.getItem(STORAGE_KEY)!==serialized){storageRecoveryRequired=true;_mainStorageBaselineReady=false;return false;}
     _setMainStorageBaseline(serialized);
-    if(typeof _storeRollingRecoveryBackup==="function"&&!_storeRollingRecoveryBackup("daily-log-save",0))
-      console.warn("Daily log saved, but its rolling recovery checkpoint could not be refreshed.");
+    // The daily-log record is already persisted and read-back verified. A checkpoint failure must be reported separately.
+    _completeRollingRecoveryCheckpoint("daily-log-save", "تم حفظ سجل اليوم",
+      "تم حفظ سجل اليوم والتحقق منه، لكن تعذر اعتماد لقطة استرداد متسقة. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   }catch(e){
     console.error("Failed to persist daily log:",e);
@@ -11976,7 +11978,10 @@ function _saveFocusTimer() {
       );
     } else if (!running) _clearFocusTimerClock();
     _focusTimerCheckpointAt = running ? now : 0;
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("focus-timer-checkpoint", 60 * 1000);
+    // Preserve the 60-second checkpoint throttle; the timer record itself is already verified.
+    _completeRollingRecoveryCheckpoint("focus-timer-checkpoint", "تم حفظ المؤقت",
+      "تم حفظ المؤقت والتحقق منه، لكن تعذر اعتماد لقطة استرداد متسقة. أوقفنا الكتابة اللاحقة لحماية البيانات.",
+      60 * 1000);
     return true;
   } catch (e) {
     return false;
@@ -15426,8 +15431,9 @@ function _recoverPendingFocusCommitLocked() {
         storageRecoveryRequired = true;
         return false;
       }
-      if (typeof _storeRollingRecoveryBackup === "function")
-        _storeRollingRecoveryBackup("focus-commit", 0);
+      // The focus commit and cleared journal are already durably verified. Report backup status without undoing that commit.
+      _completeRollingRecoveryCheckpoint("focus-commit", "تم حفظ جلسة التركيز",
+        "تم تثبيت جلسة التركيز والتحقق منها، لكن تعذر اعتماد لقطة استرداد متسقة. أوقفنا الكتابة اللاحقة لحماية البيانات.");
       return true;
     } catch (e) {
       _focusTimer.pendingFocusCommit = journal;
@@ -15493,6 +15499,12 @@ function _recoverPendingFocusCommitFromStartup(expectedJournal, lockedProbe, ini
     _appInitCompleted = false;
     return { ok: false, reason: activeJournal
       ? "focus_commit_recovery_failed" : "focus_commit_sibling_outcome_unproven" };
+  }
+  // A completed focus commit can still leave a critical rolling-checkpoint
+  // failure. Do not clear the write barrier raised by the reporting policy.
+  if (storageRecoveryRequired) {
+    _appInitCompleted = false;
+    return { ok: false, reason: "focus_commit_checkpoint_failed" };
   }
 
   storageRecoveryRequired = false;
@@ -17644,9 +17656,10 @@ function _completeNormalStartupInit(options) {
   if (!storageRecoveryRequired && _focusTimer.running) _startDisplayTick();
   if (!storageRecoveryRequired) _queueAllTaskReminderSync();
   _updateNotifToggleUI();
-  if (!opts.postInitAlreadyDone && !storageRecoveryRequired
-      && typeof _storeRollingRecoveryBackup === "function") {
-    _storeRollingRecoveryBackup("startup", 60 * 1000);
+  if (!opts.postInitAlreadyDone && !storageRecoveryRequired) {
+    _completeRollingRecoveryCheckpoint("startup", "اكتمل تحميل البيانات",
+      "تم تحميل البيانات، لكن تعذر اعتماد لقطة استرداد متسقة. أوقفنا الكتابة اللاحقة لحماية البيانات.",
+      60 * 1000);
   }
   try {
     var _pendingToastAfterReload = sessionStorage.getItem('_pendingToastAfterReload');
