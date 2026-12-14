@@ -198,12 +198,23 @@ function createRecoverySandbox(values) {
     _isTaskWriteBlocked: () => false,
     _isFocusCommitBlocked: () => false,
     _storageWriteAllowed: () => true,
+    _loadProjects() {
+      const raw = storage.getItem(PROJECTS_KEY);
+      return raw === null ? [] : JSON.parse(raw);
+    },
     _writeSecondaryStorageVerified(key, serialized) {
       storage.setItem(key, serialized);
       return storage.getItem(key) === serialized;
     },
     _invalidateProjectsCache() {},
     _setMainStorageBaseline() {},
+    _completeRollingRecoveryCheckpoint: () => true,
+    _restoreStorageValueIfUnchanged(key, expected, previous) {
+      if (storage.getItem(key) !== expected) return false;
+      if (previous === null) storage.removeItem(key);
+      else storage.setItem(key, previous);
+      return storage.getItem(key) === previous;
+    },
     _acquireRollingRecoveryCheckpointHold() {
       let released = false;
       return () => { released = true; };
@@ -211,6 +222,10 @@ function createRecoverySandbox(values) {
     _storeRollingRecoveryBackup: () => true,
     _isOptionalRollingRecoveryBackupFailure: () => false,
     _rollingRecoveryBackupLastFailure: null,
+    validateV2(record) {
+      return !!record && record.schemaVersion === 2
+        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
+    },
     _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
     _isNativeStopwatchUuid(value) {
       return typeof value === 'string'
@@ -270,11 +285,16 @@ test('a user retry after the partial commit eventually deletes the project witho
   const first = createDeleteSandbox({ interruptAt: 'after-main-write' });
   assert.equal(first.crashed, true);
 
-  const second = createDeleteSandbox({
-    values: first.values,
-    events: first.events
-  });
-  assert.equal(second.crashed, false);
+  if (first.values.has(JOURNAL_KEY)) {
+    const recovered = runProjectDeleteRecovery(first.values);
+    assert.equal(recovered.result, true);
+  } else {
+    const second = createDeleteSandbox({
+      values: first.values,
+      events: first.events
+    });
+    assert.equal(second.crashed, false);
+  }
 
   const main = JSON.parse(first.values.get(MAIN_KEY));
   const projects = JSON.parse(first.values.get(PROJECTS_KEY));
@@ -375,4 +395,26 @@ test('recovery refuses to detach a task that now belongs to a different project'
   assert.equal(values.get(MAIN_KEY), beforeMain);
   assert.equal(values.get(PROJECTS_KEY), beforeProjects);
   assert.equal(values.get(JOURNAL_KEY), JSON.stringify(journal));
+});
+
+
+test('post-recovery startup invokes project deletion replay before ordinary persisted writes', () => {
+  const startupInit = extractFunction('_runPostRecoveryPersistedInitInsideLock');
+  const replayIndex = startupInit.indexOf('_recoverPendingProjectDeletionInsideLock');
+  const taskHealIndex = startupInit.indexOf('_healTaskFieldsAfterLoad');
+  const recurringIndex = startupInit.indexOf('_generateAndPersistRecurringTasks');
+  assert.ok(replayIndex >= 0, 'startup must call the project-delete recovery helper');
+  assert.ok(taskHealIndex < 0 || replayIndex < taskHealIndex,
+    'project recovery must run before task-heal writes');
+  assert.ok(recurringIndex < 0 || replayIndex < recurringIndex,
+    'project recovery must run before recurring-task writes');
+});
+
+test('ordinary storage gates reject writes while a project deletion journal is pending', () => {
+  const storageGate = extractFunction('_storageWriteAllowed');
+  const taskSave = extractFunction('saveData');
+  assert.match(storageGate, /PROJECT_DELETE_TRANSACTION_KEY/);
+  assert.match(storageGate, /_projectDeleteTransactionWriteOwned/);
+  assert.match(taskSave, /PROJECT_DELETE_TRANSACTION_KEY/);
+  assert.match(taskSave, /_projectDeleteTransactionWriteOwned/);
 });
