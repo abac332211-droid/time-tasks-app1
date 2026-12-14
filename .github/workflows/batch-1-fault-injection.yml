@@ -52,7 +52,7 @@ jobs:
           PINNED_COMMIT="ce49b77da0e82f4b9c515f62314e9c744c6e62af"
           EXPECTED_SOURCE_SHA="358bada875b2c2d18cc349ebfd05b41689d2d076"
           SCRIPT_PATH="reviews/repro/batch-1-fault-injection.cjs"
-          EXPECTED_SCRIPT_SHA="ca8adea968a0fc803b0957f5a981d84bca78a2c9"
+          EXPECTED_SCRIPT_SHA="91c336171cac6185803b8bef239176a429684858"
           SOURCE_PATH="$RUNNER_TEMP/tt-index-ce49b77.html"
 
           finish() {
