@@ -1345,7 +1345,10 @@ body.dark-mode .card.accent-info::before { opacity: 0.7; }
   <div class="card">
     <h3>📦 النسخ الاحتياطي الكامل</h3>
     <p class="small">احفظ نسخة كاملة من كل بياناتك في ملف واحد. يمكنك استعادته لاحقًا أو على هاتف آخر.</p>
-    <button class="btn-primary" onclick="exportBackup()">📦 تصدير نسخة احتياطية</button>
+    <button class="btn-primary" onclick="exportBackup()">📦 تصدير نسخة احتياطية إلى ملف</button>
+    <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="syncAndroidCloudBackup()">☁️ إنشاء أو تحديث نسخة Android السحابية</button>
+    <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="restoreAndroidCloudBackup()">☁️ استعادة النسخة السحابية على Android</button>
+    <p class="small">تُحفظ نسخة Android في ملف التطبيق الخاص، ويُسمح بنسخها السحابي فقط عند توفر تشفير النقل من Android. لا يشمل ذلك نقل الجهاز إلى جهاز آخر.</p>
   </div>
 
   <div class="card">
@@ -1769,6 +1772,7 @@ function _writeSecondaryStorageVerified(key, serializedValue) {
     }
     _secondaryStorageBaselines[key] = verified;
     delete _secondaryStorageConflicts[key];
+    if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
     return true;
   } catch (readbackError) {
     _secondaryStorageConflicts[key] = true;
@@ -1947,6 +1951,32 @@ function _cancelFocusPhaseNotification() {
   });
 }
 
+function _checkExactAlarmPermission(LN) {
+  var platform = window.Capacitor && typeof window.Capacitor.getPlatform === "function"
+    ? window.Capacitor.getPlatform() : "web";
+  if (platform !== "android") return Promise.resolve(true);
+  if (!LN || typeof LN.checkExactNotificationSetting !== "function")
+    return Promise.resolve(false);
+  return Promise.resolve(LN.checkExactNotificationSetting()).then(function(status) {
+    return !!(status && status.exact_alarm === "granted");
+  });
+}
+
+function _scheduleExactCapacitorNotification(LN, options) {
+  return Promise.resolve(LN.schedule(options)).then(function(result) {
+    if (!result || !result.warning) return result;
+    var notifications = Array.isArray(options && options.notifications)
+      ? options.notifications : [];
+    var ids = notifications.map(function(item) { return { id: item.id }; });
+    return Promise.resolve(LN.cancel({ notifications: ids })).then(function() {
+      throw new Error("Android downgraded an exact alarm to an inexact alarm; the scheduled reminder was cancelled.");
+    }, function(cancelError) {
+      throw new Error("Android downgraded an exact alarm and cancellation failed: "
+        + String(cancelError && cancelError.message ? cancelError.message : cancelError));
+    });
+  });
+}
+
 function _scheduleFocusPhaseNotification() {
   var FOCUS_PHASE_NOTIFICATION_ID = 2000000000;
   if (!_focusTimer || !_focusTimer.running || _focusTimer.mode !== "pomodoro"
@@ -1970,11 +2000,13 @@ function _scheduleFocusPhaseNotification() {
       "long-break": ["🌿 انتهت الاستراحة الطويلة", "حان وقت العودة للتركيز"]
     };
     var copy = labels[phase] || labels.work;
-    return LN.schedule({ notifications: [{
+    return _scheduleExactCapacitorNotification(LN, { notifications: [{
       id: FOCUS_PHASE_NOTIFICATION_ID,
       title: copy[0],
       body: task && task.name ? copy[1] + " — " + String(task.name).slice(0, 80) : copy[1],
       schedule: { at: new Date(Date.now() + remainingMs), allowWhileIdle: true },
+      isExactNotification: true,
+      isExactMandatory: true,
       extra: { kind: "focus-transition", phase: phase,
         sessionStartAt: String(_focusTimer.sessionStartAt || "") }
     }] }).then(function() { return true; });
@@ -5088,6 +5120,7 @@ function saveData() {
         showAlertModal("تحذير اتساق التخزين", "تم التحقق من حفظ البيانات الأساسية، لكن تعذر إنشاء لقطة استرداد متسقة أو قراءة بياناتها. أوقفنا الكتابة اللاحقة حتى تُراجع الحالة.");
       }
     }
+    if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
     return true;
   } catch (e) {
     showAlertModal("تنبيه الحفظ", "تعذر حفظ البيانات. مساحة التخزين المحلية ممتلئة.");
@@ -8198,6 +8231,152 @@ function showBackupTextModal(text, filename) {
   document.addEventListener("keydown", _modalKeyHandler);
 }
 
+var _androidCloudBackupSyncTimer = null;
+var _androidCloudBackupSyncPromise = null;
+
+function _androidCloudBackupPlugin() {
+  try {
+    return window.Capacitor && window.Capacitor.Plugins
+      ? window.Capacitor.Plugins.TimeTasksBackup || null : null;
+  } catch (e) { return null; }
+}
+
+function _syncAndroidCloudBackupPayload() {
+  var plugin = _androidCloudBackupPlugin();
+  if (!plugin || typeof plugin.writePayload !== "function") {
+    return Promise.reject(new Error("نسخ Android السحابي غير متاح في هذه البيئة."));
+  }
+  if (_androidCloudBackupSyncPromise) return _androidCloudBackupSyncPromise;
+  var operation = _withStopwatchTransactionLock(function() {
+    if (!_appInitCompleted || storageRecoveryRequired) {
+      throw new Error("التطبيق لم يكمل فحص سلامة التخزين؛ لم نُنشئ نسخة سحابية.");
+    }
+    var backup = buildBackupObject();
+    return plugin.writePayload({ json: JSON.stringify(backup) });
+  }).then(function(result) {
+    if (!result || result.saved !== true) throw new Error("لم يؤكد Android حفظ ملف النسخة.");
+    return result;
+  });
+  _androidCloudBackupSyncPromise = Promise.resolve(operation).finally(function() {
+    _androidCloudBackupSyncPromise = null;
+  });
+  return _androidCloudBackupSyncPromise;
+}
+
+function syncAndroidCloudBackup() {
+  return _syncAndroidCloudBackupPayload().then(function(result) {
+    showToast("✅ حُفظ ملف النسخة السحابية محليًا وأُبلغ Android بوجود بيانات جديدة.");
+    return result;
+  }).catch(function(error) {
+    console.warn("Android cloud backup payload sync was not completed:", error);
+    showAlertModal("تعذر تحديث النسخة السحابية",
+      escapeHTML(error && error.message ? error.message : "تعذر حفظ ملف النسخة."));
+    return false;
+  });
+}
+
+function _scheduleAndroidCloudBackupSync() {
+  if (!_androidCloudBackupPlugin()) return false;
+  if (_androidCloudBackupSyncTimer !== null) clearTimeout(_androidCloudBackupSyncTimer);
+  _androidCloudBackupSyncTimer = setTimeout(function() {
+    _androidCloudBackupSyncTimer = null;
+    _syncAndroidCloudBackupPayload().catch(function(error) {
+      // A restored cloud payload is deliberately protected from automatic
+      // replacement until the user reviews and confirms its import.
+      console.warn("Deferred Android cloud backup sync was not completed:", error);
+    });
+  }, 1500);
+  return true;
+}
+
+function _rejectAndroidCloudBackupRestore(plugin, reason) {
+  if (!plugin || typeof plugin.rejectPayloadRestore !== "function") {
+    showAlertModal("تعذر حسم النسخة السحابية",
+      "هذا الإصدار من جسر Android لا يدعم عزل النسخة التالفة. لم نغيّر الملف أو بيانات التطبيق.");
+    return Promise.resolve(false);
+  }
+  var detail = reason ? "\n\nالسبب: " + String(reason) : "";
+  var approved = window.confirm(
+    "تعذر استخدام النسخة السحابية بأمان." + detail
+    + "\n\nهل تريد رفض هذه النسخة؟ سيُنقل الملف كما هو إلى حجر محلي خارج مسار النسخ السحابي، ولن تُستورد منه أي بيانات. بعد ذلك سيحاول التطبيق إنشاء نسخة جديدة من بيانات هذا الجهاز."
+  );
+  if (!approved) {
+    showToast("لم نرفض النسخة؛ بقي الملف الأصلي دون تغيير.");
+    return Promise.resolve(false);
+  }
+  return _withStopwatchTransactionLock(function() {
+    return plugin.rejectPayloadRestore();
+  }).then(function(result) {
+    if (!result || result.rejected !== true || result.quarantined !== true) {
+      throw new Error("لم يؤكد Android عزل ملف النسخة المرفوضة.");
+    }
+    showToast("✅ عُزلت النسخة المرفوضة محليًا، ولم تُستورد بياناتها.");
+    return _syncAndroidCloudBackupPayload().then(function() {
+      showToast("✅ أُنشئت نسخة محلية جديدة من البيانات الحالية.");
+      return true;
+    }).catch(function(error) {
+      showAlertModal("عُزلت النسخة، وتعذر تحديث النسخة الجديدة",
+        "بيانات التطبيق الحالية لم تتغير. تعذر حفظ نسخة جديدة الآن: "
+        + escapeHTML(error && error.message ? error.message : "خطأ غير معروف"));
+      return true;
+    });
+  }).catch(function(error) {
+    showAlertModal("تعذر رفض النسخة السحابية",
+      escapeHTML(error && error.message ? error.message : "لم يكتمل عزل النسخة. بقيت بيانات التطبيق دون تغيير."));
+    return false;
+  });
+}
+
+function restoreAndroidCloudBackup() {
+  var plugin = _androidCloudBackupPlugin();
+  var pendingCloudPayload = false;
+  if (!plugin || typeof plugin.getPayloadStatus !== "function"
+      || typeof plugin.readPayload !== "function") {
+    showAlertModal("النسخة السحابية غير متاحة",
+      "هذه الوظيفة تتطلب إصدار Android الذي يحتوي على جسر النسخ الاحتياطي.");
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(plugin.getPayloadStatus()).then(function(status) {
+    if (!status || status.available !== true) {
+      showAlertModal("لا توجد نسخة سحابية",
+        "لم يُستعد ملف نسخة Android على هذا الجهاز. أنشئ نسخة سحابية من الجهاز المصدر أولًا، وتأكد من تفعيل Android Backup.");
+      return null;
+    }
+    pendingCloudPayload = true;
+    return plugin.readPayload();
+  }).then(function(payload) {
+    if (!payload) return false;
+    var backup;
+    try {
+      backup = JSON.parse(payload.json);
+    } catch (error) {
+      return _rejectAndroidCloudBackupRestore(plugin, "تعذر تحليل JSON أو أن ترميزه غير صالح.");
+    }
+    var check = validateBackup(backup);
+    if (!check.valid) {
+      return _rejectAndroidCloudBackupRestore(plugin, check.reason || "مخطط النسخة غير مدعوم.");
+    }
+    showImportPreview(backup, function() {
+      if (typeof plugin.confirmPayloadRestored !== "function") {
+        return Promise.reject(new Error("إصدار الجسر لا يدعم تأكيد اكتمال الاستعادة."));
+      }
+      return plugin.confirmPayloadRestored();
+    });
+    return true;
+  }).catch(function(error) {
+    console.warn("Android cloud backup restore could not be prepared:", error);
+    if (pendingCloudPayload) {
+      return _rejectAndroidCloudBackupRestore(
+        plugin,
+        error && error.message ? error.message : "الملف غير قابل للقراءة أو التحقق."
+      );
+    }
+    showAlertModal("تعذر قراءة النسخة السحابية",
+      escapeHTML(error && error.message ? error.message : "تعذرت قراءة ملف النسخة."));
+    return false;
+  });
+}
+
 function exportBackup() {
   try {
     const backup = buildBackupObject();
@@ -8714,7 +8893,7 @@ function _recoverInterruptedImport() {
 }
 
 
-function showImportPreview(obj) {
+function showImportPreview(obj, afterSuccessfulImport) {
   if (typeof _hasPersistedPendingFocusCommit === "function"
       && _hasPersistedPendingFocusCommit()) {
     showAlertModal("الاستيراد محظور مؤقتًا",
@@ -9146,8 +9325,23 @@ function showImportPreview(obj) {
             "تم التحقق من المجموعات المستوردة، لكن لم نتمكن من اعتماد النسخة الدوّارة داخل القفل. احتُفظت بنسخة التراجع ولم نعلن اكتمال العملية.");
           return;
         }
-        try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
-        _reloadAfterVerifiedOperation();
+        function _finishVerifiedImportReload() {
+          try { sessionStorage.setItem('_pendingToastAfterReload', '✅ تمت الاستعادة الكاملة'); } catch (e) {}
+          if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
+          _reloadAfterVerifiedOperation();
+        }
+        if (typeof afterSuccessfulImport === "function") {
+          Promise.resolve().then(afterSuccessfulImport).then(function() {
+            _finishVerifiedImportReload();
+          }).catch(function(cloudRestoreMarkerError) {
+            console.error("Imported app data is valid, but cloud-restore completion marker failed:", cloudRestoreMarkerError);
+            showAlertModal("تم استيراد البيانات مع تنبيه",
+              "تم التحقق من بيانات التطبيق واستعادتها، لكن تعذر تثبيت علامة اكتمال استعادة النسخة السحابية. لن يستبدل التطبيق ملف النسخة القديم تلقائيًا؛ أعد فتح الاستعادة للتحقق من الحالة.");
+            _finishVerifiedImportReload();
+          });
+        } else {
+          _finishVerifiedImportReload();
+        }
         }).catch(function(importLockError) {
           console.error("Manual import could not acquire the Stopwatch lock:", importLockError);
           showAlertModal("تعذر تأمين الاستيراد",
@@ -12151,12 +12345,13 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       return true;
     }
 
-    // Do not destroy the currently scheduled reminder merely because permission
-    // is missing or has been revoked.
+    // Do not destroy an existing reminder if either notification or exact-alarm
+    // access is absent. Android may revoke exact-alarm access independently.
     if (!permissionAlreadyGranted) {
       var permission = await LN.checkPermissions();
       if (!permission || permission.display !== "granted") return false;
     }
+    if (!await _checkExactAlarmPermission(LN)) return false;
 
     if (previous && (!previous.extra || previous.extra.kind !== "task-reminder")) {
       console.warn("Refusing to replace a notification not owned by the task-reminder feature:", id);
@@ -12164,12 +12359,14 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
     }
     await LN.cancel({ notifications: [{ id: id }] });
     try {
-      await LN.schedule({
+      await _scheduleExactCapacitorNotification(LN, {
         notifications: [{
           id: id,
           title: "تذكير بمهمة",
           body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
           schedule: { at: at, allowWhileIdle: true },
+          isExactNotification: true,
+          isExactMandatory: true,
           sound: null,
           autoCancel: true,
           extra: { kind: "task-reminder", taskId: String(task.id), deliveryMode: "allowWhileIdle" }
@@ -12181,7 +12378,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       if (previous && previous.extra && previous.extra.kind === "task-reminder"
           && previous.schedule && previous.schedule.at) {
         try {
-          await LN.schedule({
+          await _scheduleExactCapacitorNotification(LN, {
             notifications: [{
               id: id,
               title: previous.title || "تذكير بمهمة",
@@ -12190,6 +12387,8 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
               at: new Date(previous.schedule.at),
               allowWhileIdle: !!(previous.extra && previous.extra.deliveryMode === "allowWhileIdle")
             },
+              isExactNotification: true,
+              isExactMandatory: true,
               sound: previous.sound === undefined ? null : previous.sound,
               autoCancel: previous.autoCancel !== false,
               extra: previous.extra
@@ -12254,6 +12453,9 @@ async function _syncAllTaskNotifications() {
       if (remainingIds.length) await LN.cancel({ notifications: remainingIds });
       return false;
     }
+    // Even when the pending alarm metadata matches, Android may have revoked
+    // exact-alarm access independently. Never report a healthy sync in that state.
+    if (!await _checkExactAlarmPermission(LN)) return false;
 
     for (var i = 0; i < desired.length; i++) {
       var entry = desired[i];
@@ -12461,6 +12663,22 @@ async function _setCapacitorNotificationsEnabled(enabled) {
       _updateNotifToggleUI();
       return false;
     }
+    var exactAlarmGranted = await _checkExactAlarmPermission(LN);
+    if (!exactAlarmGranted && window.Capacitor
+        && typeof window.Capacitor.getPlatform === "function"
+        && window.Capacitor.getPlatform() === "android"
+        && typeof LN.changeExactNotificationSetting === "function") {
+      await LN.changeExactNotificationSetting();
+      exactAlarmGranted = await _checkExactAlarmPermission(LN);
+    }
+    if (!exactAlarmGranted) {
+      await _setNotificationsPrefWithLock(false);
+      _taskReminderSyncStatus = false;
+      _updateNotifToggleUI();
+      showAlertModal("إذن المنبهات الدقيقة مطلوب",
+        "لضمان توقيت تذكيرات المهام ومراحل Pomodoro بدقة، فعّل إذن «المنبهات والتنبيهات» لهذا التطبيق من إعدادات Android، ثم أعد تفعيل الإشعارات.");
+      return false;
+    }
     if (!await _setNotificationsPrefWithLock(true)) return false;
     // A permission grant alone is not success: surface a failed reminder sync to the user.
     var remindersSynced = await _queueAllTaskReminderSync() === true;
@@ -12482,12 +12700,16 @@ async function _setCapacitorNotificationsEnabled(enabled) {
 async function _toggleCapacitorNotifications() {
   if (!_hasCapacitorLocalNotifications()) return { enabled: false, ok: false };
   var pref = _getNotificationsPref();
-  var permission = await window.Capacitor.Plugins.LocalNotifications.checkPermissions();
-  // On first use (or after revocation), the button must request permission instead
-  // of treating the default stored preference as an instruction to switch off.
-  var newValue = permission && permission.display === "granted" ? !pref.enabled : true;
+  var LN = window.Capacitor.Plugins.LocalNotifications;
+  var permission = await LN.checkPermissions();
+  // If exact-alarm access was revoked while the stored preference stayed enabled,
+  // the next tap must reopen the access flow rather than silently turning alerts off.
+  var exactAlarmGranted = permission && permission.display === "granted"
+    ? await _checkExactAlarmPermission(LN) : false;
+  var newValue = permission && permission.display === "granted"
+    && pref.enabled && exactAlarmGranted ? false : true;
   var ok = await _setCapacitorNotificationsEnabled(newValue);
-  return { enabled: newValue, ok: ok };
+  return { enabled: !!_getNotificationsPref().enabled, ok: ok };
 }
 
 /* فك قفل الصوت (Web Audio Unlock) */
@@ -12540,12 +12762,14 @@ function _sendCapacitorNotification(title, body) {
     var LN = window.Capacitor.Plugins.LocalNotifications;
     LN.checkPermissions().then(function(perm) {
       if (!perm || perm.display !== "granted") return null;
-      return LN.schedule({
+      return _scheduleExactCapacitorNotification(LN, {
         notifications: [{
           id: 2000000000,
           title: String(title || "").slice(0, 100),
           body: String(body || "").slice(0, 200),
           schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
+          isExactNotification: true,
+          isExactMandatory: true,
           ongoing: false,
           autoCancel: true,
           extra: { kind: "focus-transition" }

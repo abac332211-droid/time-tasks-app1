@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification]
+    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2026-12-12-backup-bridge-and-ci, codex/fix-kotlin-jdk-stdlib-alignment-2026-12-14]
   pull_request:
     branches: [codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1]
 
@@ -17,11 +17,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify checked-out source SHA
         run: |
-          EXPECTED_SHA="${{ github.sha }}"
+          EXPECTED_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
           ACTUAL_SHA="$(git rev-parse HEAD)"
           echo "Verified source SHA: $ACTUAL_SHA"
           echo "Expected source SHA: $EXPECTED_SHA"
@@ -45,7 +45,14 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
+
+      - name: Install Android 16 QPR2 SDK
+        run: |
+          SDKMANAGER="$(find "${ANDROID_HOME:?ANDROID_HOME is not set}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0" "system-images;android-36.1;google_apis;x86_64"
 
       - name: Prepare web files
         run: |
@@ -71,6 +78,9 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Align legacy Kotlin JDK stdlib modules
+        run: python3 scripts/configure-android-kotlin-runtime.py
 
       - name: Configure native stopwatch clock and foreground service
         run: python3 scripts/configure-android-stopwatch.py
@@ -103,6 +113,29 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Capture Gradle Kotlin dependencyInsight reports
+        working-directory: ./android
+        shell: bash
+        run: |
+          set -euo pipefail
+          report_dir="../artifacts/kotlin-dependency-insight"
+          mkdir -p "$report_dir"
+          configurations=(debugCompileClasspath debugRuntimeClasspath debugAndroidTestCompileClasspath debugAndroidTestRuntimeClasspath releaseCompileClasspath releaseRuntimeClasspath)
+          dependencies=(
+            "org.jetbrains.kotlin:kotlin-stdlib"
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk7"
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
+            "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"
+          )
+          for configuration in "${configurations[@]}"; do
+            for dependency in "${dependencies[@]}"; do
+              report_name="${dependency//:/-}"
+              report="$report_dir/$configuration-$report_name.txt"
+              echo "=== :app dependencyInsight $configuration $dependency ==="
+              ./gradlew :app:dependencyInsight --configuration "$configuration" --dependency "$dependency" --console=plain > "$report" 2>&1
+              cat "$report"
+            done
+          done
       - name: Build APK
         working-directory: android
         run: |
@@ -118,6 +151,7 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "package: name='com.abac332211.timetasks.debug'"
           PERMISSIONS="$("$AAPT" dump permissions "$APK")"
           printf '%s\n' "$PERMISSIONS"
+          grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
           grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
           grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
@@ -126,9 +160,47 @@ jobs:
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
 
-      - name: Upload APK
+      - name: Verify BackupAgent class loading on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Standard hosted Ubuntu runners do not expose /dev/kvm. The emulator
+          # explicitly requires this opt-in when launched with CPU acceleration
+          # disabled; without it, QEMU exits before ADB can see emulator-5554.
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 900
+          working-directory: ./android
+          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.abac332211.timetasks.TimeTasksBackupAgentCompatibilityTest
+
+      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36.1
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 1800
+          cores: 4
+          working-directory: ./android
+          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon
+
+      - name: Upload APK and Kotlin dependency reports
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: time-tasks-app-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: time-tasks-app-apk-and-kotlin-dependency-insight
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            artifacts/kotlin-dependency-insight/
+          if-no-files-found: warn
           retention-days: 30

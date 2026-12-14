@@ -471,3 +471,64 @@ PR #6 ما زال Draft ولم يُدمج.
 - أرقام التطبيق ما زالت `2.9.0` عمدًا. لم يُنشأ APK Release موقّع، ولم يُنشأ GitHub Release، ولم يُدمج PR #6.
 
 **الحالة:** التحقق الآلي وبناء Debug ناجحان؛ الإصدار النهائي غير معتمد إلى حين إتمام إعداد الحماية والتوقيع والاختبار الفعلي.
+
+---
+
+## مرشح موحّد لتدقيق الاعتماديات وتصحيح Android Backup XML — 11 ديسمبر 2026
+
+- أنشئ فرع codex/2026-12-11-cap8-audit-aapt-consolidated من رأس الاستقرار الحالي 3f3c85cf76cf62c49184bcf4343578d9fef16eeb.
+- يجمع هذا المرشح تحديثات PR #73 الخاصة بـCapacitor 8.6.3 وLocal Notifications 8.3.1 وNode 22 وoverride scoped، مع إصلاح AAPT Backup XML والحارس recursive والاختبارات الأحدث من PR #81، وإصلاح await لاختبار checklist.
+- المقصود إزالة تداخل #73 و#81 في مولّد النسخ الاحتياطي والاختبارات عبر مرشح واحد؛ لا تدمج الطلبين الأصليين معاً قبل مراجعتهما.
+- نتائج PR #73 التاريخية الخضراء تخص رأسه القديم fb062506...، ونتائج PR #81 الخضراء تخص رأسه القديم 2bbde6d... . لا تُنسب تلك النتائج إلى هذا المرشح الجديد. تنتظر جميع بوابات CI إثباتاً جديداً على SHA المرشح الدقيق.
+- ترقية Capacitor Major تتطلب مراجعة توافق بشرية مستقلة؛ لا تستخدم --force ولا تغيّر إصدار التطبيق أو مفاتيح التوقيع. لا دمج ولا Release.
+- Gate 1A NOT APPROVED؛ Gate 1B BLOCKED / NOT STARTED؛ Production/Release HOLD.
+
+---
+
+## نتائج المرشح الموحد PR #82 — 11 ديسمبر 2026
+
+الرأس: aa14623f002f6afb3db690515ecc05fe6332d69e؛ القاعدة: 3f3c85cf76cf62c49184bcf4343578d9fef16eeb.
+
+- Verify [48746089113](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089113): SUCCESS، 565/565، 0 failed، 0 skipped.
+- Dependency Audit [48746089053](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053): SUCCESS، npm audit exit code 0؛ JSON artifact [16500972769](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089053/artifacts/16500972769) يثبت 95 dependency و0 vulnerabilities بجميع المستويات.
+- Build [48746089157](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL in 1m 32s، AAPT وpermission checks passed. AAPT package com.abac332211.timetasks.debug، version 2.9.0-debug، versionCode 2009000، compileSdk 36؛ permissions FOREGROUND_SERVICE، POST_NOTIFICATIONS، RECEIVE_BOOT_COMPLETED، WAKE_LOCK.
+- Debug artifact [16499924726](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746089157/artifacts/16499924726): ZIP SHA-256 97cef3f82a12c2ba4d66cdfa5d803d4914a75ccfda1415274ad8bb2a1c6acc70؛ app-debug.apk size 6,577,577 bytes؛ APK SHA-256 2ffcbc76748dff77f463169fa64ea5c2aa110bc92d67b8401c7c9d722a4fdf7d.
+- لا يثبت Debug APK payload bridge أو Backup/Restore round-trip أو صلاحية Release signing.
+- PR #82 OPEN / DRAFT / NOT MERGED؛ لا موافقات مستقلة بعد. ترقية Capacitor Major تتطلب مراجعة بشرية للتوافق، وفحص جهاز Android فعلي قبل Gate 1B. لا دمج ولا إصدار. Gate 1A NOT APPROVED؛ Gate 1B BLOCKED؛ Production/Release HOLD.
+
+### تحقق الرأس الأحدث بعد التوثيق — c655569
+
+على الرأس c655569ff6e9a368fa2828741987c26c593b0c09 اكتملت البوابات الثلاث:
+- Verify [48746736672](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736672): SUCCESS، 565/565.
+- Audit [48746736574](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736574): SUCCESS، 95 dependencies، 0 vulnerabilities؛ artifact 16501169883.
+- Build [48746736570](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/48746736570): SUCCESS، 565/565، Gradle BUILD SUCCESSFUL، AAPT والصلاحيات ناجحة. Debug artifact 16502520118؛ ZIP SHA-256 ab9c2874a9dac2efeaedfb938f0f04a154235d95ee33509ad8c09f36ef41c01f؛ APK SHA-256 9d4e43246c8583b4fc24ddc819a3c158ab9c125c53daf5709a8e6a2bd4a8d755.
+- لا يزال المرشح مسودة ولا توجد موافقة مستقلة. اختبار Android Backup/Restore ميداني ومراجعة Major upgrade مطلوبان قبل أي اعتماد. لا دمج ولا Release.
+
+
+### Android-only cross-platform transfer closure — 11 December 2026
+
+- No iOS companion app exists; no Bundle ID or Apple Team ID is supplied or invented.
+- The incomplete `cross-platform-transfer` XML section is removed. Because an absent transfer-mode section defaults to all content, the policy now has a native API 36.1 `BackupAgent` gate: reject iOS exports before calling `super.onFullBackup`, and reject iOS restore files before calling `super.onRestoreFile`.
+- Android-to-Android device transfer remains excluded by the `device-transfer` XML section. PR #83 adds the native file-backed payload bridge and a rejection/quarantine path for invalid payloads; CI source tests cover these paths, but a real Android Auto Backup cloud round-trip remains unverified. The local payload is JSON without separate app-level encryption/MAC; cloud client-side encryption remains conditional on Android transport capability.
+- The generated project is compiled against Android 16 QPR2 SDK 36.1 using AGP 8.13.0 or later.
+- Release status remains HOLD until the native agent is exercised on Android 16 QPR2 and a real-device backup/restore round-trip passes. XML tests and APK compilation alone do not close that gate.
+
+- Both BackupAgent callbacks guard transport-flag access with the full minor SDK code `BAKLAVA_1` (36.1), not the major SDK integer 36.
+
+
+- Added an Android 15 emulator instrumentation check to verify the API 36.1 BackupAgent class and its new callback signature can be loaded on an earlier Android release. Actual Android 16 QPR2 iOS transport invocation and full backup/restore still require device-level validation.
+
+
+---
+
+## معالجة ملاحظات مراجعة Backup/Restore — 14 ديسمبر 2026
+
+- يجب أن يكتب جسر Android ملف الحمولة باستخدام `AtomicFile` أولًا، ثم يثبت `PAYLOAD_INITIALIZED` بعد نجاح الكتابة فقط. فشل الكتابة لا يغيّر علامة التهيئة؛ وفشل حفظ العلامة لا يعلن نجاح العملية أو يترك ملفًا غير مهيأ قابلاً للاستبدال التلقائي.
+- تقيس القراءة الحد الأقصى من bytes التي تصل فعليًا عبر stream الذي أعاده `AtomicFile.openRead()`، وليس من طول المسار الأساسي؛ وهذا يشمل استعادة `.bak` عندما يكون base مفقودًا أو فارغًا.
+- رفض حمولة تالفة/غير مدعومة ينقل مجلد `files/timetasks/` كاملًا بعملية rename واحدة إلى `files/timetasks-rejected/rejected-<id>/timetasks/`، حتى يبقى base و`.bak` معًا. إذا تعذر إعداد وجهة الحجر قبل النقل، يجب أن تبقى الملفات الأصلية دون تعديل.
+- يمر كل من `BackupAgent.onFullBackup` و`onRestoreFile` عبر نقطة dispatch اختبارية خاصة بهما. تختبر API 36.1 instrumentation نقطتي dispatch نفسيهما: رفض iOS flags والسماح بمسار client-side-encrypted cloud. هذا لا يحاكي نقل Android Auto Backup فعليًا.
+- يسجل CI مخرجات `dependencyInsight` لـKotlin stdlib وJDK7/JDK8 وCoroutines عبر Debug وAndroidTest وRelease classpaths، ويرفع التقارير مع APK Debug حتى عند تعثر خطوة المحاكي.
+
+**حدود التحقق:** هذه تغييرات مصدر إلى أن يجتاز الرأس الجديد تشغيلات Verify/Audit/Build المرتبطة بالـSHA نفسه. لا يُغلق اختبار النسخ السحابي end-to-end إلا بدورة ميدانية على جهاز Android باستخدام حزمة Debug وبيانات اصطناعية، مع مقارنة IDs/counts وحالة Stopwatch/Pomodoro وسلوك rollback. لا يضيف هذا التغيير تشفيرًا تطبيقيًا مستقلًا لملف JSON؛ تبقى حماية النقل السحابي مشروطة بقدرة Android على client-side encryption.
+
+**قرار الإصدار:** PR #83 يبقى Draft؛ لا دمج، ولا تعديل على `main`، ولا Release قبل إغلاق المراجعة المستقلة والاختبار الميداني وبوابات التوقيع.

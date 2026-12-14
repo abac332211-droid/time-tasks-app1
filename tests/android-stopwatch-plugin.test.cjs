@@ -86,7 +86,7 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE/);
   assert.match(manifest, /android:foregroundServiceType="specialUse"/);
   assert.match(manifest, /PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
-  assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+  assert.match(manifest, /android\.permission\.SCHEDULE_EXACT_ALARM/);
   assert.match(manifest, /android:name="\.StopwatchNotificationActionReceiver"[^>]*android:exported="false"/);
 });
 
@@ -113,4 +113,16 @@ test('rejects ambiguous Android namespace', (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Expected exactly one Android namespace/);
   assert.equal(fs.existsSync(path.join(f.java, 'StopwatchClockPlugin.java')), false);
+});
+
+test('supports Capacitor 8 namespace assignment syntax', (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(
+    path.join(f.root, 'android', 'app', 'build.gradle'),
+    'android {\n namespace = "com.abac332211.timetasks"\n}\n'
+  );
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.existsSync(path.join(f.java, 'StopwatchClockPlugin.java')), true);
+  assert.equal(fs.existsSync(path.join(f.java, 'StopwatchForegroundService.java')), true);
 });
