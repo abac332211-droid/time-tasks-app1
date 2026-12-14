@@ -320,7 +320,19 @@ function recoveryHarness(state) {
         : state.journal === null
           && sandbox._focusCommitDeepEqual(state.durableProjection, journal.timerAfter);
     },
-    _storeRollingRecoveryBackup: () => { state.backupCalls++; return true; },
+    _rollingRecoveryBackupLastFailure: null,
+    _rollingRecoveryBackupStale: false,
+    showToast: message => (state.toasts || (state.toasts = [])).push(message),
+    showAlertModal: (...args) => (state.alerts || (state.alerts = [])).push(args),
+    _storeRollingRecoveryBackup: () => {
+      state.backupCalls++;
+      if (state.backupResult === false) {
+        sandbox._rollingRecoveryBackupLastFailure = state.backupFailure;
+        sandbox._rollingRecoveryBackupStale = true;
+        return false;
+      }
+      return true;
+    },
     console: { error() {}, warn() {}, log() {} },
     localStorage: {
       getItem(key) {
@@ -335,6 +347,8 @@ function recoveryHarness(state) {
   sandbox.memoryProjection = JSON.parse(JSON.stringify(state.durableProjection));
   vm.runInNewContext([
     extractFunction('_focusCommitDeepEqual'),
+    extractFunction('_isOptionalRollingRecoveryBackupFailure'),
+    extractFunction('_completeRollingRecoveryCheckpoint'),
     extractFunction('_recoverPendingFocusCommitLocked')
   ].join('\n'), sandbox);
   function failOnce(point) {
@@ -1681,4 +1695,46 @@ test('cold reload keeps the pre-journal Stopwatch checkpoint explicitly saveable
   assert.equal(fields.taskId, 7);
   assert.equal(runtime.commitRequests.length, 1);
   assert.equal(runtime.savedCheckpointCount, 1);
+});
+
+
+test('TT-DB-003: completed focus-commit recovery reports optional and critical checkpoint failures', () => {
+  for (const failure of [
+    { kind: 'backup_write_failed', optional: true },
+    { kind: 'snapshot_read_failed', optional: false }
+  ]) {
+    const journal = validPendingFocusCommit();
+    const state = {
+      journal: JSON.parse(JSON.stringify(journal)),
+      durableProjection: JSON.parse(JSON.stringify(journal.timerBefore)),
+      expectedTimerAfter: JSON.parse(JSON.stringify(journal.timerAfter)),
+      creditApplied: false,
+      sessionApplied: false,
+      creditWrites: 0,
+      sessionWrites: 0,
+      backupCalls: 0,
+      backupResult: false,
+      backupFailure: failure.kind,
+      failAt: null,
+      didFail: false
+    };
+    const app = recoveryHarness(state);
+
+    assert.equal(app._recoverPendingFocusCommitLocked(), true,
+      'the verified focus transaction remains committed after ' + failure.kind);
+    assert.equal(state.journal, null);
+    assert.equal(state.creditWrites, 1);
+    assert.equal(state.sessionWrites, 1);
+    assert.equal(state.backupCalls, 1);
+    if (failure.optional) {
+      assert.equal(app.storageRecoveryRequired, false);
+      assert.equal(state.toasts.length, 1);
+      assert.equal(state.alerts.length, 0);
+    } else {
+      assert.equal(app.storageRecoveryRequired, true,
+        'critical checkpoint failure must block subsequent writes');
+      assert.equal(state.alerts.length, 1);
+      assert.equal(state.toasts.length, 0);
+    }
+  }
 });
