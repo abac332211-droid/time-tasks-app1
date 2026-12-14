@@ -1568,7 +1568,8 @@ var _focusTimerExternalConflict = false;
 var _secondaryStorageKeys = [
   "timeTasksApp_projects_v1", "timeTasksApp_thoughts_v1", "timeTasksApp_mentalInbox",
   "timeTasksApp_focusSessions", "timeTasksApp_focusTimer",
-  "timeTasksApp_focusSettings", "timeTasksApp_notifications"
+  "timeTasksApp_focusSettings", "timeTasksApp_notifications",
+  "timeTasksApp_projectDeleteTransaction_v1"
 ];
 
 function _isStartupStopwatchBlocked() {
@@ -17190,8 +17191,7 @@ function _writeProjectDeleteTransaction(transaction) {
     }
 
     var serialized = JSON.stringify(transaction);
-    localStorage.setItem(PROJECT_DELETE_TRANSACTION_KEY, serialized);
-    if (localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY) !== serialized) {
+    if (!_writeSecondaryStorageVerified(PROJECT_DELETE_TRANSACTION_KEY, serialized)) {
       storageRecoveryRequired = true;
       return false;
     }
@@ -17207,6 +17207,8 @@ function _clearProjectDeleteTransaction(operationId) {
   if (!_projectDeleteTransactionWriteOwned()) return false;
   try {
     if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
+    if (typeof _secondaryStorageWriteAllowed === "function"
+        && !_secondaryStorageWriteAllowed(PROJECT_DELETE_TRANSACTION_KEY)) return false;
     var currentRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
     if (currentRaw === null) return true;
     var current = JSON.parse(currentRaw);
@@ -17220,6 +17222,9 @@ function _clearProjectDeleteTransaction(operationId) {
       storageRecoveryRequired = true;
       return false;
     }
+    _secondaryStorageBaselines[PROJECT_DELETE_TRANSACTION_KEY] = null;
+    delete _secondaryStorageConflicts[PROJECT_DELETE_TRANSACTION_KEY];
+    if (typeof _scheduleAndroidCloudBackupSync === "function") _scheduleAndroidCloudBackupSync();
     return true;
   } catch (error) {
     storageRecoveryRequired = true;
