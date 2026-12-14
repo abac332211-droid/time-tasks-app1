@@ -4453,3 +4453,97 @@ test('TT-DB-002: process death after the project write leaves the final state du
   assert.equal(restarted.values.get('main'), harness.values.get('main'));
   assert.equal(restarted.values.get('projects'), harness.values.get('projects'));
 });
+
+
+// TT-DB-004: syntactically valid JSON can still contain semantically invalid
+// timer and notification preference values. These tests execute the actual
+// production readers extracted from index.html.
+function focusSettingsSemanticHarness(raw) {
+  const sandbox = {
+    FOCUS_SETTINGS_KEY: 'focus-settings',
+    DEFAULT_WORK_MIN: 25,
+    DEFAULT_SHORT_MIN: 5,
+    DEFAULT_LONG_MIN: 15,
+    POMODORO_WORK_SEC: 25 * 60,
+    POMODORO_SHORT_BREAK_SEC: 5 * 60,
+    POMODORO_LONG_BREAK_SEC: 15 * 60,
+    _trackSecondaryStorageRead: (_key, value) => value,
+    localStorage: { getItem: () => raw }
+  };
+  vm.runInNewContext(extractFunction('_loadFocusSettings'), sandbox);
+  const result = sandbox._loadFocusSettings();
+  return { sandbox, result };
+}
+
+function notificationsPrefSemanticHarness(raw) {
+  const sandbox = {
+    NOTIFICATIONS_KEY: 'notifications',
+    _trackSecondaryStorageRead: (_key, value) => value,
+    localStorage: { getItem: () => raw }
+  };
+  vm.runInNewContext(extractFunction('_getNotificationsPref'), sandbox);
+  return sandbox._getNotificationsPref();
+}
+
+test('TT-DB-004: invalid timer duration values are reported and reset only their own field to defaults', () => {
+  const { sandbox, result } = focusSettingsSemanticHarness(JSON.stringify({
+    workMin: 0,
+    shortMin: 12,
+    longMin: 15
+  }));
+  assert.equal(result, false, 'a syntactically valid record with an out-of-range value must be reported as semantically invalid');
+  assert.equal(sandbox.POMODORO_WORK_SEC, 25 * 60, 'zero work duration must not become an active timer setting');
+  assert.equal(sandbox.POMODORO_SHORT_BREAK_SEC, 12 * 60, 'a valid sibling setting must remain usable');
+  assert.equal(sandbox.POMODORO_LONG_BREAK_SEC, 15 * 60);
+});
+
+test('TT-DB-004: upper-bound, fractional, and non-numeric timer values are rejected', () => {
+  const { sandbox, result } = focusSettingsSemanticHarness(JSON.stringify({
+    workMin: 181,
+    shortMin: 1.5,
+    longMin: 'invalid'
+  }));
+  assert.equal(result, false);
+  assert.equal(sandbox.POMODORO_WORK_SEC, 25 * 60);
+  assert.equal(sandbox.POMODORO_SHORT_BREAK_SEC, 5 * 60);
+  assert.equal(sandbox.POMODORO_LONG_BREAK_SEC, 15 * 60);
+});
+
+test('TT-DB-004: valid timer boundary values are accepted without changing their units', () => {
+  const { sandbox, result } = focusSettingsSemanticHarness(JSON.stringify({
+    workMin: 1,
+    shortMin: 60,
+    longMin: 120
+  }));
+  assert.equal(result, true);
+  assert.equal(sandbox.POMODORO_WORK_SEC, 60);
+  assert.equal(sandbox.POMODORO_SHORT_BREAK_SEC, 60 * 60);
+  assert.equal(sandbox.POMODORO_LONG_BREAK_SEC, 120 * 60);
+});
+
+test('TT-DB-004: an absent timer settings record keeps defaults and is not an error', () => {
+  const { sandbox, result } = focusSettingsSemanticHarness(null);
+  assert.equal(result, true);
+  assert.equal(sandbox.POMODORO_WORK_SEC, 25 * 60);
+  assert.equal(sandbox.POMODORO_SHORT_BREAK_SEC, 5 * 60);
+  assert.equal(sandbox.POMODORO_LONG_BREAK_SEC, 15 * 60);
+});
+
+test('TT-DB-004: notification preference accepts booleans and preserves the legacy missing-field default', () => {
+  assert.equal(notificationsPrefSemanticHarness(JSON.stringify({ enabled: false })).enabled, false);
+  assert.equal(notificationsPrefSemanticHarness(JSON.stringify({ enabled: true })).enabled, true);
+  assert.equal(notificationsPrefSemanticHarness(JSON.stringify({})).enabled, true);
+  assert.equal(notificationsPrefSemanticHarness(null).enabled, true);
+});
+
+test('TT-DB-004: explicitly invalid notification values fail closed instead of enabling notifications', () => {
+  for (const value of ['false', 'true', 0, 1, null]) {
+    const pref = notificationsPrefSemanticHarness(JSON.stringify({ enabled: value }));
+    assert.equal(pref.enabled, false, 'invalid enabled value ' + JSON.stringify(value) + ' must not silently enable notifications');
+  }
+});
+
+test('TT-DB-004: a valid-JSON notification record with a non-object root is rejected safely', () => {
+  assert.equal(notificationsPrefSemanticHarness('null').enabled, false);
+  assert.equal(notificationsPrefSemanticHarness('[]').enabled, false);
+});
