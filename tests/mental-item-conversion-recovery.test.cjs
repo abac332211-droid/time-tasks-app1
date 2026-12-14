@@ -268,6 +268,22 @@ function validateV2WithTasks(tasks) {
   return validate({ schemaVersion: 2, tasks, dailyLogs: [] });
 }
 
+test('recovery refuses a conversion token shared by two mental items', () => {
+  const inbox = [
+    makeMentalItem({ conversionToken: TOKEN }),
+    makeMentalItem({ id: MENTAL_ID + 1, conversionToken: TOKEN })
+  ];
+  const harness = createHarness({ inbox });
+
+  harness.sandbox.convertMentalItemToTask(MENTAL_ID);
+
+  assert.equal(harness.sandbox.storageRecoveryRequired, true);
+  assert.equal(harness.sandbox.tasks.length, 0);
+  assert.equal(harness.calls.saveData, 0);
+  assert.equal(harness.calls.mentalWrites, 0);
+  assert.ok(harness.calls.alerts.length > 0);
+});
+
 test('V2 validation accepts one valid conversion token and rejects malformed or duplicate tokens', () => {
   assert.equal(validateV2WithTasks([makeTask({
     convertedFromMentalItemToken: TOKEN

@@ -6381,6 +6381,18 @@ function convertMentalItemToTask(id) {
   // A task carrying this durable token means the primary commit already happened.
   // Complete the secondary inbox write instead of creating another task.
   if (m.conversionToken) {
+    var conversionItemIndex = arr.indexOf(m);
+    var duplicateInboxToken = arr.some(function(item, index) {
+      return index !== conversionItemIndex
+        && item && item.conversionToken === m.conversionToken;
+    });
+    if (duplicateInboxToken) {
+      storageRecoveryRequired = true;
+      showAlertModal("تعارض في معرّف تحويل الفكرة",
+        "وجدنا أكثر من فكرة تحمل معرّف التحويل نفسه. لم نربط أي فكرة بالمهمة حمايةً من دمج سجلين مختلفين.");
+      return false;
+    }
+
     var matchingTasks = tasks.filter(function(task) {
       return task && task.convertedFromMentalItemToken === m.conversionToken;
     });
