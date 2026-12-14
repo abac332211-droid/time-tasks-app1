@@ -112,6 +112,8 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.equal((agent.match(/SDK_INT_FULL >= VERSION_CODES_FULL\.BAKLAVA_1/g) || []).length, 1,
     'check API 36.1 in the helper, after short-circuiting older major SDKs');
   assert.match(agent, /onRestoreFile\(FullRestoreDataInput data\)/);
+  assert.match(agent, /dispatchFullBackupForTransport\(data\.getTransportFlags\(\)/);
+  assert.match(agent, /dispatchRestoreFileForTransport\(data\.getTransportFlags\(\)/);
   assert.match(agent, /super\.onFullBackup\(data\)/);
   assert.match(agent, /super\.onRestoreFile\(data\)/);
   assert.match(agent, /Build\.VERSION\.SDK_INT >= 36/);
@@ -129,6 +131,8 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.doesNotMatch(runtimeTest, /getDeclaredMethods|getParameterTypes|FullRestoreDataInput/,
     'API 35 must load the class without resolving API 36.1 callback parameter types');
   assert.match(qpr2Test, /FullRestoreDataInput/);
+  assert.match(qpr2Test, /fullBackupCallbackRejectsIosExportAndDelegatesEncryptedCloud/);
+  assert.match(qpr2Test, /restoreFileCallbackRejectsIosImportAndDelegatesEncryptedCloud/);
   assert.match(qpr2Test, /api361RestoreCallbackUsesFullRestoreDataInput/);
 
   const payloadStore = fs.readFileSync(path.join(f.src,
@@ -136,10 +140,18 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadStore, /new AtomicFile\(payloadFile\)/);
   assert.match(payloadStore, /atomicFile\.startWrite\(\)/);
   assert.match(payloadStore, /atomicFile\.finishWrite\(output\)/);
+  assert.match(payloadStore, /atomicFile\.failWrite\(output\)/);
   assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 20 \* 1024 \* 1024/);
+  assert.match(payloadStore, /total == 0/);
+  assert.doesNotMatch(payloadStore, /long size = payloadFile\.length\(\)/);
+  assert.match(payloadStore, /payloadDirectory\.renameTo\(rejectedDirectory\)/);
+  assert.match(payloadStore, /timetasks-rejected/);
+  assert.doesNotMatch(payloadStore, /payloadFile\.renameTo\(rejected|backup\.renameTo\(rejected/);
   const payloadPlugin = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/TimeTasksBackupPlugin.java'), 'utf8');
   assert.match(payloadPlugin, /BackupManager\.dataChanged/);
+  assert.match(payloadPlugin, /writePayloadSafely/);
+  assert.match(payloadPlugin, /PayloadInitializationState/);
   assert.match(payloadPlugin, /needsRestore/);
   assert.match(payloadPlugin, /requiresUserRestore/);
   assert.match(payloadPlugin, /confirmPayloadRestored/);
@@ -153,8 +165,12 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
   assert.match(payloadRuntimeTest, /writesAndReadsTheExactPayload/);
   assert.match(payloadRuntimeTest, /WithoutReplacingExistingBackup/);
-  assert.match(payloadRuntimeTest, /rejectedCorruptPayloadIsQuarantinedWithoutLosingOriginalBytes/);
+  assert.match(payloadRuntimeTest, /rejectedCorruptPayloadAndBakAreMovedTogetherWithoutLosingBytes/);
+  assert.match(payloadRuntimeTest, /quarantineSetupFailureLeavesBothOriginalAtomicFilesUntouched/);
   assert.match(payloadRuntimeTest, /zeroBytePayloadIsDetectedAndCanBeQuarantined/);
+  assert.match(payloadRuntimeTest, /writeFailureInvokesAtomicFileFailWriteAndPreservesPreviousPayload/);
+  assert.match(payloadRuntimeTest, /initializationMarkerIsCommittedOnlyAfterPayloadWriteAndCanRetry/);
+  assert.match(payloadRuntimeTest, /failedInitializationMarkerDoesNotLeaveAnUnmarkedPayloadThatBlocksRetry/);
   const activity = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/MainActivity.java'), 'utf8');
   assert.match(activity, /import com\.abac332211\.timetasks\.TimeTasksBackupPlugin;/);

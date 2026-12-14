@@ -126,9 +126,9 @@ Record task/project/session counts and timer state before backup. Do not import 
 
 - Corrupt JSON and unsupported schema must be rejected before the local import transaction starts. CI fixtures cover those inputs; never corrupt a payload containing real user information.
 - Import write/readback failure must roll back to the pre-import snapshot. Use only disposable Debug fixtures and automated fault-injection tests for intentional failure.
-- AtomicFile recovery must restore the previous .bak after an interrupted write; the Android instrumentation test exercises this with a synthetic payload.
+- AtomicFile recovery must restore the previous .bak after an interrupted write, including the case where the base file is absent or zero bytes. Instrumentation also forces a closed-stream write failure and verifies AtomicFile.failWrite restores the previous committed bytes.
 - A restored cloud payload must not be silently overwritten by an automatic save before the user reviews and confirms the restore.
-- For a corrupt JSON/UTF-8 payload or unsupported schema, first cancel the rejection prompt and verify the original payload and local task data are unchanged. Retry with synthetic data and explicitly accept rejection: the raw payload and any AtomicFile `.bak` sidecar must be quarantined under the app-private `files/timetasks/rejected/` directory, a sibling directory outside the exact `cloud-backup-v1.json` allowlist; no records from the rejected payload may be imported.
+- For a corrupt JSON/UTF-8 payload or unsupported schema, first cancel the rejection prompt and verify the original payload and local task data are unchanged. Retry with synthetic data and explicitly accept rejection: the complete `files/timetasks/` directory is moved in one same-filesystem rename to `files/timetasks-rejected/rejected-<id>/timetasks/`. Verify both `cloud-backup-v1.json` and `cloud-backup-v1.json.bak` (when present) retain their exact bytes; no records from the rejected payload may be imported. A fresh `files/timetasks/` allowlisted directory must then exist before a replacement snapshot is written.
 - After rejection, verify the app can write a fresh snapshot of the existing local test dataset. The quarantined file is local recovery material, not a cloud backup and not separately encrypted by the app. Never run these destructive/rejection cases against production data.
 
 ### Android lifecycle and notifications
@@ -168,3 +168,10 @@ Fill this record for every physical-device run:
 - Deny or revoke exact-alarm access and retry scheduling. The app must request the Android **Alarms & reminders** settings route on explicit enable; if access remains denied, it must keep the notification preference off and report failure. During background reconciliation, it must not cancel an existing task reminder merely because exact-alarm access is missing; it must not accept an inexact fallback as a successful exact reminder.
 - Restore the access and confirm the app can schedule task and Pomodoro alerts again. Repeat after restoring onto a new Android 14+ device; exact-alarm access does not transfer to the new device and must be granted again.
 - Test Doze separately. `allowWhileIdle` does not remove Android's per-app idle-alarm rate limit; it is not evidence that repeated alarms can fire at arbitrary short intervals.
+
+
+## CI dependency and Android 16 QPR2 evidence
+
+The Android Build APK workflow records Gradle `dependencyInsight` reports for the app's Debug, AndroidTest, and Release compile/runtime classpaths. Reports cover `kotlin-stdlib`, both legacy JDK stdlib modules, and `kotlinx-coroutines-core-jvm`; CI fails if JDK7/JDK8 stdlib 1.6.21 remains selected rather than being aligned to 1.8.22. The dependency reports are uploaded with the Debug APK even when the API 36.1 emulator step fails after APK assembly.
+
+The API 36.1 instrumentation suite exercises the same package-private dispatch methods called by production `BackupAgent.onFullBackup` and `onRestoreFile` callbacks. It verifies that iOS export/import flags do not delegate to the platform, while client-side-encrypted cloud flags do. This verifies the callback decision branch; it does **not** simulate a real Android Auto Backup cloud transfer or an iOS hand-off. A physical-device round trip remains mandatory.

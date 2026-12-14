@@ -78,16 +78,66 @@ import java.nio.charset.StandardCharsets;
 final class TimeTasksBackupPayloadStore {{
     static final int MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
 
+    interface AtomicFileOperations {{
+        FileOutputStream startWrite() throws IOException;
+        void finishWrite(FileOutputStream output);
+        void failWrite(FileOutputStream output);
+        FileInputStream openRead() throws IOException;
+        void delete();
+    }}
+
+    interface PayloadInitializationState {{
+        boolean isInitialized();
+        boolean markInitialized();
+    }}
+
+    private final File payloadDirectory;
     private final File payloadFile;
-    private final AtomicFile atomicFile;
+    private final AtomicFileOperations atomicFile;
 
     TimeTasksBackupPayloadStore(Context context) {{
+        this(context, null);
+    }}
+
+    TimeTasksBackupPayloadStore(Context context, AtomicFileOperations injectedAtomicFile) {{
         File directory = new File(context.getFilesDir(), "timetasks");
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {{
             throw new IllegalStateException("Could not create private backup directory");
         }}
+        payloadDirectory = directory;
         payloadFile = new File(directory, "cloud-backup-v1.json");
-        atomicFile = new AtomicFile(payloadFile);
+        final AtomicFile delegate = new AtomicFile(payloadFile);
+        atomicFile = injectedAtomicFile != null ? injectedAtomicFile : new AtomicFileOperations() {{
+            @Override public FileOutputStream startWrite() throws IOException {{ return delegate.startWrite(); }}
+            @Override public void finishWrite(FileOutputStream output) {{ delegate.finishWrite(output); }}
+            @Override public void failWrite(FileOutputStream output) {{ delegate.failWrite(output); }}
+            @Override public FileInputStream openRead() throws IOException {{ return delegate.openRead(); }}
+            @Override public void delete() {{ delegate.delete(); }}
+        }};
+    }}
+
+    private void ensurePayloadDirectory() throws IOException {{
+        if (!payloadDirectory.isDirectory()
+                && !payloadDirectory.mkdirs()
+                && !payloadDirectory.isDirectory()) {{
+            throw new IOException("Could not recreate the private backup directory");
+        }}
+    }}
+
+    static void writePayloadSafely(
+            TimeTasksBackupPayloadStore payloadStore,
+            String json,
+            PayloadInitializationState initialization) throws IOException {{
+        boolean alreadyInitialized = initialization.isInitialized();
+        payloadStore.write(json);
+        if (!alreadyInitialized && !initialization.markInitialized()) {{
+            payloadStore.delete();
+            if (payloadStore.exists()) {{
+                throw new IOException("Payload was written but its initialization marker failed; "
+                    + "the file remains protected from automatic replacement");
+            }}
+            throw new IOException("Payload write completed but the initialization marker could not be committed");
+        }}
     }}
 
     static byte[] validateAndEncode(String json) throws IOException {{
@@ -111,6 +161,7 @@ final class TimeTasksBackupPayloadStore {{
 
     synchronized void write(String json) throws IOException {{
         byte[] bytes = validateAndEncode(json);
+        ensurePayloadDirectory();
         FileOutputStream output = null;
         try {{
             output = atomicFile.startWrite();
@@ -131,19 +182,15 @@ final class TimeTasksBackupPayloadStore {{
     synchronized String read() throws IOException {{
         final FileInputStream opened;
         try {{
-            // AtomicFile.openRead() first recovers a valid .bak after an interrupted
-            // write, rather than rejecting the file based on a half-written base.
+            // AtomicFile.openRead() recovers a valid .bak after an interrupted write.
+            // Measure bytes from the stream it returns: the base path may be absent/empty.
             opened = atomicFile.openRead();
         }} catch (FileNotFoundException missing) {{
             return null;
         }}
         byte[] bytes;
-        try (FileInputStream input = opened) {{
-            long size = payloadFile.length();
-            if (size <= 0L || size > MAX_PAYLOAD_BYTES) {{
-                throw new IOException("Backup payload file is empty or exceeds the 20 MiB limit");
-            }}
-            ByteArrayOutputStream output = new ByteArrayOutputStream((int) size);
+        try (FileInputStream input = opened;
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {{
             byte[] buffer = new byte[8192];
             int count;
             int total = 0;
@@ -154,8 +201,10 @@ final class TimeTasksBackupPayloadStore {{
                 }}
                 output.write(buffer, 0, count);
             }}
+            if (total == 0) {{
+                throw new IOException("Backup payload file is empty");
+            }}
             bytes = output.toByteArray();
-            output.close();
         }}
         final String json;
         try {{
@@ -192,40 +241,37 @@ final class TimeTasksBackupPayloadStore {{
     }}
 
     synchronized File quarantineAndDelete() throws IOException {{
-        // Preserve a user-rejected restore outside the sole Auto Backup allowlist.
-        // Same-filesystem renames keep the original bytes and avoid parsing untrusted data.
-        File quarantineDirectory = new File(payloadFile.getParentFile(), "rejected");
-        if (!quarantineDirectory.isDirectory()
-                && !quarantineDirectory.mkdirs()
-                && !quarantineDirectory.isDirectory()) {{
-            throw new IOException("Could not create the local rejected-backup quarantine");
-        }}
-        File rejected = new File(quarantineDirectory,
-            "cloud-backup-v1-rejected-" + System.nanoTime() + ".json");
-        File rejectedBackup = new File(rejected.getPath() + ".bak");
-        File backup = backupFile();
-        boolean movedPayload = false;
-        boolean movedBackup = false;
-
-        if (payloadFile.isFile()) {{
-            if (!payloadFile.renameTo(rejected)) {{
-                throw new IOException("Could not quarantine the rejected backup payload");
-            }}
-            movedPayload = true;
-        }}
-        if (backup.isFile()) {{
-            if (!backup.renameTo(rejectedBackup)) {{
-                if (movedPayload && !rejected.renameTo(payloadFile)) {{
-                    throw new IOException("Could not restore the original payload after quarantine failed");
-                }}
-                throw new IOException("Could not quarantine the interrupted-write recovery file");
-            }}
-            movedBackup = true;
-        }}
-        if (!movedPayload && !movedBackup) {{
+        // Move the entire AtomicFile directory in one same-filesystem rename so base
+        // and .bak cannot be left in a half-quarantined state.
+        boolean hadPayload = payloadFile.isFile();
+        boolean hadBackup = backupFile().isFile();
+        if (!hadPayload && !hadBackup) {{
             throw new IOException("There is no restored backup payload to reject");
         }}
-        return rejected;
+        File quarantineRoot = new File(payloadDirectory.getParentFile(), "timetasks-rejected");
+        if (!quarantineRoot.isDirectory()
+                && !quarantineRoot.mkdirs()
+                && !quarantineRoot.isDirectory()) {{
+            throw new IOException("Could not create the local rejected-backup quarantine");
+        }}
+        File transaction = new File(quarantineRoot, "rejected-" + System.nanoTime());
+        if (!transaction.mkdir()) {{
+            throw new IOException("Could not create a unique rejected-backup transaction");
+        }}
+        File rejectedDirectory = new File(transaction, "timetasks");
+        if (!payloadDirectory.renameTo(rejectedDirectory)) {{
+            transaction.delete();
+            throw new IOException("Could not atomically quarantine the payload directory; "
+                + "the original base and .bak files were left in place");
+        }}
+        File rejectedPayload = new File(rejectedDirectory, payloadFile.getName());
+        File rejectedBackup = new File(rejectedPayload.getPath() + ".bak");
+        if ((hadPayload && !rejectedPayload.isFile())
+                || (hadBackup && !rejectedBackup.isFile())) {{
+            throw new IOException("Quarantine directory moved but original payload files could not be verified");
+        }}
+        ensurePayloadDirectory();
+        return rejectedDirectory;
     }}
 
     synchronized void delete() {{
@@ -234,6 +280,10 @@ final class TimeTasksBackupPayloadStore {{
 
     File payloadFileForTest() {{
         return payloadFile;
+    }}
+
+    File payloadDirectoryForTest() {{
+        return payloadDirectory;
     }}
 }}
 '''
@@ -252,7 +302,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import java.io.File;
 import java.io.IOException;
 
 @CapacitorPlugin(name = "TimeTasksBackup")
@@ -311,13 +360,17 @@ public final class TimeTasksBackupPlugin extends Plugin {{
                 call.reject("توجد نسخة سحابية مستعادة لم تُراجع بعد؛ استعدها أولًا قبل استبدالها");
                 return;
             }}
-            SharedPreferences prefs = preferences();
-            if (!prefs.getBoolean(PAYLOAD_INITIALIZED, false)
-                    && !prefs.edit().putBoolean(PAYLOAD_INITIALIZED, true).commit()) {{
-                call.reject("تعذر تثبيت حالة النسخة المحلية؛ لم نكتب ملف النسخة");
-                return;
-            }}
-            payloadStore.write(json);
+            final SharedPreferences prefs = preferences();
+            TimeTasksBackupPayloadStore.writePayloadSafely(
+                payloadStore, json,
+                new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
+                    @Override public boolean isInitialized() {{
+                        return prefs.getBoolean(PAYLOAD_INITIALIZED, false);
+                    }}
+                    @Override public boolean markInitialized() {{
+                        return prefs.edit().putBoolean(PAYLOAD_INITIALIZED, true).commit();
+                    }}
+                }});
             BackupManager.dataChanged(getContext().getPackageName());
             JSObject result = new JSObject();
             result.put("saved", true);
@@ -499,6 +552,20 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
         return (transportFlags & BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS) != 0;
     }}
 
+    interface BackupPlatformCallback {{
+        void run() throws IOException;
+    }}
+
+    void dispatchFullBackupForTransport(int transportFlags, BackupPlatformCallback callback) throws IOException {{
+        if (isAndroid16Qpr2OrLater() && isIosCrossPlatformTransfer(transportFlags)) return;
+        callback.run();
+    }}
+
+    void dispatchRestoreFileForTransport(int transportFlags, BackupPlatformCallback callback) throws IOException {{
+        if (isAndroid16Qpr2OrLater() && isIosCrossPlatformTransfer(transportFlags)) return;
+        callback.run();
+    }}
+
     @Override
     public void onBackup(
             ParcelFileDescriptor oldState,
@@ -517,22 +584,12 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 
     @Override
     public void onFullBackup(FullBackupDataOutput data) throws IOException {{
-        // The iOS transport flag is defined in API 36.1. Check only on Android 16+;
-        // on older versions this feature and its transport flag do not exist.
-        if (isAndroid16Qpr2OrLater()
-                && isIosCrossPlatformTransfer(data.getTransportFlags())) {{
-            return;
-        }}
-        super.onFullBackup(data);
+        dispatchFullBackupForTransport(data.getTransportFlags(), () -> super.onFullBackup(data));
     }}
 
     @Override
     public void onRestoreFile(FullRestoreDataInput data) throws IOException {{
-        if (isAndroid16Qpr2OrLater()
-                && isIosCrossPlatformTransfer(data.getTransportFlags())) {{
-            return;
-        }}
-        super.onRestoreFile(data);
+        dispatchRestoreFileForTransport(data.getTransportFlags(), () -> super.onRestoreFile(data));
     }}
 }}
 """
@@ -576,12 +633,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** Exercises the exact API 36.1 transport flag predicate on Android 16 QPR2. */
+/** Exercises the API 36.1 dispatch branch used by production BackupAgent callbacks. */
 @RunWith(AndroidJUnit4.class)
 public final class TimeTasksBackupAgentQpr2Test {{
     @Test
@@ -599,6 +658,34 @@ public final class TimeTasksBackupAgentQpr2Test {{
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(0));
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(cloudEncryption));
         assertFalse(TimeTasksBackupAgent.isIosCrossPlatformTransfer(deviceTransfer));
+    }}
+
+    @Test
+    public void fullBackupCallbackRejectsIosExportAndDelegatesEncryptedCloud() throws IOException {{
+        TimeTasksBackupAgent agent = new TimeTasksBackupAgent();
+        int ios = BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS;
+        int cloud = BackupAgent.FLAG_CLIENT_SIDE_ENCRYPTION_ENABLED;
+        final int[] delegated = new int[] {{ 0 }};
+        agent.dispatchFullBackupForTransport(ios, () -> delegated[0]++);
+        assertEquals(0, delegated[0]);
+        agent.dispatchFullBackupForTransport(ios | cloud, () -> delegated[0]++);
+        assertEquals(0, delegated[0]);
+        agent.dispatchFullBackupForTransport(cloud, () -> delegated[0]++);
+        assertEquals(1, delegated[0]);
+    }}
+
+    @Test
+    public void restoreFileCallbackRejectsIosImportAndDelegatesEncryptedCloud() throws IOException {{
+        TimeTasksBackupAgent agent = new TimeTasksBackupAgent();
+        int ios = BackupAgent.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS;
+        int cloud = BackupAgent.FLAG_CLIENT_SIDE_ENCRYPTION_ENABLED;
+        final int[] delegated = new int[] {{ 0 }};
+        agent.dispatchRestoreFileForTransport(ios, () -> delegated[0]++);
+        assertEquals(0, delegated[0]);
+        agent.dispatchRestoreFileForTransport(ios | cloud, () -> delegated[0]++);
+        assertEquals(0, delegated[0]);
+        agent.dispatchRestoreFileForTransport(cloud, () -> delegated[0]++);
+        assertEquals(1, delegated[0]);
     }}
 
     @Test
@@ -707,12 +794,112 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
     }}
 
     @Test
+    public void writeFailureInvokesAtomicFileFailWriteAndPreservesPreviousPayload() throws Exception {{
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        payloadStore.write(VALID);
+        final boolean[] failWriteCalled = new boolean[] {{ false }};
+        final boolean[] markerCalled = new boolean[] {{ false }};
+        android.util.AtomicFile delegate = new android.util.AtomicFile(payloadStore.payloadFileForTest());
+        TimeTasksBackupPayloadStore.AtomicFileOperations failingOperations =
+            new TimeTasksBackupPayloadStore.AtomicFileOperations() {{
+                @Override public java.io.FileOutputStream startWrite() throws java.io.IOException {{
+                    java.io.FileOutputStream output = delegate.startWrite();
+                    output.close();
+                    return output;
+                }}
+                @Override public void finishWrite(java.io.FileOutputStream output) {{ delegate.finishWrite(output); }}
+                @Override public void failWrite(java.io.FileOutputStream output) {{
+                    failWriteCalled[0] = true;
+                    delegate.failWrite(output);
+                }}
+                @Override public java.io.FileInputStream openRead() throws java.io.IOException {{ return delegate.openRead(); }}
+                @Override public void delete() {{ delegate.delete(); }}
+            }};
+        TimeTasksBackupPayloadStore failingStore = new TimeTasksBackupPayloadStore(context, failingOperations);
+        try {{
+            TimeTasksBackupPayloadStore.writePayloadSafely(
+                failingStore, "{{\"backupFormatVersion\":2,\"schemaVersion\":2,\"data\":{{\"tasks\":[{{\"id\":99}}],\"dailyLogs\":[]}}}}",
+                new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
+                    @Override public boolean isInitialized() {{ return true; }}
+                    @Override public boolean markInitialized() {{ markerCalled[0] = true; return true; }}
+                }});
+            fail("closed output stream must fail the AtomicFile write");
+        }} catch (java.io.IOException expected) {{
+            // AtomicFile.failWrite restores the previous committed payload.
+        }}
+        assertTrue(failWriteCalled[0]);
+        assertFalse(markerCalled[0]);
+        assertEquals(VALID, payloadStore.read());
+        payloadStore.delete();
+    }}
+
+    @Test
+    public void initializationMarkerIsCommittedOnlyAfterPayloadWriteAndCanRetry() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        final boolean[] initialized = new boolean[] {{ false }};
+        try {{
+            TimeTasksBackupPayloadStore.writePayloadSafely(
+                payloadStore, VALID,
+                new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
+                    @Override public boolean isInitialized() {{ return initialized[0]; }}
+                    @Override public boolean markInitialized() {{
+                        assertEquals(VALID, payloadStore.read());
+                        initialized[0] = true;
+                        return true;
+                    }}
+                }});
+            assertTrue(initialized[0]);
+            assertEquals(VALID, payloadStore.read());
+        }} finally {{
+            payloadStore.delete();
+        }}
+    }}
+
+    @Test
+    public void failedInitializationMarkerDoesNotLeaveAnUnmarkedPayloadThatBlocksRetry() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        try {{
+            try {{
+                TimeTasksBackupPayloadStore.writePayloadSafely(
+                    payloadStore, VALID,
+                    new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
+                        @Override public boolean isInitialized() {{ return false; }}
+                        @Override public boolean markInitialized() {{
+                            assertEquals(VALID, payloadStore.read());
+                            return false;
+                        }}
+                    }});
+                fail("failed marker commit must be reported");
+            }} catch (java.io.IOException expected) {{
+                // Newly written snapshot is cleared rather than mislabeled.
+            }}
+            assertFalse(payloadStore.exists());
+            TimeTasksBackupPayloadStore.writePayloadSafely(
+                payloadStore, VALID,
+                new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
+                    @Override public boolean isInitialized() {{ return false; }}
+                    @Override public boolean markInitialized() {{ return true; }}
+                }});
+            assertEquals(VALID, payloadStore.read());
+        }} finally {{
+            payloadStore.delete();
+        }}
+    }}
+
+    @Test
     public void interruptedAtomicWriteRecoversThePreviousBackupFile() throws Exception {{
         TimeTasksBackupPayloadStore payloadStore = store();
         payloadStore.delete();
         java.io.File base = payloadStore.payloadFileForTest();
         java.io.File backup = new java.io.File(base.getPath() + ".bak");
         try {{
+            try (java.io.FileOutputStream emptyBase = new java.io.FileOutputStream(base)) {{
+                emptyBase.getFD().sync();
+            }}
             try (java.io.FileOutputStream output = new java.io.FileOutputStream(backup)) {{
                 output.write(VALID.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 output.getFD().sync();
@@ -727,68 +914,84 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         }}
     }}
 
+    private void deleteTree(java.io.File file) {{
+        if (file == null || !file.exists()) return;
+        java.io.File[] children = file.listFiles();
+        if (children != null) for (java.io.File child : children) deleteTree(child);
+        file.delete();
+    }}
+
     @Test
     public void zeroBytePayloadIsDetectedAndCanBeQuarantined() throws Exception {{
         TimeTasksBackupPayloadStore payloadStore = store();
         payloadStore.delete();
         java.io.File original = payloadStore.payloadFileForTest();
-        java.io.File quarantined = null;
+        java.io.File quarantine = null;
         try {{
-            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{
-                output.getFD().sync();
-            }}
-            assertTrue("zero-byte base file is still an existing corrupt payload", payloadStore.exists());
-            try {{
-                payloadStore.read();
-                fail("empty payload must not be accepted");
-            }} catch (java.io.IOException expected) {{
-                // Expected: the empty file must be visible so the user can reject/quarantine it.
-            }}
-            quarantined = payloadStore.quarantineAndDelete();
-            assertTrue("empty rejected file must be retained for recovery", quarantined.isFile());
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{ output.getFD().sync(); }}
+            assertTrue(payloadStore.exists());
+            try {{ payloadStore.read(); fail("empty payload must not be accepted"); }}
+            catch (java.io.IOException expected) {{ }}
+            quarantine = payloadStore.quarantineAndDelete();
+            java.io.File quarantined = new java.io.File(quarantine, original.getName());
+            assertTrue(quarantined.isFile());
             assertEquals(0L, quarantined.length());
-            assertFalse("quarantine must release the allowlisted payload path", payloadStore.exists());
+            assertFalse(payloadStore.exists());
         }} finally {{
             payloadStore.delete();
-            if (quarantined != null) quarantined.delete();
+            deleteTree(quarantine == null ? null : quarantine.getParentFile());
         }}
     }}
 
     @Test
-    public void rejectedCorruptPayloadIsQuarantinedWithoutLosingOriginalBytes() throws Exception {{
+    public void rejectedCorruptPayloadAndBakAreMovedTogetherWithoutLosingBytes() throws Exception {{
         TimeTasksBackupPayloadStore payloadStore = store();
         payloadStore.delete();
         java.io.File original = payloadStore.payloadFileForTest();
         java.io.File originalBackup = new java.io.File(original.getPath() + ".bak");
         byte[] corrupt = new byte[] {{ (byte) 0xc3, (byte) 0x28, 0x00, 0x7f }};
         byte[] interrupted = new byte[] {{ 0x01, 0x02, 0x03 }};
-        java.io.File quarantined = null;
+        java.io.File quarantine = null;
         try {{
-            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{
-                output.write(corrupt);
-                output.getFD().sync();
-            }}
-            try (java.io.FileOutputStream output = new java.io.FileOutputStream(originalBackup)) {{
-                output.write(interrupted);
-                output.getFD().sync();
-            }}
-            quarantined = payloadStore.quarantineAndDelete();
-            assertFalse("rejected payload must leave the allowlisted path", payloadStore.exists());
-            assertTrue("rejected bytes must remain in app-private quarantine", quarantined.isFile());
-            assertEquals("rejected", quarantined.getParentFile().getName());
-            assertEquals(java.util.Arrays.toString(corrupt),
-                java.util.Arrays.toString(java.nio.file.Files.readAllBytes(quarantined.toPath())));
-            java.io.File quarantinedBackup = new java.io.File(quarantined.getPath() + ".bak");
-            assertTrue("AtomicFile recovery bytes must also be preserved", quarantinedBackup.isFile());
-            assertEquals(java.util.Arrays.toString(interrupted),
-                java.util.Arrays.toString(java.nio.file.Files.readAllBytes(quarantinedBackup.toPath())));
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{ output.write(corrupt); output.getFD().sync(); }}
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(originalBackup)) {{ output.write(interrupted); output.getFD().sync(); }}
+            quarantine = payloadStore.quarantineAndDelete();
+            java.io.File rejected = new java.io.File(quarantine, original.getName());
+            java.io.File rejectedBackup = new java.io.File(rejected.getPath() + ".bak");
+            assertFalse(payloadStore.exists());
+            assertTrue(rejected.isFile() && rejectedBackup.isFile());
+            assertEquals("timetasks-rejected", quarantine.getParentFile().getParentFile().getName());
+            assertEquals(java.util.Arrays.toString(corrupt), java.util.Arrays.toString(java.nio.file.Files.readAllBytes(rejected.toPath())));
+            assertEquals(java.util.Arrays.toString(interrupted), java.util.Arrays.toString(java.nio.file.Files.readAllBytes(rejectedBackup.toPath())));
+            assertTrue(payloadStore.payloadDirectoryForTest().isDirectory());
+        }} finally {{
+            payloadStore.delete();
+            deleteTree(quarantine == null ? null : quarantine.getParentFile());
+        }}
+    }}
+
+    @Test
+    public void quarantineSetupFailureLeavesBothOriginalAtomicFilesUntouched() throws Exception {{
+        TimeTasksBackupPayloadStore payloadStore = store();
+        payloadStore.delete();
+        java.io.File original = payloadStore.payloadFileForTest();
+        java.io.File originalBackup = new java.io.File(original.getPath() + ".bak");
+        java.io.File quarantineRoot = new java.io.File(payloadStore.payloadDirectoryForTest().getParentFile(), "timetasks-rejected");
+        byte[] baseBytes = new byte[] {{ 0x01, 0x02, 0x03 }};
+        byte[] backupBytes = new byte[] {{ 0x04, 0x05, 0x06 }};
+        try {{
+            deleteTree(quarantineRoot);
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(original)) {{ output.write(baseBytes); output.getFD().sync(); }}
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(originalBackup)) {{ output.write(backupBytes); output.getFD().sync(); }}
+            try (java.io.FileOutputStream blocker = new java.io.FileOutputStream(quarantineRoot)) {{ blocker.write(0x7f); blocker.getFD().sync(); }}
+            try {{ payloadStore.quarantineAndDelete(); fail("blocked quarantine root must fail before moving data"); }}
+            catch (java.io.IOException expected) {{ }}
+            assertEquals(java.util.Arrays.toString(baseBytes), java.util.Arrays.toString(java.nio.file.Files.readAllBytes(original.toPath())));
+            assertEquals(java.util.Arrays.toString(backupBytes), java.util.Arrays.toString(java.nio.file.Files.readAllBytes(originalBackup.toPath())));
         }} finally {{
             payloadStore.delete();
             originalBackup.delete();
-            if (quarantined != null) {{
-                quarantined.delete();
-                new java.io.File(quarantined.getPath() + ".bak").delete();
-            }}
+            deleteTree(quarantineRoot);
         }}
     }}
 

@@ -517,3 +517,18 @@ PR #6 ما زال Draft ولم يُدمج.
 
 
 - Added an Android 15 emulator instrumentation check to verify the API 36.1 BackupAgent class and its new callback signature can be loaded on an earlier Android release. Actual Android 16 QPR2 iOS transport invocation and full backup/restore still require device-level validation.
+
+
+---
+
+## معالجة ملاحظات مراجعة Backup/Restore — 14 ديسمبر 2026
+
+- يجب أن يكتب جسر Android ملف الحمولة باستخدام `AtomicFile` أولًا، ثم يثبت `PAYLOAD_INITIALIZED` بعد نجاح الكتابة فقط. فشل الكتابة لا يغيّر علامة التهيئة؛ وفشل حفظ العلامة لا يعلن نجاح العملية أو يترك ملفًا غير مهيأ قابلاً للاستبدال التلقائي.
+- تقيس القراءة الحد الأقصى من bytes التي تصل فعليًا عبر stream الذي أعاده `AtomicFile.openRead()`، وليس من طول المسار الأساسي؛ وهذا يشمل استعادة `.bak` عندما يكون base مفقودًا أو فارغًا.
+- رفض حمولة تالفة/غير مدعومة ينقل مجلد `files/timetasks/` كاملًا بعملية rename واحدة إلى `files/timetasks-rejected/rejected-<id>/timetasks/`، حتى يبقى base و`.bak` معًا. إذا تعذر إعداد وجهة الحجر قبل النقل، يجب أن تبقى الملفات الأصلية دون تعديل.
+- يمر كل من `BackupAgent.onFullBackup` و`onRestoreFile` عبر نقطة dispatch اختبارية خاصة بهما. تختبر API 36.1 instrumentation نقطتي dispatch نفسيهما: رفض iOS flags والسماح بمسار client-side-encrypted cloud. هذا لا يحاكي نقل Android Auto Backup فعليًا.
+- يسجل CI مخرجات `dependencyInsight` لـKotlin stdlib وJDK7/JDK8 وCoroutines عبر Debug وAndroidTest وRelease classpaths، ويرفع التقارير مع APK Debug حتى عند تعثر خطوة المحاكي.
+
+**حدود التحقق:** هذه تغييرات مصدر إلى أن يجتاز الرأس الجديد تشغيلات Verify/Audit/Build المرتبطة بالـSHA نفسه. لا يُغلق اختبار النسخ السحابي end-to-end إلا بدورة ميدانية على جهاز Android باستخدام حزمة Debug وبيانات اصطناعية، مع مقارنة IDs/counts وحالة Stopwatch/Pomodoro وسلوك rollback. لا يضيف هذا التغيير تشفيرًا تطبيقيًا مستقلًا لملف JSON؛ تبقى حماية النقل السحابي مشروطة بقدرة Android على client-side encryption.
+
+**قرار الإصدار:** PR #83 يبقى Draft؛ لا دمج، ولا تعديل على `main`، ولا Release قبل إغلاق المراجعة المستقلة والاختبار الميداني وبوابات التوقيع.
