@@ -2936,6 +2936,7 @@ test('daily-log save checkpoints the updated main record into rolling recovery s
   };
   vm.runInNewContext(
     extractFunction('_storageWriteAllowed') + '\n'
+      + extractFunction('_completeRollingRecoveryCheckpoint') + '\n'
       + extractFunction('persistDailyLog') + '\npersistDailyLog',
     sandbox
   );
