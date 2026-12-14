@@ -4198,7 +4198,7 @@ function projectDeleteCrashHarness(seedValues, crashAt = null) {
   const values = new Map(seedValues);
   const main = JSON.parse(values.get('main'));
   const initialProjectRaw = values.get('projects');
-  const calls = { mainWrites: 0, projectWrites: 0, checkpoints: [], alerts: [], toasts: [] };
+  const calls = { mainWrites: 0, projectWrites: 0, checkpoints: [], alerts: [], toasts: [], logs: [], saveDataResults: [], saveProjectsResults: [] };
   const sandbox = {
     tasks: JSON.parse(JSON.stringify(main.tasks)),
     appSettings: {
@@ -4298,17 +4298,20 @@ function projectDeleteCrashHarness(seedValues, crashAt = null) {
     showConfirmModal(_title, _message, accept) { accept(); },
     showToast(message) { calls.toasts.push(message); },
     showAlertModal(...args) { calls.alerts.push(args); },
-    console: { error() {}, warn() {}, log() {} }
+    console: { error(...args) { calls.logs.push(['error', ...args.map(String)]); }, warn(...args) { calls.logs.push(['warn', ...args.map(String)]); }, log(...args) { calls.logs.push(['log', ...args.map(String)]); } }
   };
+  sandbox.__ttDb002Calls = calls;
   return { sandbox, values, calls };
 }
 
 function runProjectDeleteInVm(harness) {
   const source = [
     extractFunction('saveData'),
+    'var __ttDb002SaveData = saveData; saveData = function() { var result = __ttDb002SaveData(); __ttDb002Calls.saveDataResults.push({ result: result, alerts: __ttDb002Calls.alerts.slice(), toasts: __ttDb002Calls.toasts.slice(), logs: __ttDb002Calls.logs.slice() }); return result; };',
     extractFunction('_secondaryStorageWriteAllowed'),
     extractFunction('_writeSecondaryStorageVerified'),
     extractFunction('_saveProjects'),
+    'var __ttDb002SaveProjects = _saveProjects; _saveProjects = function(arr) { var result = __ttDb002SaveProjects(arr); __ttDb002Calls.saveProjectsResults.push({ result: result, alerts: __ttDb002Calls.alerts.slice(), toasts: __ttDb002Calls.toasts.slice(), logs: __ttDb002Calls.logs.slice() }); return result; };',
     extractFunction('deleteProject'),
     'deleteProject(5);'
   ].join('\n');
@@ -4365,7 +4368,7 @@ test('TT-DB-002: process death before the main commit leaves both stores unchang
   assert.equal(restarted.calls.mainWrites, 1);
   assert.equal(restarted.calls.projectWrites, 1);
   assert.deepEqual(recoveredMain.tasks.map(task => task.id), [1, 2, 3]);
-  assert.deepEqual(recoveredMain.tasks.map(task => task.projectId), [null, null, 8]);
+  assert.deepEqual(recoveredMain.tasks.map(task => task.projectId), [null, null, 8], 'retry main-write diagnostics: ' + JSON.stringify(restarted.calls));
   assert.equal(recoveredMain.tasks[0].actual, null);
   assert.equal(recoveredMain.tasks[0].preservedMetric, 7);
   assert.deepEqual(recoveredMain.tasks[0].nested, { retained: true });
@@ -4405,7 +4408,7 @@ test('TT-DB-002: process death after the main commit leaves a recoverable split 
   assert.equal(restarted.calls.projectWrites, 1);
   assert.deepEqual(recoveredMain.tasks, interruptedMain.tasks,
     'all task records and their non-project fields remain byte-semantically equivalent');
-  assert.deepEqual(recoveredProjects.map(project => project.id), [8]);
+  assert.deepEqual(recoveredProjects.map(project => project.id), [8], 'retry project-write diagnostics: ' + JSON.stringify(restarted.calls));
   assert.equal(restarted.calls.checkpoints.at(-1).reason, 'projects-save',
     'the retry persists a consistent checkpoint through the project save helper');
 
