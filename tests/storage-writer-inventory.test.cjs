@@ -89,8 +89,8 @@ test('every production localStorage mutation is inventoried under a reviewed own
 test('project-delete journal cleanup is lock-owned and verifies marker removal', () => {
   const clearJournal = extractFunction('_clearProjectDeleteTransaction');
   assert.match(clearJournal, /_projectDeleteTransactionWriteOwned\s*\(/);
-  assert.match(clearJournal, /localStorage\\.removeItem\\(PROJECT_DELETE_TRANSACTION_KEY\\)/);
-  assert.match(clearJournal, /localStorage\\.getItem\\(PROJECT_DELETE_TRANSACTION_KEY\\) !== null/);
+  assert.match(clearJournal, /localStorage\.removeItem\(PROJECT_DELETE_TRANSACTION_KEY\)/);
+  assert.match(clearJournal, /localStorage\.getItem\(PROJECT_DELETE_TRANSACTION_KEY\) !== null/);
 });
 
 test('each direct writer family has an in-function lock or a verified locked parent', () => {
