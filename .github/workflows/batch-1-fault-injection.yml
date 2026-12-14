@@ -1,0 +1,132 @@
+name: Batch 1 isolated fault injection
+
+on:
+  push:
+    branches:
+      - execution/batch-1-fault-injection-2026-12-14
+
+permissions:
+  contents: read
+
+jobs:
+  batch-1-fault-injection:
+    name: Run four bounded reproductions
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Initialize runtime evidence log
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          LOG="$RUNNER_TEMP/batch-1-runtime.log"
+          {
+            printf 'WORKFLOW=Batch 1 isolated fault injection\n'
+            printf 'RUN_ID=%s\n' "$GITHUB_RUN_ID"
+            printf 'RUN_ATTEMPT=%s\n' "$GITHUB_RUN_ATTEMPT"
+            printf 'EVENT_NAME=%s\n' "$GITHUB_EVENT_NAME"
+            printf 'REF=%s\n' "$GITHUB_REF"
+            printf 'EVENT_SHA=%s\n' "$GITHUB_SHA"
+            printf 'RUNNER_OS=%s\n' "$RUNNER_OS"
+          } > "$LOG"
+
+      - name: Checkout execution commit and pinned history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: \${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up exact Node.js version
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.16.0
+          check-latest: false
+
+      - name: Verify immutable inputs and run fault injection
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          LOG="$RUNNER_TEMP/batch-1-runtime.log"
+          PINNED_COMMIT="ce49b77da0e82f4b9c515f62314e9c744c6e62af"
+          EXPECTED_SOURCE_SHA="358bada875b2c2d18cc349ebfd05b41689d2d076"
+          SCRIPT_PATH="reviews/repro/batch-1-fault-injection.cjs"
+          EXPECTED_SCRIPT_SHA="ca8adea968a0fc803b0957f5a981d84bca78a2c9"
+          SOURCE_PATH="$RUNNER_TEMP/tt-index-ce49b77.html"
+
+          finish() {
+            local step_status=$?
+            trap - EXIT
+            printf '\nHARNESS_STEP_EXIT=%s\n' "$step_status" >> "$LOG"
+            cat "$LOG"
+            exit "$step_status"
+          }
+          trap finish EXIT
+
+          log() {
+            printf '%s\n' "$*" | tee -a "$LOG"
+          }
+
+          log "=== ENVIRONMENT ==="
+          log "CHECKED_OUT_HEAD=$(git rev-parse HEAD)"
+          log "EXPECTED_EVENT_SHA=$GITHUB_SHA"
+          log "NODE_VERSION=$(node --version)"
+          log "GIT_VERSION=$(git --version)"
+
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            log "CHECKOUT_CHECK=FAIL — HEAD does not match the triggering push SHA"
+            exit 1
+          fi
+          log "CHECKOUT_CHECK=PASS"
+
+          log "=== PINNED SOURCE ==="
+          git show "\${PINNED_COMMIT}:index.html" > "$SOURCE_PATH"
+          SOURCE_SHA="$(git hash-object "$SOURCE_PATH")"
+          log "SOURCE_SHA=$SOURCE_SHA"
+          if [[ "$SOURCE_SHA" != "$EXPECTED_SOURCE_SHA" ]]; then
+            log "SOURCE_CHECK=FAIL — STOP"
+            exit 1
+          fi
+          log "SOURCE_CHECK=PASS"
+
+          log "=== REPRODUCTION SCRIPT ==="
+          SCRIPT_SHA="$(git hash-object "$SCRIPT_PATH")"
+          log "SCRIPT_SHA=$SCRIPT_SHA"
+          if [[ "$SCRIPT_SHA" != "$EXPECTED_SCRIPT_SHA" ]]; then
+            log "SCRIPT_CHECK=FAIL — STOP"
+            exit 1
+          fi
+          log "SCRIPT_CHECK=PASS"
+
+          if node --check "$SCRIPT_PATH" >> "$LOG" 2>&1; then
+            log "NODE_CHECK=PASS"
+          else
+            NODE_CHECK_EXIT=$?
+            log "NODE_CHECK=FAIL NODE_CHECK_EXIT=$NODE_CHECK_EXIT — STOP"
+            exit "$NODE_CHECK_EXIT"
+          fi
+
+          log "=== FOUR-SCENARIO FAULT INJECTION ==="
+          set +e
+          node "$SCRIPT_PATH" --source="$SOURCE_PATH" >> "$LOG" 2>&1
+          NODE_EXIT=$?
+          set -e
+
+          printf '\nNODE_EXIT=%s\n' "$NODE_EXIT" >> "$LOG"
+          if [[ "$NODE_EXIT" -eq 0 ]]; then
+            log "NODE_RUN=PASS"
+          else
+            log "NODE_RUN=FAIL"
+          fi
+
+          exit "$NODE_EXIT"
+
+      - name: Upload runtime evidence (including failed runs)
+        if: always()
+        uses: actions/upload-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.6.2
+        with:
+          name: batch-1-runtime-evidence
+          path: \${{ runner.temp }}/batch-1-runtime.log
+          if-no-files-found: error
+          retention-days: 30
