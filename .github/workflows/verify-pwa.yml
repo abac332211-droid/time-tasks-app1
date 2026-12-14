@@ -35,7 +35,6 @@ on:
       - codex/pomodoro-credit-schema-v2
       - codex/pomodoro-credit-operation-ledger-v1
       - codex/pending-focus-commit-integrated-fix-v1
-      - codex/fix-tt-db-001-idempotent-mental-conversion-2026-12-14
 
 permissions:
   contents: read
