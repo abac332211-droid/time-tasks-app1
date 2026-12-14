@@ -3410,6 +3410,11 @@ test('project deletion rollback refreshes rolling checkpoint only after both sto
       setItem(key, value) { values.set(key, String(value)); },
       removeItem(key) { values.delete(key); }
     },
+    _writeSecondaryStorageVerified(key, serialized) {
+      localStorage.setItem(key, serialized);
+      return localStorage.getItem(key) === serialized;
+    },
+    _secondaryStorageWriteAllowed: () => true,
     _loadProjects: () => projects,
     showConfirmModal(_title, _body, accept) { accept(); },
     _rollingRecoveryCheckpointHold: 0,
@@ -3536,6 +3541,11 @@ test('project deletion enters recovery-required state if compensating writes fai
       },
       removeItem(key) { values.delete(key); }
     },
+    _writeSecondaryStorageVerified(key, serialized) {
+      localStorage.setItem(key, serialized);
+      return localStorage.getItem(key) === serialized;
+    },
+    _secondaryStorageWriteAllowed: () => true,
     _loadProjects: () => projects,
     showConfirmModal(_title, _body, accept) { accept(); },
     saveData() {
