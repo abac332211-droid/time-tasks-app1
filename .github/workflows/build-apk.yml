@@ -120,16 +120,17 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Capture resolved Kotlin stdlib graph after alignment
+        working-directory: android
         run: |
           set -euo pipefail
-          mkdir -p kotlin-dependency-reports
-          ./gradlew projects --console=plain > kotlin-dependency-reports/projects.txt
+          mkdir -p ../kotlin-dependency-reports
+          ./gradlew projects --console=plain > ../kotlin-dependency-reports/projects.txt
           projects=(app capacitor-android capacitor-local-notifications capacitor-cordova-android-plugins)
           configurations=(debugCompileClasspath debugRuntimeClasspath debugAndroidTestCompileClasspath debugAndroidTestRuntimeClasspath releaseCompileClasspath releaseRuntimeClasspath)
           for project in "${projects[@]}"; do
             for configuration in "${configurations[@]}"; do
               for module in kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
-                report="kotlin-dependency-reports/${project}__${configuration}__${module}.txt"
+                report="../kotlin-dependency-reports/${project}__${configuration}__${module}.txt"
                 if ./gradlew ":${project}:dependencyInsight" --configuration "$configuration" --dependency "org.jetbrains.kotlin:${module}" --console=plain > "$report" 2>&1; then
                   echo "CAPTURED :${project} $configuration $module"
                 elif grep -Eq "Configuration ['\x27]${configuration}['\x27] not found|configuration ['\x27]${configuration}['\x27] not found" "$report"; then
@@ -144,7 +145,7 @@ jobs:
             done
           done
           echo "Dependency insight collection completed."
-          
+
       - name: Upload Kotlin dependency insight reports
         uses: actions/upload-artifact@v7.0.2
         with:
