@@ -4318,7 +4318,7 @@ function projectDeleteSeed() {
   const tasks = [
     {
       id: 1, name: 'مهمة مرتبطة أولى', projectId: 5, status: 'pending',
-      actual: null, creditRevision: 7, nested: { retained: true }
+      actual: null, preservedMetric: 7, nested: { retained: true }
     },
     {
       id: 2, name: 'مهمة مرتبطة ثانية', projectId: 5, status: 'completed',
@@ -4367,7 +4367,7 @@ test('TT-DB-002: process death before the main commit leaves both stores unchang
   assert.deepEqual(recoveredMain.tasks.map(task => task.id), [1, 2, 3]);
   assert.deepEqual(recoveredMain.tasks.map(task => task.projectId), [null, null, 8]);
   assert.equal(recoveredMain.tasks[0].actual, null);
-  assert.equal(recoveredMain.tasks[0].creditRevision, 7);
+  assert.equal(recoveredMain.tasks[0].preservedMetric, 7);
   assert.deepEqual(recoveredMain.tasks[0].nested, { retained: true });
   assert.deepEqual(recoveredMain.tasks[1].labels, ['مهم', 'مؤجل']);
   assert.deepEqual(recoveredMain.tasks[2].customField, { retained: 'yes' });
