@@ -45,6 +45,7 @@ function saveHarness(lockHeld) {
     },
     _clearFocusTimerClock() {},
     _storeRollingRecoveryBackup() { return true; },
+    _completeRollingRecoveryCheckpoint() { return true; },
     console: { error() {}, warn() {} }
   };
   vm.createContext(sandbox);
