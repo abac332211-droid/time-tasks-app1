@@ -3,7 +3,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2026-12-12-backup-bridge-and-ci]
+    branches: [main, codex/v2.9.0-stability, codex/v2.9.1-stability, codex/v2.9.1-stopwatch-integrity-fix, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-v1, codex/pending-focus-v2-writer-unification, codex/2026-12-12-backup-bridge-and-ci, codex/diagnose-kotlin-androidtest-2026-12-14]
   pull_request:
     branches: [codex/v2.9.1-stability, codex/pomodoro-storage-gates-pwa-integration, codex/pomodoro-credit-schema-v2, codex/pomodoro-credit-operation-ledger-v1, codex/pending-focus-commit-integrated-fix-v1]
 
@@ -133,6 +133,20 @@ jobs:
           grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
+
+      - name: Diagnose Kotlin artifacts in Android test dependency graphs
+        working-directory: ./android
+        run: |
+          for module in capacitor-cordova-android-plugins app; do
+            for dependency in kotlin-stdlib kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
+              echo "::group::${module} debugAndroidTestRuntimeClasspath — ${dependency}"
+              ./gradlew ":\${module}:dependencyInsight" \
+                --configuration debugAndroidTestRuntimeClasspath \
+                --dependency "org.jetbrains.kotlin:\${dependency}" \
+                --console=plain || true
+              echo "::endgroup::"
+            done
+          done
 
       - name: Verify BackupAgent class loading on Android 15
         uses: reactivecircus/android-emulator-runner@v2
