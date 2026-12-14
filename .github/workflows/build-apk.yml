@@ -134,12 +134,18 @@ jobs:
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
 
-      - name: Diagnose Kotlin artifacts in Android test dependency graphs
+      - name: Diagnose Kotlin artifacts in Android runtime dependency graphs
         working-directory: ./android
         run: |
           for module in capacitor-cordova-android-plugins app; do
-            for dependency in kotlin-stdlib kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
-              echo "::group::${module} debugAndroidTestRuntimeClasspath — ${dependency}"
+            for configuration in debugAndroidTestRuntimeClasspath debugRuntimeClasspath; do
+              echo "::group::${module} ${configuration} dependency tree"
+              ./gradlew ":\${module}:dependencies" \
+                --configuration "${configuration}" --console=plain || true
+              echo "::endgroup::"
+            done
+            for dependency in kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
+              echo "::group::${module} ${dependency} dependency insight"
               ./gradlew ":\${module}:dependencyInsight" \
                 --configuration debugAndroidTestRuntimeClasspath \
                 --dependency "org.jetbrains.kotlin:\${dependency}" \
