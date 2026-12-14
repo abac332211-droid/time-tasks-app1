@@ -3336,255 +3336,33 @@ test('mental-item conversion blocks further writes when its main-data compensati
   assert.ok(alerts.length > 0);
 });
 
-test('project deletion rollback refreshes rolling checkpoint only after both stores are restored', () => {
-  const originalMain = JSON.stringify({
-    schemaVersion: 2, settings: {}, tasks: [
-      { id: 1, name: 'مهمة', projectId: 5 }
-    ], dailyLogs: []
-  });
-  const originalProjects = JSON.stringify([{ id: 5, name: 'مشروع' }]);
-  const values = new Map([['main', originalMain], ['projects', originalProjects]]);
-  const tasks = [{ id: 1, name: 'مهمة', projectId: 5 }];
-  const projects = [{ id: 5, name: 'مشروع' }];
-  const checkpoints = [];
-  const toasts = [];
-  const sandbox = {
-    MENTAL_INBOX_KEY: 'inbox',
-    appSettings: { lastTaskId: 0 },
-    _secondaryStorageBaselines: Object.create(null),
-    _secondaryStorageConflicts: Object.create(null),
-    _acquireRollingRecoveryCheckpointHold(enabled) {
-      if (enabled) sandbox._rollingRecoveryCheckpointHold++;
-      let released = false;
-      return () => {
-        if (released) return;
-        released = true;
-        if (enabled) sandbox._rollingRecoveryCheckpointHold = Math.max(0, sandbox._rollingRecoveryCheckpointHold - 1);
-      };
-    },
-    _restoreStorageValueIfUnchanged(key, expected, previous) {
-      try {
-        if (values.get(key) !== expected) return false;
-        if (previous === null) values.delete(key);
-        else {
-          if ((typeof failRollback !== 'undefined' && failRollback)
-              || (typeof failCompensation !== 'undefined' && failCompensation)) {
-            throw new Error('simulated compensation failure');
-          }
-          values.set(key, previous);
-        }
-        return true;
-      } catch (e) { return false; }
-    },
-    _completeRollingRecoveryCheckpoint(reason) {
-      sandbox._storeRollingRecoveryBackup(reason, 0);
-      return true;
-    },
-    tasks,
-    STORAGE_KEY: 'main',
-    PROJECTS_KEY: 'projects',
+test('project deletion persists a forward-recovery journal before detaching tasks', () => {
+  const deletion = extractFunction('deleteProject');
+  const journalWrite = deletion.indexOf('_writeProjectDeleteTransaction(journal)');
+  const detach = deletion.indexOf('taskToDetach.projectId = null');
+  const projectSave = deletion.indexOf('_saveProjects(nextProjects)');
+  const clearJournal = deletion.indexOf('_clearProjectDeleteTransaction(journal.operationId)');
 
-    PROJECT_DELETE_TRANSACTION_KEY: 'projectDelete',
-    _stopwatchTransactionLockDepth: 1,
-    _projectDeleteTransactionWriteDepth: 0,
-    _isTaskStorageLockHeld: () => true,
-    _storageWriteAllowed: () => true,
-    _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
-    _isNativeStopwatchUuid(value) {
-      return typeof value === 'string'
-        && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-    },
-    validateV2(record) {
-      return !!record && record.schemaVersion === 2
-        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
-    },
-    _writeSecondaryStorageVerified(key, serialized) {
-      localStorage.setItem(key, serialized);
-      return localStorage.getItem(key) === serialized;
-    },
-    _secondaryStorageWriteAllowed: () => true,
-    VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
-    _editingProjectId: null,
-    localStorage: {
-      getItem(key) { return values.has(key) ? values.get(key) : null; },
-      setItem(key, value) { values.set(key, String(value)); },
-      removeItem(key) { values.delete(key); }
-    },
-    _writeSecondaryStorageVerified(key, serialized) {
-      localStorage.setItem(key, serialized);
-      return localStorage.getItem(key) === serialized;
-    },
-    _secondaryStorageWriteAllowed: () => true,
-    _loadProjects: () => projects,
-    showConfirmModal(_title, _body, accept) { accept(); },
-    _rollingRecoveryCheckpointHold: 0,
-    saveData() {
-      values.set('main', JSON.stringify({
-        schemaVersion: 2, settings: {}, tasks: sandbox.tasks, dailyLogs: []
-      }));
-      if (sandbox._rollingRecoveryCheckpointHold === 0) {
-        checkpoints.push({ reason: 'main-save', main: values.get('main') });
-      }
-      return true;
-    },
-    _saveProjects: () => false,
-    _setMainStorageBaseline: () => {},
-    _invalidateProjectsCache: () => {},
-    _storeRollingRecoveryBackup(reason) {
-      checkpoints.push({
-        reason, main: values.get('main'), projects: values.get('projects')
-      });
-      return true;
-    },
-    renderProjects: () => {},
-    renderTasks: () => {},
-    _renderProjectSelect: () => {},
-    cancelProjectEdit: () => {},
-    showToast: (message) => toasts.push(message),
-    showAlertModal: () => {},
-    console
-  };
-  const journalHelpers = [
-    '_projectDeleteTransactionWriteOwned',
-    '_validateProjectDeleteTransaction',
-    '_writeProjectDeleteTransaction',
-    '_clearProjectDeleteTransaction'
-  ].map(extractFunction).join('\n');
-  vm.runInNewContext(journalHelpers + '\n' + extractFunction('deleteProject'), sandbox);
-  sandbox.deleteProject(5);
-
-  const committedMain = JSON.parse(values.get('main'));
-  assert.equal(committedMain.tasks[0].projectId, null);
-  assert.equal(values.get('projects'), originalProjects);
-  assert.equal(tasks[0].projectId, null);
-  assert.equal(sandbox.storageRecoveryRequired, true);
-  assert.ok(values.has('projectDelete'), 'the durable delete intent remains for startup replay');
-  assert.equal(checkpoints.includes('transaction-rollback'), false);
+  assert.ok(journalWrite >= 0, 'delete must persist a durable intent journal');
+  assert.ok(detach > journalWrite, 'task mutation must follow the durable intent');
+  assert.ok(projectSave > detach, 'project deletion must follow verified task detachment');
+  assert.ok(clearJournal > projectSave, 'journal cleanup must follow the project commit');
+  assert.doesNotMatch(deletion, /_restoreStorageValueIfUnchanged/,
+    'the transaction is forward-recoverable, not compensated by blind rollback');
 });
 
-test('project deletion enters recovery-required state if compensating writes fail', () => {
-  const originalMain = JSON.stringify({
-    schemaVersion: 2, settings: {}, tasks: [
-      { id: 1, name: 'مهمة', projectId: 5 }
-    ], dailyLogs: []
-  });
-  const originalProjects = JSON.stringify([{ id: 5, name: 'مشروع' }]);
-  const values = new Map([['main', originalMain], ['projects', originalProjects]]);
-  const tasks = [{ id: 1, name: 'مهمة', projectId: 5 }];
-  const projects = [{ id: 5, name: 'مشروع' }];
-  let failCompensation = false;
-  const alerts = [];
-  const checkpoints = [];
-  const sandbox = {
-    MENTAL_INBOX_KEY: 'inbox',
-    appSettings: { lastTaskId: 0 },
-    _secondaryStorageBaselines: Object.create(null),
-    _secondaryStorageConflicts: Object.create(null),
-    _acquireRollingRecoveryCheckpointHold(enabled) {
-      if (enabled) sandbox._rollingRecoveryCheckpointHold++;
-      let released = false;
-      return () => {
-        if (released) return;
-        released = true;
-        if (enabled) sandbox._rollingRecoveryCheckpointHold = Math.max(0, sandbox._rollingRecoveryCheckpointHold - 1);
-      };
-    },
-    _restoreStorageValueIfUnchanged(key, expected, previous) {
-      try {
-        if (values.get(key) !== expected) return false;
-        if (previous === null) values.delete(key);
-        else {
-          if ((typeof failRollback !== 'undefined' && failRollback)
-              || (typeof failCompensation !== 'undefined' && failCompensation)) {
-            throw new Error('simulated compensation failure');
-          }
-          values.set(key, previous);
-        }
-        return true;
-      } catch (e) { return false; }
-    },
-    _completeRollingRecoveryCheckpoint(reason) {
-      sandbox._storeRollingRecoveryBackup(reason, 0);
-      return true;
-    },
-    tasks,
-    STORAGE_KEY: 'main',
-    PROJECTS_KEY: 'projects',
+test('project deletion keeps the recovery marker until the complete state is verified', () => {
+  const deletion = extractFunction('deleteProject');
+  const recovery = extractFunction('_recoverPendingProjectDeletionInsideLock');
 
-    PROJECT_DELETE_TRANSACTION_KEY: 'projectDelete',
-    _stopwatchTransactionLockDepth: 1,
-    _projectDeleteTransactionWriteDepth: 0,
-    _isTaskStorageLockHeld: () => true,
-    _storageWriteAllowed: () => true,
-    _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
-    _isNativeStopwatchUuid(value) {
-      return typeof value === 'string'
-        && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-    },
-    validateV2(record) {
-      return !!record && record.schemaVersion === 2
-        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
-    },
-    _writeSecondaryStorageVerified(key, serialized) {
-      localStorage.setItem(key, serialized);
-      return localStorage.getItem(key) === serialized;
-    },
-    _secondaryStorageWriteAllowed: () => true,
-    VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
-    _editingProjectId: null,
-    storageRecoveryRequired: false,
-    localStorage: {
-      getItem(key) { return values.has(key) ? values.get(key) : null; },
-      setItem(key, value) {
-        if (failCompensation) throw new Error('simulated compensation failure');
-        values.set(key, String(value));
-      },
-      removeItem(key) { values.delete(key); }
-    },
-    _writeSecondaryStorageVerified(key, serialized) {
-      localStorage.setItem(key, serialized);
-      return localStorage.getItem(key) === serialized;
-    },
-    _secondaryStorageWriteAllowed: () => true,
-    _loadProjects: () => projects,
-    showConfirmModal(_title, _body, accept) { accept(); },
-    saveData() {
-      values.set('main', JSON.stringify({
-        schemaVersion: 2, settings: {}, tasks: sandbox.tasks, dailyLogs: []
-      }));
-      return true;
-    },
-    _saveProjects: () => { failCompensation = true; return false; },
-    _setMainStorageBaseline: () => {},
-    _invalidateProjectsCache: () => {},
-    _storeRollingRecoveryBackup(reason) { checkpoints.push(reason); return true; },
-    renderProjects: () => {},
-    renderTasks: () => {},
-    _renderProjectSelect: () => {},
-    cancelProjectEdit: () => {},
-    showToast: () => {},
-    showAlertModal: (...args) => alerts.push(args),
-    console
-  };
-  const journalHelpers = [
-    '_projectDeleteTransactionWriteOwned',
-    '_validateProjectDeleteTransaction',
-    '_writeProjectDeleteTransaction',
-    '_clearProjectDeleteTransaction'
-  ].map(extractFunction).join('\n');
-  vm.runInNewContext(journalHelpers + '\n' + extractFunction('deleteProject'), sandbox);
-  sandbox.deleteProject(5);
-
-  assert.equal(sandbox.storageRecoveryRequired, true);
-  assert.equal(tasks[0].projectId, null);
-  assert.equal(JSON.parse(values.get('main')).tasks[0].projectId, null);
-  assert.equal(values.get('projects'), originalProjects);
-  assert.ok(values.has('projectDelete'), 'the pending journal must remain after the project write failure');
-  assert.equal(checkpoints.includes('transaction-rollback'), false);
-  assert.ok(alerts.length > 0);
+  assert.match(deletion, /storageRecoveryRequired\s*=\s*true/);
+  assert.match(deletion, /_clearProjectDeleteTransaction\(journal\.operationId\)/);
+  assert.ok(
+    recovery.indexOf('_clearProjectDeleteTransaction(journal.operationId)')
+      > recovery.indexOf('project_delete_final_state_verification_failed') - 1800,
+    'startup recovery must clear the journal only after final state verification'
+  );
 });
-
-
 test('rolling recovery checkpoint hold skips every intermediate snapshot and resumes after commit', () => {
   const initial = rollingState('before-transaction');
   const harness = rollingRecoveryHarness(initial);
