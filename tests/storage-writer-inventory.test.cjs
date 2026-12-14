@@ -58,6 +58,7 @@ test('every production localStorage mutation is inventoried under a reviewed own
     rollbackRejectedPublication: 2,
     readSnapshot: 1,
     _restoreStorageValueIfUnchanged: 2,
+    _clearProjectDeleteTransaction: 1,
     _recoverInterruptedRollingRestore: 1,
     _restoreLatestRollingRecoveryBackup: 1,
     _setPersistedRollingBackupGeneration: 1,
@@ -74,7 +75,7 @@ test('every production localStorage mutation is inventoried under a reviewed own
     _rollbackTestDataTransaction: 1
   };
 
-  assert.equal(sites.length, 48, 'unexpected production localStorage writer count; audit new or removed sites');
+  assert.equal(sites.length, 49, 'unexpected production localStorage writer count; audit new or removed sites');
   assert.deepEqual({ ...counts }, expected,
     'direct storage mutations must remain assigned to reviewed writer owners');
   assert.doesNotMatch(source,
@@ -87,6 +88,7 @@ test('every production localStorage mutation is inventoried under a reviewed own
 
 test('each direct writer family has an in-function lock or a verified locked parent', () => {
   const checks = [
+    ['_clearProjectDeleteTransaction', /_projectDeleteTransactionWriteOwned\\s*\\(/],
     ['_writeSecondaryStorageVerified', /_isTaskStorageLockHeld\s*\(/],
     ['migrateV1ToV2', /_stopwatchTransactionLockDepth\s*>\s*0/],
     ['_storeRollingRecoveryBackupLocked', /_stopwatchTransactionLockDepth\s*>\s*0/],
