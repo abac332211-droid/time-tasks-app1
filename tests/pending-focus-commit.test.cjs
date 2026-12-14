@@ -1715,6 +1715,8 @@ test('TT-DB-003: completed focus-commit recovery reports optional and critical c
       backupCalls: 0,
       backupResult: false,
       backupFailure: failure.kind,
+      toasts: [],
+      alerts: [],
       failAt: null,
       didFail: false
     };
