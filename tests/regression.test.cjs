@@ -4603,3 +4603,168 @@ test('TT-DB-004: syntactically malformed JSON retains the existing parse-error f
   assert.equal(notifications.read().enabled, true, 'the existing parse-error default remains enabled');
   assert.equal(notifications.notices.length, 0, 'syntax corruption is not misreported as semantic invalidity');
 });
+
+
+// TT-DB-003 follow-up: exercise direct checkpoint call sites using the real
+// central reporting policy. The primary record is already verified at each
+// site, so the caller must preserve primary-save success while surfacing the
+// optional/critical checkpoint outcome.
+function installTtDb003CheckpointPolicy(sandbox, calls, failureKind) {
+  sandbox.storageRecoveryRequired = false;
+  sandbox._rollingRecoveryBackupStale = false;
+  sandbox._rollingRecoveryBackupLastFailure = null;
+  sandbox.showToast = message => calls.toasts.push(message);
+  sandbox.showAlertModal = (...args) => calls.alerts.push(args);
+  sandbox._storeRollingRecoveryBackup = (reason, interval) => {
+    calls.backups.push({ reason, interval });
+    sandbox._rollingRecoveryBackupLastFailure = failureKind;
+    sandbox._rollingRecoveryBackupStale = true;
+    return false;
+  };
+  vm.runInNewContext([
+    extractFunction('_isOptionalRollingRecoveryBackupFailure'),
+    extractFunction('_completeRollingRecoveryCheckpoint')
+  ].join('\\n'), sandbox);
+  return sandbox;
+}
+
+function assertTtDb003ReportedOutcome(harness, failureKind, reason, interval) {
+  assert.deepEqual(harness.calls.backups, [{ reason, interval }]);
+  if (failureKind === 'backup_write_failed' || failureKind === 'backup_verification_failed') {
+    assert.equal(harness.sandbox.storageRecoveryRequired, false);
+    assert.equal(harness.calls.toasts.length, 1, 'optional checkpoint failure must be visible');
+    assert.equal(harness.calls.alerts.length, 0);
+  } else {
+    assert.equal(harness.sandbox.storageRecoveryRequired, true,
+      'critical checkpoint failure must activate the storage write barrier');
+    assert.equal(harness.calls.alerts.length, 1, 'critical checkpoint failure must alert the user');
+    assert.equal(harness.calls.toasts.length, 0);
+  }
+}
+
+function dailyLogCheckpointHarness(failureKind) {
+  const calls = { backups: [], toasts: [], alerts: [] };
+  let stored = JSON.stringify({ schemaVersion: 2, dailyLogs: [] });
+  const sandbox = {
+    STORAGE_KEY: 'main',
+    _stopwatchTransactionLockDepth: 1,
+    _mainStorageBaselineReady: false,
+    _mainStorageExternalChangeObserved: false,
+    _isTaskStorageLockHeld: () => true,
+    _isTaskWriteBlocked: () => false,
+    _storageWriteAllowed: () => true,
+    validateV2: () => true,
+    _setMainStorageBaseline(raw) {
+      sandbox._mainStorageBaselineRaw = raw;
+      sandbox._mainStorageBaselineReady = true;
+      sandbox._mainStorageExternalChangeObserved = false;
+    },
+    localStorage: {
+      getItem(key) { return key === 'main' ? stored : null; },
+      setItem(key, value) { if (key === 'main') stored = String(value); }
+    },
+    console: { warn() {}, error() {} }
+  };
+  installTtDb003CheckpointPolicy(sandbox, calls, failureKind);
+  vm.runInNewContext(extractFunction('persistDailyLog'), sandbox);
+  return { sandbox, calls, stored: () => stored };
+}
+
+function focusTimerCheckpointHarness(failureKind) {
+  const calls = { backups: [], toasts: [], alerts: [] };
+  let stored = null;
+  const sandbox = {
+    FOCUS_TIMER_KEY: 'timer',
+    _stopwatchTransactionLockDepth: 1,
+    _focusTimerCheckpointAt: 0,
+    _focusElapsedRemainderMs: 0,
+    _focusTimer: {
+      mode: 'stopwatch', phase: 'work', running: false, baseElapsed: 65,
+      startedAt: null, cyclePosition: 0, taskId: 7, sessionStartAt: null,
+      awaitingConfirmation: false, pendingPhaseEndedAt: null, clockAdjusted: false,
+      pendingStopwatchTransaction: null, pendingFocusCommit: null
+    },
+    _isTaskStorageLockHeld: () => true,
+    _storageWriteAllowed: () => true,
+    _writeSecondaryStorageVerified(key, value) {
+      assert.equal(key, 'timer');
+      stored = String(value);
+      return true;
+    },
+    _clearFocusTimerClock() {},
+    _anchorFocusTimerClock() {},
+    localStorage: {
+      getItem(key) { return key === 'timer' ? stored : null; },
+      setItem(key, value) { if (key === 'timer') stored = String(value); }
+    }
+  };
+  installTtDb003CheckpointPolicy(sandbox, calls, failureKind);
+  vm.runInNewContext(extractFunction('_saveFocusTimer'), sandbox);
+  return { sandbox, calls, stored: () => stored };
+}
+
+function normalStartupCheckpointHarness(failureKind) {
+  const calls = { backups: [], toasts: [], alerts: [] };
+  const element = { value: '', addEventListener() {}, removeAttribute() {} };
+  const sandbox = {
+    _stopwatchTransactionLockDepth: 1,
+    _appInitCompleted: false,
+    _mainStorageBaselineReady: true,
+    tasks: [],
+    storageRecoveryRequired: false,
+    _focusTimer: {
+      mode: 'stopwatch', phase: 'work', running: false,
+      awaitingConfirmation: false, pendingFocusCommit: null,
+      pendingStopwatchTransaction: null
+    },
+    document: { getElementById: () => element },
+    sessionStorage: { getItem: () => null, removeItem() {} },
+    setTimeout() {},
+    todayStr: () => '2026-12-14',
+    _setupSystemThemeListener() {},
+    _generateAndPersistRecurringTasks: () => 0,
+    _loadFocusTimer() {},
+    _loadFocusSettings() {},
+    _finalizeFocusTimerColdStartRestore() {},
+    _catchUp() {},
+    _renderFocusTimer() {},
+    _updateNotifToggleUI() {},
+    _cancelFocusPhaseNotification() {},
+    _setupVisibilityListener() {},
+    _setupRecurringTaskRefresh() {},
+    _queueAllTaskReminderSync() {},
+    _flushPendingTaskNotificationOpen() {},
+    _nativeStopwatchPlugin: () => false,
+    _consumeNativeStopwatchNotificationAction() {},
+    renderAll() {},
+    console: { error() {}, warn() {} }
+  };
+  installTtDb003CheckpointPolicy(sandbox, calls, failureKind);
+  vm.runInNewContext(extractFunction('_completeNormalStartupInit'), sandbox);
+  return { sandbox, calls };
+}
+
+test('TT-DB-003: direct checkpoint call sites report failures without misreporting a verified primary save', () => {
+  for (const failureKind of ['backup_write_failed', 'snapshot_read_failed']) {
+    const daily = dailyLogCheckpointHarness(failureKind);
+    assert.equal(daily.sandbox.persistDailyLog({
+      date: '2026-12-14', note: 'persisted'
+    }), true, 'daily log primary save remains successful for ' + failureKind);
+    assert.deepEqual(JSON.parse(daily.stored()).dailyLogs, [
+      { date: '2026-12-14', note: 'persisted' }
+    ]);
+    assertTtDb003ReportedOutcome(daily, failureKind, 'daily-log-save', 0);
+
+    const timer = focusTimerCheckpointHarness(failureKind);
+    assert.equal(timer.sandbox._saveFocusTimer(), true,
+      'verified focus timer save remains successful for ' + failureKind);
+    assert.ok(timer.stored(), 'focus timer checkpoint must be persisted');
+    assertTtDb003ReportedOutcome(timer, failureKind, 'focus-timer-checkpoint', 60 * 1000);
+
+    const startup = normalStartupCheckpointHarness(failureKind);
+    assert.equal(startup.sandbox._completeNormalStartupInit({}), failureKind === 'backup_write_failed',
+      'normal startup only remains available when the checkpoint failure is explicitly optional');
+    assert.equal(startup.sandbox._appInitCompleted, failureKind === 'backup_write_failed');
+    assertTtDb003ReportedOutcome(startup, failureKind, 'startup', 60 * 1000);
+  }
+});
