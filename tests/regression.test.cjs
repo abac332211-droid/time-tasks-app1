@@ -3940,3 +3940,252 @@ test('untrusted GitHub workflows limit token access to the required build steps'
   assert.ok(release.includes('name: android-release'));
 });
 
+
+
+// TT-DB-003: exercise the production rolling-backup writer through the real
+// secondary collection save path. Faults are injected at LocalStorage's
+// read/write boundary, not by replacing _storeRollingRecoveryBackup().
+function ttDb003SecondarySaveHarness() {
+  const initial = { ...rollingState('tt-db-003'), 'rolling-backup-generation': '0' };
+  const harness = rollingRecoveryHarness(initial);
+  const baseStorage = harness.sandbox.localStorage;
+  const getCounts = new Map();
+  const setCounts = new Map();
+  const removeCounts = new Map();
+  const events = [];
+  let activeFault = null;
+
+  function nextCount(map, key) {
+    const count = (map.get(key) || 0) + 1;
+    map.set(key, count);
+    return count;
+  }
+
+  harness.sandbox.localStorage = {
+    getItem(key) {
+      const occurrence = nextCount(getCounts, key);
+      if (activeFault && activeFault.operation === 'get'
+          && activeFault.key === key && activeFault.occurrence === occurrence) {
+        events.push({ operation: 'get', key, occurrence, action: activeFault.action });
+        if (activeFault.action === 'throw') throw new Error('TT-DB-003 injected read failure');
+        if (activeFault.action === 'mismatch') return activeFault.value || '__tt_db_003_corrupt_readback__';
+      }
+      return baseStorage.getItem(key);
+    },
+    setItem(key, value) {
+      const occurrence = nextCount(setCounts, key);
+      if (activeFault && activeFault.operation === 'set'
+          && activeFault.key === key && activeFault.occurrence === occurrence) {
+        events.push({ operation: 'set', key, occurrence, action: activeFault.action });
+        if (activeFault.action === 'throw') throw new Error('TT-DB-003 injected write failure');
+      }
+      return baseStorage.setItem(key, value);
+    },
+    removeItem(key) {
+      const occurrence = nextCount(removeCounts, key);
+      if (activeFault && activeFault.operation === 'remove'
+          && activeFault.key === key && activeFault.occurrence === occurrence) {
+        events.push({ operation: 'remove', key, occurrence, action: activeFault.action });
+        if (activeFault.action === 'throw') throw new Error('TT-DB-003 injected remove failure');
+      }
+      return baseStorage.removeItem(key);
+    }
+  };
+
+  const sandbox = harness.sandbox;
+  sandbox.PROJECTS_KEY = harness.keys.projects;
+  sandbox._isTaskStorageLockHeld = () => true;
+  sandbox._storageWriteAllowed = () => true;
+  sandbox._secondaryStorageConflicts = {};
+  sandbox._secondaryStorageBaselines = {
+    [harness.keys.focusSessions]: initial[harness.keys.focusSessions],
+    [harness.keys.focusTimer]: initial[harness.keys.focusTimer],
+    [harness.keys.mentalInbox]: initial[harness.keys.mentalInbox],
+    [harness.keys.thoughts]: initial[harness.keys.thoughts],
+    [harness.keys.projects]: initial[harness.keys.projects],
+    [harness.keys.focusSettings]: initial[harness.keys.focusSettings],
+    [harness.keys.notifications]: initial[harness.keys.notifications]
+  };
+  sandbox._mainStorageBaselineReady = false;
+  sandbox._mainStorageExternalChangeObserved = false;
+  sandbox._focusTimerExternalConflict = false;
+  sandbox._focusTimer = { pendingStopwatchTransaction: null };
+  sandbox._hasPersistedPendingFocusCommit = () => false;
+  sandbox._invalidateProjectsCache = () => {};
+  sandbox._toasts = [];
+  sandbox._alerts = [];
+  sandbox.showToast = message => sandbox._toasts.push(message);
+  sandbox.showAlertModal = (...args) => sandbox._alerts.push(args);
+
+  vm.runInNewContext(
+    extractFunction('_isOptionalRollingRecoveryBackupFailure') + '\n'
+      + extractFunction('_completeRollingRecoveryCheckpoint') + '\n'
+      + extractFunction('_secondaryStorageWriteAllowed') + '\n'
+      + extractFunction('_writeSecondaryStorageVerified') + '\n'
+      + extractFunction('_saveProjects'),
+    sandbox
+  );
+
+  return {
+    ...harness,
+    events,
+    setFault(fault) {
+      activeFault = fault;
+      getCounts.clear();
+      setCounts.clear();
+      removeCounts.clear();
+      events.length = 0;
+    }
+  };
+}
+
+test('TT-DB-003: an internal backup-slot write failure is reported while the verified project save remains successful', () => {
+  const harness = ttDb003SecondarySaveHarness();
+  assert.equal(harness.sandbox._storeRollingRecoveryBackup('initial-checkpoint', 0), true);
+  const previousGoodSlot = harness.values.get(harness.keys.backupA);
+  assert.ok(previousGoodSlot);
+
+  harness.setFault({
+    operation: 'set',
+    key: harness.keys.backupB,
+    occurrence: 1,
+    action: 'throw'
+  });
+  const nextProjects = [{ id: 44, name: 'saved despite optional checkpoint failure' }];
+
+  assert.equal(harness.sandbox._saveProjects(nextProjects), true,
+    'the verified secondary collection commit, not the optional checkpoint, determines save success');
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+  assert.equal(harness.values.get(harness.keys.backupA), previousGoodSlot,
+    'the last verified recovery slot must remain byte-identical');
+  assert.equal(harness.values.has(harness.keys.backupB), false);
+  assert.equal(harness.sandbox._rollingRecoveryBackupLastFailure, 'backup_write_failed');
+  assert.equal(harness.sandbox._rollingRecoveryBackupStale, true);
+  assert.equal(harness.sandbox.storageRecoveryRequired, false,
+    'an explicitly optional slot-write failure must not falsely lock primary storage');
+  assert.equal(harness.sandbox._toasts.length, 1,
+    'the user must be told that the primary save succeeded but the rolling checkpoint is stale');
+  assert.equal(harness.sandbox._alerts.length, 0);
+  assert.ok(harness.events.some(event => event.operation === 'set'
+    && event.key === harness.keys.backupB && event.action === 'throw'));
+});
+
+test('TT-DB-003: an internal backup read-back exception rolls back the candidate and reports the stale checkpoint', () => {
+  const harness = ttDb003SecondarySaveHarness();
+  assert.equal(harness.sandbox._storeRollingRecoveryBackup('initial-checkpoint', 0), true);
+  const previousGoodSlot = harness.values.get(harness.keys.backupA);
+
+  // backupB reads: latest-slot probe, raw-slot capture, then post-write verification.
+  harness.setFault({
+    operation: 'get',
+    key: harness.keys.backupB,
+    occurrence: 3,
+    action: 'throw'
+  });
+  const nextProjects = [{ id: 45, name: 'verified project with backup read failure' }];
+
+  assert.equal(harness.sandbox._saveProjects(nextProjects), true);
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+  assert.equal(harness.values.get(harness.keys.backupA), previousGoodSlot);
+  assert.equal(harness.values.has(harness.keys.backupB), false,
+    'the unverified candidate must be rolled back');
+  assert.equal(harness.sandbox._rollingRecoveryBackupLastFailure, 'backup_verification_failed');
+  assert.equal(harness.sandbox._rollingRecoveryBackupStale, true);
+  assert.equal(harness.sandbox.storageRecoveryRequired, false);
+  assert.equal(harness.sandbox._toasts.length, 1);
+  assert.ok(harness.events.some(event => event.operation === 'get'
+    && event.key === harness.keys.backupB && event.occurrence === 3 && event.action === 'throw'));
+});
+
+test('TT-DB-003: a mismatching backup verification read is rejected and the candidate is rolled back', () => {
+  const harness = ttDb003SecondarySaveHarness();
+  assert.equal(harness.sandbox._storeRollingRecoveryBackup('initial-checkpoint', 0), true);
+  const previousGoodSlot = harness.values.get(harness.keys.backupA);
+
+  harness.setFault({
+    operation: 'get',
+    key: harness.keys.backupB,
+    occurrence: 3,
+    action: 'mismatch',
+    value: '{"tampered":"read-back"}'
+  });
+  const nextProjects = [{ id: 46, name: 'verified project with mismatched backup read' }];
+
+  assert.equal(harness.sandbox._saveProjects(nextProjects), true);
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+  assert.equal(harness.values.get(harness.keys.backupA), previousGoodSlot);
+  assert.equal(harness.values.has(harness.keys.backupB), false);
+  assert.equal(harness.sandbox._rollingRecoveryBackupLastFailure, 'backup_verification_failed');
+  assert.equal(harness.sandbox._rollingRecoveryBackupStale, true);
+  assert.equal(harness.sandbox.storageRecoveryRequired, false);
+  assert.equal(harness.sandbox._toasts.length, 1);
+  assert.ok(harness.events.some(event => event.operation === 'get'
+    && event.key === harness.keys.backupB && event.occurrence === 3 && event.action === 'mismatch'));
+});
+
+test('TT-DB-003: a real snapshot read failure is treated as critical, alerts the user, and blocks later writes', () => {
+  const harness = ttDb003SecondarySaveHarness();
+  const nextProjects = [{ id: 47, name: 'primary data saved before snapshot read failure' }];
+
+  // projects reads: optimistic-concurrency preflight, secondary write read-back,
+  // then the production backup helper's first snapshot read.
+  harness.setFault({
+    operation: 'get',
+    key: harness.keys.projects,
+    occurrence: 3,
+    action: 'throw'
+  });
+
+  assert.equal(harness.sandbox._saveProjects(nextProjects), true,
+    'the primary collection write has already been verified');
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+  assert.equal(harness.sandbox._rollingRecoveryBackupLastFailure, 'snapshot_read_failed');
+  assert.equal(harness.sandbox._rollingRecoveryBackupStale, true);
+  assert.equal(harness.sandbox.storageRecoveryRequired, true,
+    'a critical inability to capture a consistent snapshot must fail closed');
+  assert.equal(harness.sandbox._alerts.length, 1);
+  assert.equal(harness.sandbox._toasts.length, 0);
+  assert.equal(harness.sandbox._saveProjects([{ id: 48, name: 'must not overwrite after critical failure' }]), false);
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+});
+
+test('TT-DB-003: a real rolling-slot read failure is critical and preserves the prior verified slot', () => {
+  const harness = ttDb003SecondarySaveHarness();
+  assert.equal(harness.sandbox._storeRollingRecoveryBackup('initial-checkpoint', 0), true);
+  const previousGoodSlot = harness.values.get(harness.keys.backupA);
+
+  harness.setFault({
+    operation: 'get',
+    key: harness.keys.backupA,
+    occurrence: 1,
+    action: 'throw'
+  });
+  const nextProjects = [{ id: 49, name: 'primary save despite backup slot read error' }];
+
+  assert.equal(harness.sandbox._saveProjects(nextProjects), true);
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+  assert.equal(harness.values.get(harness.keys.backupA), previousGoodSlot);
+  assert.equal(harness.sandbox._rollingRecoveryBackupLastFailure, 'backup_read_failed');
+  assert.equal(harness.sandbox._rollingRecoveryBackupStale, true);
+  assert.equal(harness.sandbox.storageRecoveryRequired, true);
+  assert.equal(harness.sandbox._alerts.length, 1);
+  assert.equal(harness.sandbox._saveProjects([{ id: 50, name: 'must not overwrite after slot read error' }]), false);
+  assert.equal(harness.values.get(harness.keys.projects), JSON.stringify(nextProjects));
+});
+
+test('TT-DB-003: every secondary collection save helper reports its checkpoint result centrally', () => {
+  for (const name of [
+    '_saveSessions',
+    '_saveMentalInbox',
+    '_saveThoughts',
+    '_saveFocusSettings',
+    '_setNotificationsPref',
+    '_saveProjects'
+  ]) {
+    const source = extractFunction(name);
+    assert.match(source, /_completeRollingRecoveryCheckpoint\s*\(/,
+      name + ' must route backup status through the shared reporting policy');
+    assert.doesNotMatch(source, /_storeRollingRecoveryBackup\s*\(/,
+      name + ' must not silently discard a raw checkpoint result');
+  }
+});
