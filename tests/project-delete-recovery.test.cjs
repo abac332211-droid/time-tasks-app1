@@ -174,10 +174,10 @@ function createDeleteSandbox(options = {}) {
     '_validateProjectDeleteTransaction',
     '_writeProjectDeleteTransaction',
     '_clearProjectDeleteTransaction'
-  ].map(extractFunction).join('\\n');
-  const program = prelude + '\\n' + transactionHelpers + '\\n'
-    + extractFunction('_saveProjects') + '\\n'
-    + extractFunction('deleteProject') + '\\n'
+  ].map(extractFunction).join('\n');
+  const program = prelude + '\n' + transactionHelpers + '\n'
+    + extractFunction('_saveProjects') + '\n'
+    + extractFunction('deleteProject') + '\n'
     + 'deleteProject(' + PROJECT_ID + ');';
   sandbox.interruptAt = options.interruptAt || null;
 
