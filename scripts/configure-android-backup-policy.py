@@ -88,7 +88,7 @@ final class TimeTasksBackupPayloadStore {{
 
     interface PayloadInitializationState {{
         boolean isInitialized();
-        boolean markInitialized();
+        boolean markInitialized() throws IOException;
     }}
 
     private final File payloadDirectory;
@@ -132,13 +132,26 @@ final class TimeTasksBackupPayloadStore {{
         synchronized (payloadStore) {{
             boolean alreadyInitialized = initialization.isInitialized();
             payloadStore.write(json);
-            if (!alreadyInitialized && !initialization.markInitialized()) {{
-                payloadStore.delete();
-                if (payloadStore.exists()) {{
-                    throw new IOException("Payload was written but its initialization marker failed; "
-                        + "the file remains protected from automatic replacement");
+            if (!alreadyInitialized) {{
+                final boolean initialized;
+                try {{
+                    initialized = initialization.markInitialized();
+                }} catch (IOException markerError) {{
+                    payloadStore.delete();
+                    if (payloadStore.exists()) {{
+                        throw new IOException("Initialization marker failed and the new payload could not be cleared",
+                            markerError);
+                    }}
+                    throw markerError;
                 }}
-                throw new IOException("Payload write completed but the initialization marker could not be committed");
+                if (!initialized) {{
+                    payloadStore.delete();
+                    if (payloadStore.exists()) {{
+                        throw new IOException("Payload was written but its initialization marker failed; "
+                            + "the file remains protected from automatic replacement");
+                    }}
+                    throw new IOException("Payload write completed but the initialization marker could not be committed");
+                }}
             }}
         }}
     }}
@@ -370,7 +383,7 @@ public final class TimeTasksBackupPlugin extends Plugin {{
                     @Override public boolean isInitialized() {{
                         return prefs.getBoolean(PAYLOAD_INITIALIZED, false);
                     }}
-                    @Override public boolean markInitialized() {{
+                    @Override public boolean markInitialized() throws java.io.IOException {{
                         return prefs.edit().putBoolean(PAYLOAD_INITIALIZED, true).commit();
                     }}
                 }});
@@ -826,7 +839,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
                 failingStore, VALID,
                 new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
                     @Override public boolean isInitialized() {{ return true; }}
-                    @Override public boolean markInitialized() {{ markerCalled[0] = true; return true; }}
+                    @Override public boolean markInitialized() throws java.io.IOException {{ markerCalled[0] = true; return true; }}
                 }});
             fail("closed output stream must fail the AtomicFile write");
         }} catch (java.io.IOException expected) {{
@@ -848,7 +861,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
                 payloadStore, VALID,
                 new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
                     @Override public boolean isInitialized() {{ return initialized[0]; }}
-                    @Override public boolean markInitialized() {{
+                    @Override public boolean markInitialized() throws java.io.IOException {{
                         assertEquals(VALID, payloadStore.read());
                         initialized[0] = true;
                         return true;
@@ -871,7 +884,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
                     payloadStore, VALID,
                     new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
                         @Override public boolean isInitialized() {{ return false; }}
-                        @Override public boolean markInitialized() {{
+                        @Override public boolean markInitialized() throws java.io.IOException {{
                             assertEquals(VALID, payloadStore.read());
                             return false;
                         }}
@@ -885,7 +898,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
                 payloadStore, VALID,
                 new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
                     @Override public boolean isInitialized() {{ return false; }}
-                    @Override public boolean markInitialized() {{ return true; }}
+                    @Override public boolean markInitialized() throws java.io.IOException {{ return true; }}
                 }});
             assertEquals(VALID, payloadStore.read());
         }} finally {{
