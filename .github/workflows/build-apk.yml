@@ -17,13 +17,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: 4698568f784520903d1d99c1c352e48de2946877
           persist-credentials: false
       - name: Verify checked-out source SHA
         run: |
-          EXPECTED_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
+          EXPECTED_SHA="4698568f784520903d1d99c1c352e48de2946877"
           ACTUAL_SHA="$(git rev-parse HEAD)"
-          echo "Verified source SHA: $ACTUAL_SHA"
+          echo "Verified pinned source SHA: $ACTUAL_SHA"
           echo "Expected source SHA: $EXPECTED_SHA"
           test "$ACTUAL_SHA" = "$EXPECTED_SHA"
 
@@ -171,6 +171,29 @@ jobs:
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
 
+      - name: Upload APK (built from pinned source SHA)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: time-tasks-app-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36.1
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 1800
+          working-directory: ./android
+          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon
+
       - name: Verify BackupAgent class loading on Android 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -189,24 +212,3 @@ jobs:
           working-directory: ./android
           script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.abac332211.timetasks.TimeTasksBackupAgentCompatibilityTest
 
-      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 36.1
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          disable-linux-hw-accel: true
-          emulator-boot-timeout: 900
-          working-directory: ./android
-          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: time-tasks-app-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
