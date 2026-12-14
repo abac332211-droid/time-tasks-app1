@@ -58,7 +58,6 @@ test('every production localStorage mutation is inventoried under a reviewed own
     rollbackRejectedPublication: 2,
     readSnapshot: 1,
     _restoreStorageValueIfUnchanged: 2,
-    _clearProjectDeleteTransaction: 1,
     _recoverInterruptedRollingRestore: 1,
     _restoreLatestRollingRecoveryBackup: 1,
     _setPersistedRollingBackupGeneration: 1,
@@ -75,7 +74,7 @@ test('every production localStorage mutation is inventoried under a reviewed own
     _rollbackTestDataTransaction: 1
   };
 
-  assert.equal(sites.length, 49, 'unexpected production localStorage writer count; audit new or removed sites');
+  assert.equal(sites.length, 48, 'unexpected production localStorage writer count; audit new or removed sites');
   assert.deepEqual({ ...counts }, expected,
     'direct storage mutations must remain assigned to reviewed writer owners');
   assert.doesNotMatch(source,
@@ -84,6 +83,14 @@ test('every production localStorage mutation is inventoried under a reviewed own
   assert.doesNotMatch(source,
     /(?:window\s*\.\s*)?localStorage\s*\.\s*clear\s*\(/,
     'clearing all application storage is not an approved write path');
+});
+
+
+test('project-delete journal cleanup is lock-owned and verifies marker removal', () => {
+  const clearJournal = extractFunction('_clearProjectDeleteTransaction');
+  assert.match(clearJournal, /_projectDeleteTransactionWriteOwned\\s*\\(/);
+  assert.match(clearJournal, /localStorage\\.removeItem\\(PROJECT_DELETE_TRANSACTION_KEY\\)/);
+  assert.match(clearJournal, /localStorage\\.getItem\\(PROJECT_DELETE_TRANSACTION_KEY\\) !== null/);
 });
 
 test('each direct writer family has an in-function lock or a verified locked parent', () => {
