@@ -10852,19 +10852,64 @@ var DEFAULT_WORK_MIN = 25, DEFAULT_SHORT_MIN = 5, DEFAULT_LONG_MIN = 15;
 var POMODORO_WORK_SEC = DEFAULT_WORK_MIN * 60;
 var POMODORO_SHORT_BREAK_SEC = DEFAULT_SHORT_MIN * 60;
 var POMODORO_LONG_BREAK_SEC = DEFAULT_LONG_MIN * 60;
+var _focusSettingsInvalidNoticeShown = false;
 
 function _loadFocusSettings() {
   try {
+    if (typeof _focusSettingsInvalidNoticeShown === "undefined")
+      _focusSettingsInvalidNoticeShown = false;
     var raw = _trackSecondaryStorageRead(FOCUS_SETTINGS_KEY, localStorage.getItem(FOCUS_SETTINGS_KEY));
-    if (!raw) return;
+    if (!raw) {
+      _focusSettingsInvalidNoticeShown = false;
+      return true;
+    }
+
     var s = JSON.parse(raw);
-    if (!s || typeof s !== "object") return;
-    if (Number.isInteger(s.workMin) && s.workMin >= 1 && s.workMin <= 180)
-      POMODORO_WORK_SEC = s.workMin * 60;
-    if (Number.isInteger(s.shortMin) && s.shortMin >= 1 && s.shortMin <= 60)
-      POMODORO_SHORT_BREAK_SEC = s.shortMin * 60;
-    if (Number.isInteger(s.longMin) && s.longMin >= 1 && s.longMin <= 120)
-      POMODORO_LONG_BREAK_SEC = s.longMin * 60;
+    var invalid = false;
+    if (!s || typeof s !== "object" || Array.isArray(s)) {
+      POMODORO_WORK_SEC = DEFAULT_WORK_MIN * 60;
+      POMODORO_SHORT_BREAK_SEC = DEFAULT_SHORT_MIN * 60;
+      POMODORO_LONG_BREAK_SEC = DEFAULT_LONG_MIN * 60;
+      invalid = true;
+    } else {
+      if (Object.prototype.hasOwnProperty.call(s, "workMin")) {
+        if (Number.isInteger(s.workMin) && s.workMin >= 1 && s.workMin <= 180)
+          POMODORO_WORK_SEC = s.workMin * 60;
+        else {
+          POMODORO_WORK_SEC = DEFAULT_WORK_MIN * 60;
+          invalid = true;
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(s, "shortMin")) {
+        if (Number.isInteger(s.shortMin) && s.shortMin >= 1 && s.shortMin <= 60)
+          POMODORO_SHORT_BREAK_SEC = s.shortMin * 60;
+        else {
+          POMODORO_SHORT_BREAK_SEC = DEFAULT_SHORT_MIN * 60;
+          invalid = true;
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(s, "longMin")) {
+        if (Number.isInteger(s.longMin) && s.longMin >= 1 && s.longMin <= 120)
+          POMODORO_LONG_BREAK_SEC = s.longMin * 60;
+        else {
+          POMODORO_LONG_BREAK_SEC = DEFAULT_LONG_MIN * 60;
+          invalid = true;
+        }
+      }
+    }
+
+    if (invalid) {
+      if (!_focusSettingsInvalidNoticeShown && typeof showToast === "function") {
+        _focusSettingsInvalidNoticeShown = true;
+        try {
+          showToast("بعض إعدادات المؤقت المحفوظة غير صالحة؛ أعدنا المدد غير الصالحة إلى القيم الافتراضية.");
+        } catch (noticeError) {}
+      }
+      return false;
+    }
+
+    _focusSettingsInvalidNoticeShown = false;
+    return true;
   } catch (e) {}
 }
 
@@ -12367,14 +12412,34 @@ function _showAwaySessionConfirmation() {
 }
 
 var NOTIFICATIONS_KEY = "timeTasksApp_notifications";
+var _notificationsPrefInvalidNoticeShown = false;
 
 function _getNotificationsPref() {
   try {
+    if (typeof _notificationsPrefInvalidNoticeShown === "undefined")
+      _notificationsPrefInvalidNoticeShown = false;
     var raw = _trackSecondaryStorageRead(NOTIFICATIONS_KEY, localStorage.getItem(NOTIFICATIONS_KEY));
-    if (!raw) return { enabled: true };
+    if (!raw) {
+      _notificationsPrefInvalidNoticeShown = false;
+      return { enabled: true };
+    }
+
     var p = JSON.parse(raw);
-    if (!p || typeof p !== "object") return { enabled: true };
-    return { enabled: p.enabled !== false };
+    var validObject = !!p && typeof p === "object" && !Array.isArray(p);
+    var hasEnabled = validObject && Object.prototype.hasOwnProperty.call(p, "enabled");
+    var invalid = !validObject || (hasEnabled && typeof p.enabled !== "boolean");
+    if (invalid) {
+      if (!_notificationsPrefInvalidNoticeShown && typeof showToast === "function") {
+        _notificationsPrefInvalidNoticeShown = true;
+        try {
+          showToast("تفضيل الإشعارات المحفوظ غير صالح؛ أوقفنا الإشعارات احتياطيًا. يمكنك تفعيلها مجددًا من الإعدادات.");
+        } catch (noticeError) {}
+      }
+      return { enabled: false };
+    }
+
+    _notificationsPrefInvalidNoticeShown = false;
+    return { enabled: hasEnabled ? p.enabled : true };
   } catch (e) { return { enabled: true }; }
 }
 
