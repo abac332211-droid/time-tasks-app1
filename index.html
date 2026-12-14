@@ -6128,7 +6128,10 @@ function _saveMentalInbox(arr) {
   if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
   try {
     if (!_writeSecondaryStorageVerified(MENTAL_INBOX_KEY, JSON.stringify(arr))) return false;
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("mental-inbox-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("mental-inbox-save", "تم حفظ صندوق الأفكار",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ صندوق الأفكار. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) {
     return false;
@@ -10870,7 +10873,10 @@ function _saveFocusSettings(w, s, l) {
   if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
   try {
     if (!_writeSecondaryStorageVerified(FOCUS_SETTINGS_KEY, JSON.stringify({ workMin: w, shortMin: s, longMin: l }))) return false;
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("focus-settings-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("focus-settings-save", "تم حفظ إعدادات التركيز",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ إعدادات التركيز. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) { return false; }
 }
@@ -12377,7 +12383,10 @@ function _setNotificationsPref(enabled) {
   if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
   try {
     if (!_writeSecondaryStorageVerified(NOTIFICATIONS_KEY, JSON.stringify({ enabled: !!enabled }))) return false;
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("notifications-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("notifications-save", "تم حفظ تفضيلات الإشعارات",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ تفضيلات الإشعارات. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) { return false; }
 }
@@ -13169,7 +13178,10 @@ function _saveSessions(arr) {
     }
     if (!_writeSecondaryStorageVerified(FOCUS_SESSIONS_KEY, JSON.stringify(arr))) return false;
     _sessionsCache = arr.slice();
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("focus-session-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("focus-session-save", "تم حفظ جلسات التركيز",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ جلسات التركيز. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) { return false; }
 }
@@ -16883,7 +16895,10 @@ function _saveThoughts(arr) {
   if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
   try {
     if (!_writeSecondaryStorageVerified(THOUGHTS_KEY, JSON.stringify(arr))) return false;
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("thoughts-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("thoughts-save", "تم حفظ الخواطر",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ الخواطر. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) { return false; }
 }
@@ -17098,7 +17113,10 @@ function _saveProjects(arr) {
   try {
     if (!_writeSecondaryStorageVerified(PROJECTS_KEY, JSON.stringify(arr))) return false;
     _invalidateProjectsCache();
-    if (typeof _storeRollingRecoveryBackup === "function") _storeRollingRecoveryBackup("projects-save", 0);
+    // The secondary collection write is already verified. Report checkpoint status separately; do not turn a successful collection save into a retryable failure.
+    if (typeof _storeRollingRecoveryBackup === "function")
+      _completeRollingRecoveryCheckpoint("projects-save", "تم حفظ المشاريع",
+        "تعذر إنشاء لقطة استرداد متسقة بعد حفظ المشاريع. أوقفنا الكتابة اللاحقة لحماية البيانات.");
     return true;
   } catch (e) {
     _invalidateProjectsCache();
