@@ -116,13 +116,6 @@ function createDeleteSandbox(options = {}) {
       const raw = storage.getItem(PROJECTS_KEY);
       return raw === null ? [] : JSON.parse(raw);
     },
-    _writeSecondaryStorageVerified(key, serialized) {
-      storage.setItem(key, serialized);
-      if (key === JOURNAL_KEY && sandbox.interruptAt === 'after-journal-write') {
-        while (true) {}
-      }
-      return storage.getItem(key) === serialized;
-    },
     _invalidateProjectsCache() {},
     _setMainStorageBaseline() {},
     _acquireRollingRecoveryCheckpointHold(enabled) {
@@ -156,6 +149,11 @@ function createDeleteSandbox(options = {}) {
   };
 
   const prelude = [
+    'function _writeSecondaryStorageVerified(key, serialized) {',
+    '  localStorage.setItem(key, serialized);',
+    "  if (key === PROJECT_DELETE_TRANSACTION_KEY && interruptAt === 'after-journal-write') { while (true) {} }",
+    '  return localStorage.getItem(key) === serialized;',
+    '}',
     'function saveData() {',
     '  var currentRaw = localStorage.getItem(STORAGE_KEY);',
     '  if (currentRaw === null) return false;',
