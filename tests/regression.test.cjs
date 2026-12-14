@@ -4197,14 +4197,31 @@ test('TT-DB-003: every secondary collection save helper reports its checkpoint r
 function projectDeleteCrashHarness(seedValues, crashAt = null) {
   const values = new Map(seedValues);
   const main = JSON.parse(values.get('main'));
+  const initialProjectRaw = values.get('projects');
   const calls = { mainWrites: 0, projectWrites: 0, checkpoints: [], alerts: [], toasts: [] };
   const sandbox = {
     tasks: JSON.parse(JSON.stringify(main.tasks)),
+    appSettings: {
+      operationalDayStart: 4,
+      firstUseDate: '2026-12-14',
+      darkMode: false,
+      themeMode: 'light',
+      lastTaskId: 3,
+      lastRecurringDates: {}
+    },
     STORAGE_KEY: 'main',
     PROJECTS_KEY: 'projects',
+    CURRENT_SCHEMA_VERSION: 2,
+    APP_VERSION: '2.9.0',
     VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
     _editingProjectId: null,
     storageRecoveryRequired: false,
+    _stopwatchTransactionLockDepth: 1,
+    _mainStorageBaselineReady: true,
+    _mainStorageBaselineRaw: values.get('main'),
+    _mainStorageExternalChangeObserved: false,
+    _secondaryStorageBaselines: { projects: initialProjectRaw },
+    _secondaryStorageConflicts: {},
     _rollingRecoveryCheckpointHold: 0,
     _isTaskWriteBlocked: () => false,
     _isFocusCommitBlocked: () => false,
@@ -4241,53 +4258,62 @@ function projectDeleteCrashHarness(seedValues, crashAt = null) {
     },
     localStorage: {
       getItem(key) { return values.has(key) ? values.get(key) : null; },
-      setItem(key, value) { values.set(key, String(value)); },
+      setItem(key, value) {
+        const serialized = String(value);
+        if (key === 'main') {
+          calls.mainWrites++;
+          if (crashAt === 'before-main-commit') {
+            while (true) {} // VM timeout terminates before the primary record is committed.
+          }
+        } else if (key === 'projects') {
+          calls.projectWrites++;
+        }
+        values.set(key, serialized);
+        if (key === 'main' && crashAt === 'after-main-commit') {
+          while (true) {} // Primary record is durable; secondary project list is still old.
+        }
+        if (key === 'projects' && crashAt === 'after-project-commit') {
+          while (true) {} // Secondary record is durable; read-back and helper completion have not run.
+        }
+      },
       removeItem(key) { values.delete(key); }
     },
+    _pruneLastRecurringDates() {},
+    todayStr: () => '2026-12-14',
+    validateV2(data) {
+      return !!data && data.schemaVersion === 2
+        && Array.isArray(data.tasks) && Array.isArray(data.dailyLogs);
+    },
+    _setMainStorageBaseline(raw) {
+      sandbox._mainStorageBaselineRaw = raw;
+      sandbox._mainStorageBaselineReady = true;
+      sandbox._mainStorageExternalChangeObserved = false;
+    },
+    _queueAllTaskReminderSync() {},
+    _storeRollingRecoveryBackup() {
+      return true; // Checkpoint publication is suppressed by the transaction hold.
+    },
+    _isOptionalRollingRecoveryBackupFailure: () => false,
+    _invalidateProjectsCache() {},
     showConfirmModal(_title, _message, accept) { accept(); },
     showToast(message) { calls.toasts.push(message); },
     showAlertModal(...args) { calls.alerts.push(args); },
-    saveData() {
-      calls.mainWrites++;
-      if (crashAt === 'before-main-commit') {
-        while (true) {} // vm timeout models abrupt process death before persistence.
-      }
-      const currentMain = JSON.parse(values.get('main'));
-      currentMain.tasks = JSON.parse(JSON.stringify(sandbox.tasks));
-      values.set('main', JSON.stringify(currentMain));
-      if (crashAt === 'after-main-commit') {
-        while (true) {} // durable task detach; project collection remains untouched.
-      }
-      return true;
-    },
-    _saveProjects(nextProjects) {
-      calls.projectWrites++;
-      values.set('projects', JSON.stringify(nextProjects));
-      if (crashAt === 'after-project-commit') {
-        while (true) {} // durable project deletion; return/read-back has not completed.
-      }
-      sandbox._completeRollingRecoveryCheckpoint('projects-save');
-      return true;
-    },
-    _setMainStorageBaseline() {},
-    _invalidateProjectsCache() {},
-    renderProjects() {},
-    renderTasks() {},
-    _renderProjectSelect() {},
-    cancelProjectEdit() {},
     console: { error() {}, warn() {}, log() {} }
   };
   return { sandbox, values, calls };
 }
 
 function runProjectDeleteInVm(harness) {
-  return vm.runInNewContext(
-    extractFunction('deleteProject') + '\ndeleteProject(5);',
-    harness.sandbox,
-    { timeout: 60 }
-  );
+  const source = [
+    extractFunction('saveData'),
+    extractFunction('_secondaryStorageWriteAllowed'),
+    extractFunction('_writeSecondaryStorageVerified'),
+    extractFunction('_saveProjects'),
+    extractFunction('deleteProject'),
+    'deleteProject(5);'
+  ].join('\n');
+  return vm.runInNewContext(source, harness.sandbox, { timeout: 60 });
 }
-
 function projectDeleteSeed() {
   const tasks = [
     {
