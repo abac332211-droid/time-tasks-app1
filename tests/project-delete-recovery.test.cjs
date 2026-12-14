@@ -251,7 +251,7 @@ function createRecoverySandbox(values) {
     },
     showAlertModal() {},
     showToast() {},
-    console: { error(...args) { errors.push(args); }, warn() {}, log() {} }
+    console: { error(...args) { errors.push(args.map(arg => arg && typeof arg.message === 'string' ? arg.message : arg)); }, warn() {}, log() {} }
   };
   const prelude = [
     'function saveData() {',
