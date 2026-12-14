@@ -194,6 +194,7 @@ function createDeleteSandbox(options = {}) {
 
 function createRecoverySandbox(values) {
   const events = [];
+  const errors = [];
   const storage = makeStorage(values, events);
   const main = JSON.parse(values.get(MAIN_KEY));
   const sandbox = {
@@ -250,7 +251,7 @@ function createRecoverySandbox(values) {
     },
     showAlertModal() {},
     showToast() {},
-    console: { error() {}, warn() {}, log() {} }
+    console: { error(...args) { errors.push(args); }, warn() {}, log() {} }
   };
   const prelude = [
     'function saveData() {',
@@ -261,7 +262,7 @@ function createRecoverySandbox(values) {
     '  return localStorage.getItem(STORAGE_KEY) === raw;',
     '}'
   ].join('\n');
-  return { sandbox, events, storage, prelude };
+  return { sandbox, events, storage, prelude, errors };
 }
 
 function runProjectDeleteRecovery(values) {
@@ -281,7 +282,8 @@ function runProjectDeleteRecovery(values) {
   return {
     result: harness.sandbox.projectDeleteRecoveryResult,
     context: harness.sandbox,
-    events: harness.events
+    events: harness.events,
+    errors: harness.errors
   };
 }
 
@@ -305,7 +307,7 @@ test('a user retry after the partial commit eventually deletes the project witho
 
   if (first.values.has(JOURNAL_KEY)) {
     const recovered = runProjectDeleteRecovery(first.values);
-    assert.equal(recovered.result, true);
+    assert.equal(recovered.result, true, JSON.stringify(recovered.errors || []));
   } else {
     const second = createDeleteSandbox({
       values: first.values,
