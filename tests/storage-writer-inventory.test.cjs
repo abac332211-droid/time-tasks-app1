@@ -88,7 +88,7 @@ test('every production localStorage mutation is inventoried under a reviewed own
 
 test('each direct writer family has an in-function lock or a verified locked parent', () => {
   const checks = [
-    ['_clearProjectDeleteTransaction', /_projectDeleteTransactionWriteOwned\\s*\\(/],
+    ['_clearProjectDeleteTransaction', /_projectDeleteTransactionWriteOwned\s*\(/],
     ['_writeSecondaryStorageVerified', /_isTaskStorageLockHeld\s*\(/],
     ['migrateV1ToV2', /_stopwatchTransactionLockDepth\s*>\s*0/],
     ['_storeRollingRecoveryBackupLocked', /_stopwatchTransactionLockDepth\s*>\s*0/],
