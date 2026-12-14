@@ -128,15 +128,18 @@ final class TimeTasksBackupPayloadStore {{
             TimeTasksBackupPayloadStore payloadStore,
             String json,
             PayloadInitializationState initialization) throws IOException {{
-        boolean alreadyInitialized = initialization.isInitialized();
-        payloadStore.write(json);
-        if (!alreadyInitialized && !initialization.markInitialized()) {{
-            payloadStore.delete();
-            if (payloadStore.exists()) {{
-                throw new IOException("Payload was written but its initialization marker failed; "
-                    + "the file remains protected from automatic replacement");
+        // Serialize the durable file write and its preference marker as one critical section.
+        synchronized (payloadStore) {{
+            boolean alreadyInitialized = initialization.isInitialized();
+            payloadStore.write(json);
+            if (!alreadyInitialized && !initialization.markInitialized()) {{
+                payloadStore.delete();
+                if (payloadStore.exists()) {{
+                    throw new IOException("Payload was written but its initialization marker failed; "
+                        + "the file remains protected from automatic replacement");
+                }}
+                throw new IOException("Payload write completed but the initialization marker could not be committed");
             }}
-            throw new IOException("Payload write completed but the initialization marker could not be committed");
         }}
     }}
 
@@ -434,7 +437,7 @@ public final class TimeTasksBackupPlugin extends Plugin {{
             }}
             // The UI invokes this only after explicit user confirmation. Permit
             // rejection of a damaged local payload as well as a cloud-restored one.
-            File quarantined = payloadStore.quarantineAndDelete();
+            payloadStore.quarantineAndDelete();
             boolean committed = preferences().edit()
                 .putBoolean(PAYLOAD_INITIALIZED, true).commit();
             if (!committed) {{

@@ -143,6 +143,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadStore, /atomicFile\.failWrite\(output\)/);
   assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 20 \* 1024 \* 1024/);
   assert.match(payloadStore, /total == 0/);
+  assert.match(payloadStore, /synchronized \(payloadStore\)/);
   assert.doesNotMatch(payloadStore, /long size = payloadFile\.length\(\)/);
   assert.match(payloadStore, /payloadDirectory\.renameTo\(rejectedDirectory\)/);
   assert.match(payloadStore, /timetasks-rejected/);
