@@ -836,6 +836,7 @@ test('running timer checkpoints persist elapsed time and reset the checkpoint ti
     _anchorFocusTimerClock: () => {},
     _clearFocusTimerClock: () => {},
     _storeRollingRecoveryBackup: () => true,
+    _completeRollingRecoveryCheckpoint: () => true,
     localStorage: {
       getItem: () => stored,
       setItem(key, value) {
