@@ -4780,14 +4780,14 @@ test('TT-DB-003: focus timer save activates the write barrier after a critical c
 
 test('TT-DB-003: normal startup reports an optional checkpoint failure without blocking initialization', () => {
   const startup = normalStartupCheckpointHarness('backup_write_failed');
-  assert.equal(startup.sandbox._completeNormalStartupInit({}), true);
+  assert.equal(startup.sandbox._completeNormalStartupInit({ dataAlreadyLoaded: true }), true);
   assert.equal(startup.sandbox._appInitCompleted, true);
   assertTtDb003ReportedOutcome(startup, 'backup_write_failed', 'startup', 60 * 1000);
 });
 
 test('TT-DB-003: normal startup blocks initialization after a critical checkpoint failure', () => {
   const startup = normalStartupCheckpointHarness('snapshot_read_failed');
-  assert.equal(startup.sandbox._completeNormalStartupInit({}), false);
+  assert.equal(startup.sandbox._completeNormalStartupInit({ dataAlreadyLoaded: true }), false);
   assert.equal(startup.sandbox._appInitCompleted, false);
   assertTtDb003ReportedOutcome(startup, 'snapshot_read_failed', 'startup', 60 * 1000);
 });
