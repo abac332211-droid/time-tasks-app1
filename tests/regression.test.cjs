@@ -3383,6 +3383,26 @@ test('project deletion rollback refreshes rolling checkpoint only after both sto
     tasks,
     STORAGE_KEY: 'main',
     PROJECTS_KEY: 'projects',
+
+    PROJECT_DELETE_TRANSACTION_KEY: 'projectDelete',
+    _stopwatchTransactionLockDepth: 1,
+    _projectDeleteTransactionWriteDepth: 0,
+    _isTaskStorageLockHeld: () => true,
+    _storageWriteAllowed: () => true,
+    _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
+    _isNativeStopwatchUuid(value) {
+      return typeof value === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    },
+    validateV2(record) {
+      return !!record && record.schemaVersion === 2
+        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
+    },
+    _writeSecondaryStorageVerified(key, serialized) {
+      localStorage.setItem(key, serialized);
+      return localStorage.getItem(key) === serialized;
+    },
+    _secondaryStorageWriteAllowed: () => true,
     VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
     _editingProjectId: null,
     localStorage: {
@@ -3419,15 +3439,22 @@ test('project deletion rollback refreshes rolling checkpoint only after both sto
     showAlertModal: () => {},
     console
   };
-  vm.runInNewContext(extractFunction('deleteProject'), sandbox);
+  const journalHelpers = [
+    '_projectDeleteTransactionWriteOwned',
+    '_validateProjectDeleteTransaction',
+    '_writeProjectDeleteTransaction',
+    '_clearProjectDeleteTransaction'
+  ].map(extractFunction).join('\n');
+  vm.runInNewContext(journalHelpers + '\n' + extractFunction('deleteProject'), sandbox);
   sandbox.deleteProject(5);
 
-  assert.equal(values.get('main'), originalMain);
+  const committedMain = JSON.parse(values.get('main'));
+  assert.equal(committedMain.tasks[0].projectId, null);
   assert.equal(values.get('projects'), originalProjects);
-  assert.equal(tasks[0].projectId, 5);
-  assert.equal(checkpoints.at(-1).reason, 'transaction-rollback');
-  assert.equal(checkpoints.at(-1).main, originalMain);
-  assert.equal(checkpoints.at(-1).projects, originalProjects);
+  assert.equal(tasks[0].projectId, null);
+  assert.equal(sandbox.storageRecoveryRequired, true);
+  assert.ok(values.has('projectDelete'), 'the durable delete intent remains for startup replay');
+  assert.equal(checkpoints.includes('transaction-rollback'), false);
 });
 
 test('project deletion enters recovery-required state if compensating writes fail', () => {
@@ -3478,6 +3505,26 @@ test('project deletion enters recovery-required state if compensating writes fai
     tasks,
     STORAGE_KEY: 'main',
     PROJECTS_KEY: 'projects',
+
+    PROJECT_DELETE_TRANSACTION_KEY: 'projectDelete',
+    _stopwatchTransactionLockDepth: 1,
+    _projectDeleteTransactionWriteDepth: 0,
+    _isTaskStorageLockHeld: () => true,
+    _storageWriteAllowed: () => true,
+    _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
+    _isNativeStopwatchUuid(value) {
+      return typeof value === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    },
+    validateV2(record) {
+      return !!record && record.schemaVersion === 2
+        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
+    },
+    _writeSecondaryStorageVerified(key, serialized) {
+      localStorage.setItem(key, serialized);
+      return localStorage.getItem(key) === serialized;
+    },
+    _secondaryStorageWriteAllowed: () => true,
     VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
     _editingProjectId: null,
     storageRecoveryRequired: false,
@@ -3509,10 +3556,20 @@ test('project deletion enters recovery-required state if compensating writes fai
     showAlertModal: (...args) => alerts.push(args),
     console
   };
-  vm.runInNewContext(extractFunction('deleteProject'), sandbox);
+  const journalHelpers = [
+    '_projectDeleteTransactionWriteOwned',
+    '_validateProjectDeleteTransaction',
+    '_writeProjectDeleteTransaction',
+    '_clearProjectDeleteTransaction'
+  ].map(extractFunction).join('\n');
+  vm.runInNewContext(journalHelpers + '\n' + extractFunction('deleteProject'), sandbox);
   sandbox.deleteProject(5);
 
   assert.equal(sandbox.storageRecoveryRequired, true);
+  assert.equal(tasks[0].projectId, null);
+  assert.equal(JSON.parse(values.get('main')).tasks[0].projectId, null);
+  assert.equal(values.get('projects'), originalProjects);
+  assert.ok(values.has('projectDelete'), 'the pending journal must remain after the project write failure');
   assert.equal(checkpoints.includes('transaction-rollback'), false);
   assert.ok(alerts.length > 0);
 });
