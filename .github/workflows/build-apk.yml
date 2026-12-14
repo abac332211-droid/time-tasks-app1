@@ -137,22 +137,12 @@ jobs:
       - name: Diagnose Kotlin artifacts in Android runtime dependency graphs
         working-directory: ./android
         run: |
-          for module in capacitor-cordova-android-plugins app; do
-            for configuration in debugAndroidTestRuntimeClasspath debugRuntimeClasspath; do
-              echo "::group::${module} ${configuration} dependency tree"
-              ./gradlew ":\${module}:dependencies" \
-                --configuration "${configuration}" --console=plain || true
-              echo "::endgroup::"
-            done
-            for dependency in kotlin-stdlib-jdk7 kotlin-stdlib-jdk8; do
-              echo "::group::${module} ${dependency} dependency insight"
-              ./gradlew ":\${module}:dependencyInsight" \
-                --configuration debugAndroidTestRuntimeClasspath \
-                --dependency "org.jetbrains.kotlin:\${dependency}" \
-                --console=plain || true
-              echo "::endgroup::"
-            done
-          done
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
+          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
+          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
 
       - name: Verify BackupAgent class loading on Android 15
         uses: reactivecircus/android-emulator-runner@v2
