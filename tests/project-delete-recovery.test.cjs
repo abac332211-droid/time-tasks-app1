@@ -118,6 +118,9 @@ function createDeleteSandbox(options = {}) {
     },
     _writeSecondaryStorageVerified(key, serialized) {
       storage.setItem(key, serialized);
+      if (key === JOURNAL_KEY && sandbox.interruptAt === 'after-journal-write') {
+        while (true) {}
+      }
       return storage.getItem(key) === serialized;
     },
     _invalidateProjectsCache() {},
@@ -287,6 +290,25 @@ function runProjectDeleteRecovery(values) {
     errors: harness.errors
   };
 }
+
+test('startup recovery completes a delete interrupted immediately after its durable intent', () => {
+  const interrupted = createDeleteSandbox({ interruptAt: 'after-journal-write' });
+  assert.equal(interrupted.crashed, true);
+  assert.ok(interrupted.values.has(JOURNAL_KEY),
+    'the durable intent must survive before either collection is changed');
+  assert.equal(interrupted.values.get(MAIN_KEY), initialMain(),
+    'the main task record must remain untouched at this crash point');
+  assert.equal(interrupted.values.get(PROJECTS_KEY), initialProjects(),
+    'the project collection must remain untouched at this crash point');
+
+  const recovered = runProjectDeleteRecovery(interrupted.values);
+  assert.equal(recovered.result, true);
+  assert.equal(interrupted.values.has(JOURNAL_KEY), false);
+  const main = JSON.parse(interrupted.values.get(MAIN_KEY));
+  assert.equal(main.tasks.length, 1);
+  assert.equal(main.tasks[0].projectId, null);
+  assert.deepEqual(JSON.parse(interrupted.values.get(PROJECTS_KEY)), []);
+});
 
 test('a forced stop after the main commit leaves project data and detached tasks intact', () => {
   const run = createDeleteSandbox({ interruptAt: 'after-main-write' });
