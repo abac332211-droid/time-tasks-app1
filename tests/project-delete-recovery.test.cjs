@@ -92,6 +92,7 @@ function createDeleteSandbox(options = {}) {
     PROJECT_DELETE_TRANSACTION_KEY: JOURNAL_KEY,
     VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
     _stopwatchTransactionLockDepth: 1,
+    _projectDeleteTransactionWriteDepth: 0,
     _editingProjectId: null,
     storageRecoveryRequired: false,
     _rollingRecoveryCheckpointHold: 0,
@@ -102,6 +103,15 @@ function createDeleteSandbox(options = {}) {
     _isTaskWriteBlocked: () => false,
     _isFocusCommitBlocked: () => false,
     _storageWriteAllowed: () => true,
+    _newPendingFocusCommitUuid: () => 'a2d1c4e7-9b63-4f20-8a15-6c7d8e9f0123',
+    _isNativeStopwatchUuid(value) {
+      return typeof value === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    },
+    validateV2(record) {
+      return !!record && record.schemaVersion === 2
+        && Array.isArray(record.tasks) && Array.isArray(record.dailyLogs);
+    },
     _loadProjects() {
       const raw = storage.getItem(PROJECTS_KEY);
       return raw === null ? [] : JSON.parse(raw);
@@ -159,8 +169,15 @@ function createDeleteSandbox(options = {}) {
     '  return true;',
     '}'
   ].join('\n');
-  const program = prelude + '\n' + extractFunction('_saveProjects') + '\n'
-    + extractFunction('deleteProject') + '\n'
+  const transactionHelpers = [
+    '_projectDeleteTransactionWriteOwned',
+    '_validateProjectDeleteTransaction',
+    '_writeProjectDeleteTransaction',
+    '_clearProjectDeleteTransaction'
+  ].map(extractFunction).join('\\n');
+  const program = prelude + '\\n' + transactionHelpers + '\\n'
+    + extractFunction('_saveProjects') + '\\n'
+    + extractFunction('deleteProject') + '\\n'
     + 'deleteProject(' + PROJECT_ID + ');';
   sandbox.interruptAt = options.interruptAt || null;
 
@@ -250,6 +267,7 @@ function createRecoverySandbox(values) {
 function runProjectDeleteRecovery(values) {
   const harness = createRecoverySandbox(values);
   const names = [
+    '_projectDeleteTransactionWriteOwned',
     '_validateProjectDeleteTransaction',
     '_writeProjectDeleteTransaction',
     '_clearProjectDeleteTransaction',
