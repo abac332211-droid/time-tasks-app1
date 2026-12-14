@@ -286,7 +286,9 @@ function runSecondaryAndSettingsChecks(sourceText) {
     assert.equal(ctx.POMODORO_SHORT_BREAK_SEC, 5 * 60);
     assert.equal(ctx.POMODORO_LONG_BREAK_SEC, 15 * 60);
     assert.equal(ctx.storageRecoveryRequired, false);
-    assert.deepEqual(ctx._getNotificationsPref(), { enabled: true });
+    const notificationsPref = ctx._getNotificationsPref();
+    assert.equal(notificationsPref.enabled, true);
+    assert.equal(Object.keys(notificationsPref).length, 1);
     assert.equal(ctx.storageRecoveryRequired, false);
 
     assert.equal(ctx._saveFocusSettings(40, 8, 20), true);
