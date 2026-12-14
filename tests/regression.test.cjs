@@ -4624,7 +4624,7 @@ function installTtDb003CheckpointPolicy(sandbox, calls, failureKind) {
   vm.runInNewContext([
     extractFunction('_isOptionalRollingRecoveryBackupFailure'),
     extractFunction('_completeRollingRecoveryCheckpoint')
-  ].join('\\n'), sandbox);
+  ].join('\n'), sandbox);
   return sandbox;
 }
 
