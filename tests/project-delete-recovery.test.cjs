@@ -205,6 +205,7 @@ function createRecoverySandbox(values) {
     STORAGE_KEY: MAIN_KEY,
     PROJECTS_KEY,
     PROJECT_DELETE_TRANSACTION_KEY: JOURNAL_KEY,
+    CURRENT_SCHEMA_VERSION: 2,
     VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
     _stopwatchTransactionLockDepth: 1,
     _projectDeleteTransactionWriteDepth: 0,
