@@ -23,6 +23,7 @@ on:
       - codex/fix-tt-db-001-idempotent-mental-conversion-2026-12-14
       - codex/fix-tt-db-003-secondary-backup-reporting-2026-12-14
       - codex/tt-db-002-project-delete-crash-recovery-2026-12-14
+      - codex/tt-db-004-semantic-settings-2026-12-14
   pull_request:
     branches:
       - main
