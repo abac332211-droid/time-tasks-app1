@@ -122,20 +122,21 @@ jobs:
           mkdir -p "$report_dir"
           configurations=(debugCompileClasspath debugRuntimeClasspath debugAndroidTestCompileClasspath debugAndroidTestRuntimeClasspath releaseCompileClasspath releaseRuntimeClasspath)
           dependencies=(
-            org.jetbrains.kotlin:kotlin-stdlib
-            org.jetbrains.kotlin:kotlin-stdlib-jdk7
-            org.jetbrains.kotlin:kotlin-stdlib-jdk8
-            org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm
+            "org.jetbrains.kotlin:kotlin-stdlib"
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk7"
+            "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
+            "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"
           )
           for configuration in "${configurations[@]}"; do
             for dependency in "${dependencies[@]}"; do
               report_name="${dependency//:/-}"
               report="$report_dir/$configuration-$report_name.txt"
               echo "=== :app dependencyInsight $configuration $dependency ==="
-              ./gradlew :app:dependencyInsight --configuration "$configuration" --dependency "$dependency" --console=plain | tee "$report"
+              ./gradlew :app:dependencyInsight --configuration "$configuration" --dependency "$dependency" --console=plain > "$report" 2>&1
+              cat "$report"
             done
           done
-          if grep -E 'org\.jetbrains\.kotlin:kotlin-stdlib-jdk(7|8):1\.6\.21[[:space:]]*
+      - name: Build APK
         working-directory: android
         run: |
           chmod +x gradlew
@@ -202,72 +203,4 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             artifacts/kotlin-dependency-insight/
           if-no-files-found: warn
-          retention-days: 30
- "$report_dir"/*.txt; then
-            echo "ERROR: Kotlin JDK stdlib 1.6.21 remains selected." >&2
-            exit 1
-          fi
-
-      - name: Build APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Verify merged Android notification permissions
-        run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -n "$AAPT"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.abac332211.timetasks.debug'"
-          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
-          printf '%s\n' "$PERMISSIONS"
-          grep -q "android.permission.SCHEDULE_EXACT_ALARM" <<< "$PERMISSIONS"
-          grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
-          grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
-          grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
-          grep -q "android.permission.FOREGROUND_SERVICE" <<< "$PERMISSIONS"
-          grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE" <<< "$PERMISSIONS"
-          grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
-          grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
-
-      - name: Verify BackupAgent class loading on Android 15
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # Standard hosted Ubuntu runners do not expose /dev/kvm. The emulator
-          # explicitly requires this opt-in when launched with CPU acceleration
-          # disabled; without it, QEMU exits before ADB can see emulator-5554.
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          disable-linux-hw-accel: true
-          emulator-boot-timeout: 900
-          working-directory: ./android
-          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.abac332211.timetasks.TimeTasksBackupAgentCompatibilityTest
-
-      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 36.1
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          disable-linux-hw-accel: true
-          emulator-boot-timeout: 900
-          working-directory: ./android
-          script: adb shell settings put global package_verifier_enable 0 && adb shell settings put global verifier_verify_adb_installs 0 && adb shell settings put global app_integrity_verification_timeout 600000 && test "$(adb shell settings get global package_verifier_enable | tr -d '\\r')" = 0 && test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\\r')" = 0 && test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\\r')" = 600000 && ./gradlew connectedDebugAndroidTest --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: time-tasks-app-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

@@ -820,7 +820,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         TimeTasksBackupPayloadStore failingStore = new TimeTasksBackupPayloadStore(context, failingOperations);
         try {{
             TimeTasksBackupPayloadStore.writePayloadSafely(
-                failingStore, "{{\"backupFormatVersion\":2,\"schemaVersion\":2,\"data\":{{\"tasks\":[{{\"id\":99}}],\"dailyLogs\":[]}}}}",
+                failingStore, VALID,
                 new TimeTasksBackupPayloadStore.PayloadInitializationState() {{
                     @Override public boolean isInitialized() {{ return true; }}
                     @Override public boolean markInitialized() {{ markerCalled[0] = true; return true; }}

@@ -160,7 +160,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
     'an explicit rejection must also release a corrupt local payload when it was not restored from cloud');
   assert.match(payloadStore, /quarantineAndDelete/);
   assert.match(payloadStore, /return payloadFile\.isFile\(\) \|\| backup\.isFile\(\);/);
-  assert.ok(payloadStore.includes('new File(payloadFile.getParentFile(), "rejected")'));
+  assert.ok(payloadStore.includes('new File(payloadDirectory.getParentFile(), "timetasks-rejected")'));
   const payloadRuntimeTest = fs.readFileSync(path.join(f.src,
     '../androidTest/java/com/abac332211/timetasks/TimeTasksBackupPayloadStoreInstrumentationTest.java'), 'utf8');
   assert.match(payloadRuntimeTest, /writesAndReadsTheExactPayload/);
