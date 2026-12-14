@@ -17134,6 +17134,284 @@ function _loadProjects() {
   }
 }
 
+function _projectDeleteTransactionWriteOwned() {
+  return typeof _stopwatchTransactionLockDepth === "number"
+    && _stopwatchTransactionLockDepth > 0
+    && typeof _projectDeleteTransactionWriteDepth === "number"
+    && _projectDeleteTransactionWriteDepth > 0;
+}
+
+function _validateProjectDeleteTransaction(transaction) {
+  if (!transaction || typeof transaction !== "object" || Array.isArray(transaction)) return false;
+  if (transaction.version !== 1) return false;
+  if (typeof _isNativeStopwatchUuid !== "function"
+      || !_isNativeStopwatchUuid(transaction.operationId)) return false;
+  if (!Number.isSafeInteger(transaction.projectId) || transaction.projectId <= 0) return false;
+  if (!Array.isArray(transaction.taskIds)) return false;
+  if (!["prepared", "tasks_detached", "project_deleted"].includes(transaction.stage)) return false;
+  if (!Number.isSafeInteger(transaction.createdAt) || transaction.createdAt <= 0) return false;
+  var seen = new Set();
+  for (var i = 0; i < transaction.taskIds.length; i++) {
+    var taskId = transaction.taskIds[i];
+    if (!Number.isSafeInteger(taskId) || taskId <= 0 || seen.has(taskId)) return false;
+    seen.add(taskId);
+  }
+  return true;
+}
+
+function _writeProjectDeleteTransaction(transaction) {
+  if (!_projectDeleteTransactionWriteOwned()
+      || !_validateProjectDeleteTransaction(transaction)) return false;
+  try {
+    if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
+    var currentRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
+    if (currentRaw !== null) {
+      var current = JSON.parse(currentRaw);
+      if (!_validateProjectDeleteTransaction(current)
+          || current.operationId !== transaction.operationId
+          || current.projectId !== transaction.projectId
+          || current.createdAt !== transaction.createdAt
+          || JSON.stringify(current.taskIds) !== JSON.stringify(transaction.taskIds)) {
+        storageRecoveryRequired = true;
+        return false;
+      }
+      var stageOrder = { prepared: 0, tasks_detached: 1, project_deleted: 2 };
+      if (stageOrder[transaction.stage] < stageOrder[current.stage]) {
+        storageRecoveryRequired = true;
+        return false;
+      }
+    } else if (transaction.stage !== "prepared") {
+      storageRecoveryRequired = true;
+      return false;
+    }
+
+    var serialized = JSON.stringify(transaction);
+    localStorage.setItem(PROJECT_DELETE_TRANSACTION_KEY, serialized);
+    if (localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY) !== serialized) {
+      storageRecoveryRequired = true;
+      return false;
+    }
+    return true;
+  } catch (error) {
+    storageRecoveryRequired = true;
+    console.error("Project-delete journal write failed:", error);
+    return false;
+  }
+}
+
+function _clearProjectDeleteTransaction(operationId) {
+  if (!_projectDeleteTransactionWriteOwned()) return false;
+  try {
+    if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
+    var currentRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
+    if (currentRaw === null) return true;
+    var current = JSON.parse(currentRaw);
+    if (!_validateProjectDeleteTransaction(current)
+        || current.operationId !== operationId) {
+      storageRecoveryRequired = true;
+      return false;
+    }
+    localStorage.removeItem(PROJECT_DELETE_TRANSACTION_KEY);
+    if (localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY) !== null) {
+      storageRecoveryRequired = true;
+      return false;
+    }
+    return true;
+  } catch (error) {
+    storageRecoveryRequired = true;
+    console.error("Project-delete journal clear failed:", error);
+    return false;
+  }
+}
+
+function _recoverPendingProjectDeletionInsideLock() {
+  if (!(typeof _stopwatchTransactionLockDepth === "number"
+      && _stopwatchTransactionLockDepth > 0)) {
+    storageRecoveryRequired = true;
+    return false;
+  }
+
+  var journal;
+  var mainData;
+  var projects;
+  try {
+    var journalRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
+    if (journalRaw === null) return true;
+    journal = JSON.parse(journalRaw);
+    if (!_validateProjectDeleteTransaction(journal))
+      throw new Error("invalid_project_delete_journal");
+
+    if ((typeof _hasPersistedPendingStopwatchTransaction === "function"
+          && _hasPersistedPendingStopwatchTransaction())
+        || (typeof _hasPersistedPendingFocusCommit === "function"
+          && _hasPersistedPendingFocusCommit())
+        || (typeof _focusTimer !== "undefined" && _focusTimer
+          && (_focusTimer.pendingStopwatchTransaction || _focusTimer.pendingFocusCommit))) {
+      throw new Error("project_delete_overlaps_stopwatch_transaction");
+    }
+
+    var mainRaw = localStorage.getItem(STORAGE_KEY);
+    var projectsRaw = localStorage.getItem(PROJECTS_KEY);
+    if (typeof mainRaw !== "string" || typeof projectsRaw !== "string")
+      throw new Error("project_delete_collection_missing");
+    mainData = JSON.parse(mainRaw);
+    projects = JSON.parse(projectsRaw);
+    if (!mainData || mainData.schemaVersion !== CURRENT_SCHEMA_VERSION
+        || !validateV2(mainData) || !Array.isArray(mainData.tasks)
+        || !Array.isArray(projects)) {
+      throw new Error("project_delete_collection_invalid");
+    }
+    if (JSON.stringify(mainData.tasks) !== JSON.stringify(tasks))
+      throw new Error("project_delete_in_memory_tasks_mismatch");
+
+    var projectIds = new Set();
+    var projectCount = 0;
+    for (var projectIndex = 0; projectIndex < projects.length; projectIndex++) {
+      var project = projects[projectIndex];
+      if (!project || typeof project !== "object" || Array.isArray(project)
+          || !Number.isSafeInteger(project.id) || project.id <= 0
+          || projectIds.has(project.id)) {
+        throw new Error("project_delete_projects_invalid");
+      }
+      projectIds.add(project.id);
+      if (project.id === journal.projectId) projectCount++;
+    }
+    if (projectCount > 1) throw new Error("project_delete_duplicate_target");
+
+    var journalTaskIds = new Set(journal.taskIds);
+    var tasksById = new Map();
+    var hasAttachedTask = false;
+    for (var taskIndex = 0; taskIndex < mainData.tasks.length; taskIndex++) {
+      var persistedTask = mainData.tasks[taskIndex];
+      if (!persistedTask || !Number.isSafeInteger(persistedTask.id)
+          || persistedTask.id <= 0 || tasksById.has(persistedTask.id)) {
+        throw new Error("project_delete_tasks_invalid");
+      }
+      tasksById.set(persistedTask.id, persistedTask);
+      if (persistedTask.projectId === journal.projectId) {
+        if (!journalTaskIds.has(persistedTask.id))
+          throw new Error("project_delete_journal_task_set_incomplete");
+        hasAttachedTask = true;
+      }
+    }
+
+    for (var journalIndex = 0; journalIndex < journal.taskIds.length; journalIndex++) {
+      var expectedTask = tasksById.get(journal.taskIds[journalIndex]);
+      if (!expectedTask) throw new Error("project_delete_task_missing");
+      if (expectedTask.projectId !== journal.projectId
+          && expectedTask.projectId !== null
+          && expectedTask.projectId !== undefined) {
+        throw new Error("project_delete_task_project_conflict");
+      }
+    }
+
+    if (projectCount === 0 && hasAttachedTask)
+      throw new Error("project_delete_project_missing_with_attached_tasks");
+    if (journal.stage === "tasks_detached" && hasAttachedTask)
+      throw new Error("project_delete_stage_ahead_of_main_data");
+    if (journal.stage === "project_deleted" && projectCount !== 0)
+      throw new Error("project_delete_stage_ahead_of_project_data");
+  } catch (readOrValidationError) {
+    storageRecoveryRequired = true;
+    console.error("Project-delete startup recovery refused:", readOrValidationError);
+    showAlertModal("تعذر استرداد حذف المشروع",
+      "سجل الحذف أو أحد سجلات المشروع والمهام غير صالح أو متعارض. احتفظنا بالسجلات دون تعديل وأوقفنا الكتابة لحمايتها.");
+    return false;
+  }
+
+  var releaseHold = _acquireRollingRecoveryCheckpointHold(true);
+  var previousWriteDepth = _projectDeleteTransactionWriteDepth;
+  _projectDeleteTransactionWriteDepth = previousWriteDepth + 1;
+  try {
+    if (hasAttachedTask) {
+      for (var detachIndex = 0; detachIndex < journal.taskIds.length; detachIndex++) {
+        var detachId = journal.taskIds[detachIndex];
+        var persistedForDetach = mainData.tasks.find(function(item) {
+          return item && item.id === detachId;
+        });
+        if (persistedForDetach && persistedForDetach.projectId === journal.projectId) {
+          var memoryTask = tasks.find(function(item) { return item && item.id === detachId; });
+          if (!memoryTask) throw new Error("project_delete_memory_task_missing");
+          memoryTask.projectId = null;
+        }
+      }
+      if (!saveData()) throw new Error("project_delete_recovery_main_save_failed");
+
+      var verifiedMainRaw = localStorage.getItem(STORAGE_KEY);
+      var verifiedMain = verifiedMainRaw === null ? null : JSON.parse(verifiedMainRaw);
+      if (!verifiedMain || !validateV2(verifiedMain)
+          || JSON.stringify(verifiedMain.tasks) !== JSON.stringify(tasks)
+          || verifiedMain.tasks.some(function(item) {
+            return item && item.projectId === journal.projectId;
+          })) {
+        throw new Error("project_delete_recovery_main_verification_failed");
+      }
+    }
+
+    if (journal.stage === "prepared") {
+      journal.stage = "tasks_detached";
+      if (!_writeProjectDeleteTransaction(journal))
+        throw new Error("project_delete_tasks_detached_stage_write_failed");
+    }
+
+    if (projectCount === 1) {
+      _invalidateProjectsCache();
+      var nextProjects = projects.filter(function(item) {
+        return item.id !== journal.projectId;
+      });
+      if (!_saveProjects(nextProjects))
+        throw new Error("project_delete_recovery_project_save_failed");
+
+      var verifiedProjectsRaw = localStorage.getItem(PROJECTS_KEY);
+      var verifiedProjects = verifiedProjectsRaw === null ? null : JSON.parse(verifiedProjectsRaw);
+      if (!Array.isArray(verifiedProjects)
+          || verifiedProjects.some(function(item) {
+            return item && item.id === journal.projectId;
+          })) {
+        throw new Error("project_delete_recovery_project_verification_failed");
+      }
+    }
+
+    journal.stage = "project_deleted";
+    if (!_writeProjectDeleteTransaction(journal))
+      throw new Error("project_delete_completed_stage_write_failed");
+
+    var finalMainRaw = localStorage.getItem(STORAGE_KEY);
+    var finalProjectsRaw = localStorage.getItem(PROJECTS_KEY);
+    var finalMain = finalMainRaw === null ? null : JSON.parse(finalMainRaw);
+    var finalProjects = finalProjectsRaw === null ? null : JSON.parse(finalProjectsRaw);
+    if (!finalMain || !validateV2(finalMain) || !Array.isArray(finalProjects)
+        || finalMain.tasks.some(function(item) {
+          return item && item.projectId === journal.projectId;
+        })
+        || finalProjects.some(function(item) {
+          return item && item.id === journal.projectId;
+        })) {
+      throw new Error("project_delete_final_state_verification_failed");
+    }
+
+    if (!_clearProjectDeleteTransaction(journal.operationId))
+      throw new Error("project_delete_journal_clear_failed");
+  } catch (recoveryError) {
+    storageRecoveryRequired = true;
+    console.error("Project-delete recovery stopped:", recoveryError);
+    showAlertModal("لم يكتمل استرداد حذف المشروع",
+      "احتفظ التطبيق بسجل العملية ولم يمسح علامة الاسترداد. أُوقفت الكتابة؛ أعد محاولة الاسترداد بعد معالجة سبب التعذر.");
+    return false;
+  } finally {
+    _projectDeleteTransactionWriteDepth = previousWriteDepth;
+    releaseHold();
+  }
+
+  _invalidateProjectsCache();
+  if (!_completeRollingRecoveryCheckpoint("project-delete-recovery", "اكتمل حذف المشروع",
+    "اكتمل الحذف والتحقق من ارتباطات المهام، لكن تعذر اعتماد لقطة الاسترداد. أوقفنا الكتابة اللاحقة لحماية البيانات.")) {
+    storageRecoveryRequired = true;
+    return false;
+  }
+  return true;
+}
+
 function _saveProjects(arr) {
   if (!_isTaskStorageLockHeld()) return false;
   if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) return false;
