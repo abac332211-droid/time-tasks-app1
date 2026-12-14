@@ -86,6 +86,7 @@ function createClockHarness(options = {}) {
       return clock.storageWriteResult;
     },
     _storeRollingRecoveryBackup: () => true,
+    _completeRollingRecoveryCheckpoint: () => true,
     console: { warn() {}, error() {} }
   };
 
