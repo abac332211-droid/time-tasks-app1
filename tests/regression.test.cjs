@@ -4791,3 +4791,51 @@ test('TT-DB-003: normal startup blocks initialization after a critical checkpoin
   assert.equal(startup.sandbox._appInitCompleted, false);
   assertTtDb003ReportedOutcome(startup, 'snapshot_read_failed', 'startup', 60 * 1000);
 });
+
+
+test('TT-DB-003: startup does not clear a critical checkpoint barrier after focus-commit replay', () => {
+  const expectedJournal = { operationId: 'checkpoint-critical-test' };
+  const probe = {
+    expectedFocusCommit: expectedJournal,
+    blockingMarkers: {},
+    error: null
+  };
+  let postInitCalls = 0;
+  let finalizeCalls = 0;
+  const sandbox = {
+    _stopwatchTransactionLockDepth: 1,
+    storageRecoveryRequired: false,
+    _appInitCompleted: true,
+    _startupStopwatchRecoveryWriteDepth: 0,
+    _validatePendingFocusCommit: () => true,
+    _probeStartupStopwatchRecovery: () => probe,
+    _focusCommitDeepEqual: (left, right) => JSON.stringify(left) === JSON.stringify(right),
+    _readAndValidateResyncBundle: () => ({ valid: true }),
+    _applyValidatedResyncBundle: () => true,
+    _recoverPendingFocusCommitLocked() {
+      sandbox.storageRecoveryRequired = true;
+      return true;
+    },
+    _flushPendingCorruptStorageSnapshotsInsideLock() { return true; },
+    _runPostRecoveryPersistedInitInsideLock() {
+      postInitCalls++;
+      return { ok: true };
+    },
+    _finishStartupInitializationInsideLock() {
+      finalizeCalls++;
+      return true;
+    }
+  };
+  vm.runInNewContext(extractFunction('_recoverPendingFocusCommitFromStartup'), sandbox);
+
+  const result = sandbox._recoverPendingFocusCommitFromStartup(
+    expectedJournal, probe, probe
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'focus_commit_checkpoint_failed');
+  assert.equal(sandbox.storageRecoveryRequired, true,
+    'critical checkpoint failure raised during the replay must survive the outer startup wrapper');
+  assert.equal(sandbox._appInitCompleted, false);
+  assert.equal(postInitCalls, 0, 'post-init writes must not proceed behind the barrier');
+  assert.equal(finalizeCalls, 0, 'startup finalization must not report success');
+});
