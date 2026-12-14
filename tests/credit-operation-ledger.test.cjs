@@ -444,6 +444,7 @@ function primaryWriterContext(initialData) {
     extractFunction('_validateCreditOperationLedger'),
     extractFunction('_creditOperationLedgerPreservesHistory'),
     extractFunction('saveData'),
+    extractFunction('_completeRollingRecoveryCheckpoint'),
     extractFunction('persistDailyLog')
   ].join('\n'), sandbox);
 
