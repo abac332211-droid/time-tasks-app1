@@ -4744,27 +4744,50 @@ function normalStartupCheckpointHarness(failureKind) {
   return { sandbox, calls };
 }
 
-test('TT-DB-003: direct checkpoint call sites report failures without misreporting a verified primary save', () => {
-  for (const failureKind of ['backup_write_failed', 'snapshot_read_failed']) {
-    const daily = dailyLogCheckpointHarness(failureKind);
-    assert.equal(daily.sandbox.persistDailyLog({
-      date: '2026-12-14', note: 'persisted'
-    }), true, 'daily log primary save remains successful for ' + failureKind);
-    assert.deepEqual(JSON.parse(daily.stored()).dailyLogs, [
-      { date: '2026-12-14', note: 'persisted' }
-    ]);
-    assertTtDb003ReportedOutcome(daily, failureKind, 'daily-log-save', 0);
 
-    const timer = focusTimerCheckpointHarness(failureKind);
-    assert.equal(timer.sandbox._saveFocusTimer(), true,
-      'verified focus timer save remains successful for ' + failureKind);
-    assert.ok(timer.stored(), 'focus timer checkpoint must be persisted');
-    assertTtDb003ReportedOutcome(timer, failureKind, 'focus-timer-checkpoint', 60 * 1000);
+test('TT-DB-003: daily-log save reports an optional rolling backup write failure', () => {
+  const daily = dailyLogCheckpointHarness('backup_write_failed');
+  assert.equal(daily.sandbox.persistDailyLog({
+    date: '2026-12-14', note: 'persisted'
+  }), true, 'daily log primary save remains successful');
+  assert.deepEqual(JSON.parse(daily.stored()).dailyLogs, [
+    { date: '2026-12-14', note: 'persisted' }
+  ]);
+  assertTtDb003ReportedOutcome(daily, 'backup_write_failed', 'daily-log-save', 0);
+});
 
-    const startup = normalStartupCheckpointHarness(failureKind);
-    assert.equal(startup.sandbox._completeNormalStartupInit({}), failureKind === 'backup_write_failed',
-      'normal startup only remains available when the checkpoint failure is explicitly optional');
-    assert.equal(startup.sandbox._appInitCompleted, failureKind === 'backup_write_failed');
-    assertTtDb003ReportedOutcome(startup, failureKind, 'startup', 60 * 1000);
-  }
+test('TT-DB-003: daily-log save activates the write barrier after a critical snapshot read failure', () => {
+  const daily = dailyLogCheckpointHarness('snapshot_read_failed');
+  assert.equal(daily.sandbox.persistDailyLog({
+    date: '2026-12-14', note: 'persisted'
+  }), true, 'verified primary record remains committed');
+  assertTtDb003ReportedOutcome(daily, 'snapshot_read_failed', 'daily-log-save', 0);
+});
+
+test('TT-DB-003: focus timer save reports an optional checkpoint failure and preserves its throttle', () => {
+  const timer = focusTimerCheckpointHarness('backup_write_failed');
+  assert.equal(timer.sandbox._saveFocusTimer(), true, 'verified timer save remains successful');
+  assert.ok(timer.stored(), 'focus timer checkpoint must be persisted');
+  assertTtDb003ReportedOutcome(timer, 'backup_write_failed', 'focus-timer-checkpoint', 60 * 1000);
+});
+
+test('TT-DB-003: focus timer save activates the write barrier after a critical checkpoint failure', () => {
+  const timer = focusTimerCheckpointHarness('snapshot_read_failed');
+  assert.equal(timer.sandbox._saveFocusTimer(), true, 'verified timer save remains successful');
+  assert.ok(timer.stored(), 'focus timer checkpoint must be persisted');
+  assertTtDb003ReportedOutcome(timer, 'snapshot_read_failed', 'focus-timer-checkpoint', 60 * 1000);
+});
+
+test('TT-DB-003: normal startup reports an optional checkpoint failure without blocking initialization', () => {
+  const startup = normalStartupCheckpointHarness('backup_write_failed');
+  assert.equal(startup.sandbox._completeNormalStartupInit({}), true);
+  assert.equal(startup.sandbox._appInitCompleted, true);
+  assertTtDb003ReportedOutcome(startup, 'backup_write_failed', 'startup', 60 * 1000);
+});
+
+test('TT-DB-003: normal startup blocks initialization after a critical checkpoint failure', () => {
+  const startup = normalStartupCheckpointHarness('snapshot_read_failed');
+  assert.equal(startup.sandbox._completeNormalStartupInit({}), false);
+  assert.equal(startup.sandbox._appInitCompleted, false);
+  assertTtDb003ReportedOutcome(startup, 'snapshot_read_failed', 'startup', 60 * 1000);
 });
