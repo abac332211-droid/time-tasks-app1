@@ -15881,6 +15881,10 @@ function _runPostRecoveryPersistedInitInsideLock() {
   var previousWriteDepth = typeof _startupStopwatchRecoveryWriteDepth === "number" ? _startupStopwatchRecoveryWriteDepth : 0;
   _startupStopwatchRecoveryWriteDepth = previousWriteDepth + 1;
   try {
+    if (typeof _recoverPendingProjectDeletionInsideLock === "function"
+        && !_recoverPendingProjectDeletionInsideLock()) {
+      return { ok: false, reason: "project_delete_recovery_failed", generatedCount: 0 };
+    }
     if (tasks.length > 0 && _healTaskFieldsAfterLoad() && !saveData()) {
       return { ok: false, reason: "task_heal_persist_failed", generatedCount: 0 };
     }
@@ -17506,116 +17510,202 @@ function cancelProjectEdit() {
 }
 
 function deleteProject(id) {
-  if (typeof _isTaskWriteBlocked === "function" && _isTaskWriteBlocked()) {
-    showToast("⏳ التطبيق في وضع القراءة فقط حتى يكتمل استرداد بيانات Stopwatch.");
+  if ((typeof _isTaskWriteBlocked === "function" && _isTaskWriteBlocked())
+      || (typeof _isFocusCommitBlocked === "function" && _isFocusCommitBlocked())) {
+    showToast("⏳ التطبيق في وضع القراءة فقط حتى يكتمل استرداد التخزين.");
     return;
   }
 
-  if((typeof _isTaskWriteBlocked==="function"&&_isTaskWriteBlocked())||(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked())){
-    showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لا يمكن تعديل المهام الآن");return;
-  }
-
+  _invalidateProjectsCache();
   var projectsBefore = _loadProjects();
   var project = projectsBefore.find(function(item) { return item.id === id; });
   if (!project) return;
-  var linkedTasks = tasks.filter(function(task) { return task.projectId === id; });
+  var linkedCount = tasks.filter(function(task) { return task && task.projectId === id; }).length;
   var message = "سيتم حذف المشروع " +
-    (linkedTasks.length ? "وفصل " + linkedTasks.length + " مهمة عنه. " : "") + "متابعة؟";
+    (linkedCount ? "وفصل " + linkedCount + " مهمة عنه. " : "") + "متابعة؟";
+
   showConfirmModal("🗑️ حذف المشروع", message, function() {
     return _withTaskStorageLock(function() {
-    if((typeof _isTaskWriteBlocked==="function"&&_isTaskWriteBlocked())||(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked())){
-      showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لم يُنفذ التعديل");return;
-    }
-    var oldMainRaw, oldProjectRaw;
-    try {
-      oldMainRaw = localStorage.getItem(STORAGE_KEY);
-      oldProjectRaw = localStorage.getItem(PROJECTS_KEY);
-    } catch (readError) {
-      storageRecoveryRequired = true;
-      showAlertModal("تعذر قراءة بيانات المشروع", "لم نبدأ الحذف لأن قراءة الحالة الحالية لم تكتمل.");
-      return;
-    }
-    if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) {
-      showAlertModal("تعارض التخزين", "تغيرت البيانات منذ فتح نافذة الحذف. أعد تحميل التطبيق ثم أعد المحاولة.");
-      return;
-    }
-
-    var nextProjects = projectsBefore.filter(function(item) { return item.id !== id; });
-    var nextProjectRaw = JSON.stringify(nextProjects);
-    var taskSnapshots = linkedTasks.map(function(task) {
-      return { task: task, projectId: task.projectId };
-    });
-    var releaseHold = _acquireRollingRecoveryCheckpointHold(taskSnapshots.length > 0);
-    var mainCommitRaw = null;
-    try {
-      taskSnapshots.forEach(function(snapshot) { snapshot.task.projectId = null; });
-      if (taskSnapshots.length) {
-        if (!saveData()) {
-          taskSnapshots.forEach(function(snapshot) { snapshot.task.projectId = snapshot.projectId; });
-          showToast("⚠️ تعذر حفظ فصل المهام — لم يُحذف المشروع");
-          return;
-        }
-        mainCommitRaw = localStorage.getItem(STORAGE_KEY);
-        if (typeof mainCommitRaw !== "string" || mainCommitRaw === oldMainRaw) {
-          storageRecoveryRequired = true;
-          showAlertModal("تعذر التحقق من فصل المهام", "لم نستطع قراءة بيانات المهام بعد حفظها؛ أوقفنا الحذف لحماية الارتباطات.");
-          return;
-        }
+      if ((typeof _isTaskWriteBlocked === "function" && _isTaskWriteBlocked())
+          || (typeof _isFocusCommitBlocked === "function" && _isFocusCommitBlocked())) {
+        showToast("⏳ جارٍ تثبيت جلسة التركيز؛ لم يُنفذ التعديل");
+        return false;
       }
 
-      if (!_saveProjects(nextProjects)) {
-        taskSnapshots.forEach(function(snapshot) { snapshot.task.projectId = snapshot.projectId; });
-        var projectNow = localStorage.getItem(PROJECTS_KEY);
-        var projectRollbackOk = projectNow === oldProjectRaw
-          || _restoreStorageValueIfUnchanged(PROJECTS_KEY, nextProjectRaw, oldProjectRaw);
-        var mainRollbackOk = !taskSnapshots.length
-          || _restoreStorageValueIfUnchanged(STORAGE_KEY, mainCommitRaw, oldMainRaw);
-        if (!projectRollbackOk || !mainRollbackOk) {
-          storageRecoveryRequired = true;
-          showAlertModal("فشل حذف المشروع والتراجع",
-            "تغيرت إحدى القيم أو تعذر التحقق من تراجعها. لم نستبدل بيانات نافذة أخرى، وأوقفنا الكتابة لحماية الحالة المختلطة.");
-          return;
-        }
-        releaseHold();
-        if (taskSnapshots.length) _completeRollingRecoveryCheckpoint("transaction-rollback");
-        showToast("⚠️ تعذر حذف المشروع — أُعيدت الحالة السابقة");
-        return;
+      if (typeof _storageWriteAllowed === "function" && !_storageWriteAllowed()) {
+        showAlertModal("تعارض التخزين",
+          "توجد عملية تخزين أو استرداد غير محسومة. لم يبدأ حذف المشروع.");
+        return false;
       }
 
-      releaseHold();
-      if (taskSnapshots.length && !_completeRollingRecoveryCheckpoint("project-delete", "حُذف المشروع",
-        "حُفظ حذف المشروع وفصل المهام، لكن تعذر التحقق من لقطة الاسترداد. أوقفنا الكتابة اللاحقة.")) return;
-      if (_editingProjectId === id) cancelProjectEdit();
-      renderProjects();
-      renderTasks();
-      _renderProjectSelect();
-      showToast("🗑️ حُذف المشروع");
-    } catch (e) {
-      console.error("Project delete transaction failed:", e);
-      taskSnapshots.forEach(function(snapshot) { snapshot.task.projectId = snapshot.projectId; });
-      var projectNowAfterError = null;
-      var projectRollbackOk = false;
+      var oldMainRaw;
+      var oldProjectRaw;
+      var mainData;
+      var projectsNow;
       try {
-        projectNowAfterError = localStorage.getItem(PROJECTS_KEY);
-        projectRollbackOk = projectNowAfterError === oldProjectRaw
-          || _restoreStorageValueIfUnchanged(PROJECTS_KEY, nextProjectRaw, oldProjectRaw);
-      } catch (_projectRollbackError) {}
-      var mainRollbackOk = !taskSnapshots.length;
-      if (taskSnapshots.length && mainCommitRaw !== null) {
-        mainRollbackOk = _restoreStorageValueIfUnchanged(STORAGE_KEY, mainCommitRaw, oldMainRaw);
-      }
-      if (!projectRollbackOk || !mainRollbackOk) {
+        _invalidateProjectsCache();
+        oldMainRaw = localStorage.getItem(STORAGE_KEY);
+        oldProjectRaw = localStorage.getItem(PROJECTS_KEY);
+        mainData = oldMainRaw === null ? null : JSON.parse(oldMainRaw);
+        projectsNow = oldProjectRaw === null ? null : JSON.parse(oldProjectRaw);
+      } catch (readError) {
         storageRecoveryRequired = true;
-        showAlertModal("تعذر استرداد عملية الحذف", "حدث استثناء ولم نتمكن من التحقق من التراجع الكامل؛ أوقفنا الكتابة لحماية البيانات.");
-      } else {
-        releaseHold();
-        if (taskSnapshots.length) _completeRollingRecoveryCheckpoint("transaction-rollback");
-        showAlertModal("لم يكتمل حذف المشروع", "أُعيدت الحالة السابقة بعد الخطأ؛ لم يُحذف المشروع.");
+        showAlertModal("تعذر قراءة بيانات المشروع",
+          "لم نبدأ الحذف لأن قراءة الحالة الحالية لم تكتمل.");
+        return false;
       }
-    } finally {
-      releaseHold();
-    }
 
+      if (!mainData || !validateV2(mainData) || !Array.isArray(mainData.tasks)
+          || !Array.isArray(projectsNow)
+          || JSON.stringify(mainData.tasks) !== JSON.stringify(tasks)) {
+        storageRecoveryRequired = true;
+        showAlertModal("تعذر التحقق من بيانات المشروع",
+          "لا تطابق بيانات المهام المحفوظة حالتها في الذاكرة. أوقفنا الحذف لحماية الارتباطات.");
+        return false;
+      }
+
+      var matchingProjects = projectsNow.filter(function(item) {
+        return item && item.id === id;
+      });
+      if (matchingProjects.length !== 1) {
+        storageRecoveryRequired = true;
+        showAlertModal("تعارض في المشروع",
+          "لم نجد نسخة واحدة موثوقة من المشروع المستهدف. لم نعدّل السجلات.");
+        return false;
+      }
+
+      var taskIds = [];
+      var mainTaskById = new Map();
+      for (var i = 0; i < mainData.tasks.length; i++) {
+        var persistedTask = mainData.tasks[i];
+        if (!persistedTask || !Number.isSafeInteger(persistedTask.id)
+            || persistedTask.id <= 0 || mainTaskById.has(persistedTask.id)) {
+          storageRecoveryRequired = true;
+          showAlertModal("بيانات مهام غير صالحة",
+            "تعذر تكوين قائمة ثابتة للمهام المرتبطة بالمشروع. لم يبدأ الحذف.");
+          return false;
+        }
+        mainTaskById.set(persistedTask.id, persistedTask);
+        if (persistedTask.projectId === id) taskIds.push(persistedTask.id);
+      }
+
+      var operationId = _newPendingFocusCommitUuid();
+      var journal = {
+        version: 1,
+        operationId: operationId,
+        projectId: id,
+        taskIds: taskIds,
+        stage: "prepared",
+        createdAt: Date.now()
+      };
+      if (!_validateProjectDeleteTransaction(journal)) {
+        showAlertModal("تعذر تأمين حذف المشروع",
+          "لم يبدأ الحذف لأن التطبيق لم يتمكن من إنشاء سجل نية صالح للعملية.");
+        return false;
+      }
+
+      var releaseHold = _acquireRollingRecoveryCheckpointHold(true);
+      var previousWriteDepth = _projectDeleteTransactionWriteDepth;
+      _projectDeleteTransactionWriteDepth = previousWriteDepth + 1;
+      try {
+        if (!_writeProjectDeleteTransaction(journal)) {
+          storageRecoveryRequired = true;
+          showAlertModal("تعذر تثبيت عملية الحذف",
+            "لم نبدأ تعديل المهام أو المشاريع لأن سجل العملية لم يُحفظ ويُتحقق منه.");
+          return false;
+        }
+
+        for (var detachIndex = 0; detachIndex < taskIds.length; detachIndex++) {
+          var taskToDetach = tasks.find(function(item) {
+            return item && item.id === taskIds[detachIndex];
+          });
+          if (!taskToDetach || taskToDetach.projectId !== id) {
+            storageRecoveryRequired = true;
+            showAlertModal("تغيرت ارتباطات المشروع",
+              "تغيرت قائمة المهام بعد تثبيت سجل الحذف. بقي سجل العملية محفوظًا ولم نتابع الكتابة.");
+            return false;
+          }
+          taskToDetach.projectId = null;
+        }
+
+        if (taskIds.length && !saveData()) {
+          storageRecoveryRequired = true;
+          showAlertModal("لم يكتمل فصل المهام",
+            "بقي سجل الحذف محفوظًا حتى يمكن استكمال العملية بأمان عند إعادة فتح التطبيق.");
+          return false;
+        }
+
+        var verifiedMainRaw = localStorage.getItem(STORAGE_KEY);
+        var verifiedMain = verifiedMainRaw === null ? null : JSON.parse(verifiedMainRaw);
+        if (!verifiedMain || !validateV2(verifiedMain)
+            || verifiedMain.tasks.some(function(item) {
+              return item && item.projectId === id;
+            })) {
+          storageRecoveryRequired = true;
+          showAlertModal("تعذر التحقق من فصل المهام",
+            "لم نتمكن من إثبات فصل جميع المهام. بقي سجل الحذف محفوظًا وأوقفنا الكتابة.");
+          return false;
+        }
+
+        journal.stage = "tasks_detached";
+        if (!_writeProjectDeleteTransaction(journal)) {
+          storageRecoveryRequired = true;
+          showAlertModal("تعذر تحديث سجل الحذف",
+            "حُفظ فصل المهام، لكن تعذر تثبيت مرحلة العملية. سيُستكمل الحذف من السجل الدائم عند إعادة الفتح.");
+          return false;
+        }
+
+        var nextProjects = projectsNow.filter(function(item) { return item.id !== id; });
+        if (!_saveProjects(nextProjects)) {
+          storageRecoveryRequired = true;
+          showAlertModal("لم يكتمل حذف المشروع",
+            "حُفظ فصل المهام، لكن تعذر حفظ حذف المشروع. بقي سجل العملية ليُستكمل تلقائيًا عند إعادة فتح التطبيق.");
+          return false;
+        }
+
+        var verifiedProjectsRaw = localStorage.getItem(PROJECTS_KEY);
+        var verifiedProjects = verifiedProjectsRaw === null ? null : JSON.parse(verifiedProjectsRaw);
+        if (!Array.isArray(verifiedProjects)
+            || verifiedProjects.some(function(item) { return item && item.id === id; })) {
+          storageRecoveryRequired = true;
+          showAlertModal("تعذر التحقق من حذف المشروع",
+            "تعذر إثبات حذف المشروع من التخزين. بقي سجل العملية محفوظًا وأوقفنا الكتابة.");
+          return false;
+        }
+
+        journal.stage = "project_deleted";
+        if (!_writeProjectDeleteTransaction(journal)
+            || !_clearProjectDeleteTransaction(journal.operationId)) {
+          storageRecoveryRequired = true;
+          showAlertModal("لم يُغلق سجل عملية الحذف",
+            "اكتمل حذف المشروع وفصل المهام، لكن تعذر إغلاق سجل العملية. سيُتحقق من الحالة عند إعادة الفتح.");
+          return false;
+        }
+
+        releaseHold();
+        if (!_completeRollingRecoveryCheckpoint("project-delete", "حُذف المشروع",
+          "اكتمل الحذف والتحقق من الارتباطات، لكن تعذر اعتماد لقطة الاسترداد. أوقفنا الكتابة اللاحقة.")) {
+          storageRecoveryRequired = true;
+          return false;
+        }
+
+        _invalidateProjectsCache();
+        if (_editingProjectId === id) cancelProjectEdit();
+        renderProjects();
+        renderTasks();
+        _renderProjectSelect();
+        showToast("🗑️ حُذف المشروع");
+        return true;
+      } catch (deleteError) {
+        storageRecoveryRequired = true;
+        console.error("Project delete transaction stopped with its durable journal retained:", deleteError);
+        showAlertModal("توقف حذف المشروع قبل اكتماله",
+          "احتفظ التطبيق بسجل العملية ولم يحذف علامة الاسترداد. أوقفنا الكتابة حتى يمكن التحقق من الحالة واستكمالها بأمان.");
+        return false;
+      } finally {
+        _projectDeleteTransactionWriteDepth = previousWriteDepth;
+        releaseHold();
+      }
     });
   });
 }
