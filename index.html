@@ -1485,6 +1485,7 @@ const RESET_IN_PROGRESS_KEY = "timeTasksApp_resetInProgress";
 const ROLLING_BACKUP_A_KEY = "timeTasksApp_recoveryBackupA";
 const ROLLING_BACKUP_B_KEY = "timeTasksApp_recoveryBackupB";
 const ROLLING_RESTORE_IN_PROGRESS_KEY = "timeTasksApp_rollingRestoreInProgress";
+const PROJECT_DELETE_TRANSACTION_KEY = "timeTasksApp_projectDeleteTransaction_v1";
 const ROLLING_BACKUP_GENERATION_KEY = "timeTasksApp_recoveryBackupGeneration";
 const TEST_FLAG_KEY = "timeTasksApp_testInjected";
 const TEST_BACKUP_KEY = "timeTasksApp_testBackup";
@@ -1510,6 +1511,7 @@ let _timerSecondsLeft = 0;
 let storageRecoveryRequired = false;
 // Suppress intermediate rolling checkpoints while a multi-key transaction is in flight.
 var _rollingRecoveryCheckpointHold = 0;
+var _projectDeleteTransactionWriteDepth = 0;
 var _stopwatchTransactionLockDepth = 0;
 var _focusCommitInFlight = false;
 var _focusCommitWriteDepth = 0;
@@ -1875,27 +1877,36 @@ function _storageWriteAllowed() {
       && _startupStopwatchRecoveryInFlight && !startupRecoveryWrite) return false;
   if (typeof _startupStopwatchRecoveryFailed !== "undefined"
       && _startupStopwatchRecoveryFailed && !startupRecoveryWrite) return false;
-  if(typeof _isFocusCommitBlocked==="function"&&_isFocusCommitBlocked())return false;
-  if(typeof _startupResetRecoveryInFlight!=="undefined"&&_startupResetRecoveryInFlight)return false;
-  if(typeof _resetRecoveryInFlight!=="undefined"&&_resetRecoveryInFlight)return false;
-  if(typeof _resetInFlight!=="undefined"&&_resetInFlight)return false;
-  if(typeof storageRecoveryRequired!=="undefined"&&storageRecoveryRequired)return false;
-  if(typeof _pendingStopwatchWriteAllowed==="function"&&!_pendingStopwatchWriteAllowed())return false;
-  var keys=[];
-  if(typeof IMPORT_IN_PROGRESS_KEY!=="undefined")keys.push(IMPORT_IN_PROGRESS_KEY);
-  if(typeof MIGRATION_IN_PROGRESS_KEY!=="undefined")keys.push(MIGRATION_IN_PROGRESS_KEY);
-  if(typeof RESET_IN_PROGRESS_KEY!=="undefined")keys.push(RESET_IN_PROGRESS_KEY);
-  if(typeof ROLLING_RESTORE_IN_PROGRESS_KEY!=="undefined")keys.push(ROLLING_RESTORE_IN_PROGRESS_KEY);
-  try{
-    for(var i=0;i<keys.length;i++)if(localStorage.getItem(keys[i])!==null)return false;
-    if(typeof _mainStorageBaselineReady!=="undefined"&&_mainStorageBaselineReady){
-      var raw=localStorage.getItem(STORAGE_KEY);
-      if((typeof _mainStorageExternalChangeObserved!=="undefined"&&_mainStorageExternalChangeObserved)||raw!==_mainStorageBaselineRaw)return false;
+  if (typeof _isFocusCommitBlocked === "function" && _isFocusCommitBlocked()) return false;
+  if (typeof _startupResetRecoveryInFlight !== "undefined" && _startupResetRecoveryInFlight) return false;
+  if (typeof _resetRecoveryInFlight !== "undefined" && _resetRecoveryInFlight) return false;
+  if (typeof _resetInFlight !== "undefined" && _resetInFlight) return false;
+  if (typeof storageRecoveryRequired !== "undefined" && storageRecoveryRequired) return false;
+  if (typeof _pendingStopwatchWriteAllowed === "function" && !_pendingStopwatchWriteAllowed()) return false;
+
+  var keys = [];
+  if (typeof IMPORT_IN_PROGRESS_KEY !== "undefined") keys.push(IMPORT_IN_PROGRESS_KEY);
+  if (typeof MIGRATION_IN_PROGRESS_KEY !== "undefined") keys.push(MIGRATION_IN_PROGRESS_KEY);
+  if (typeof RESET_IN_PROGRESS_KEY !== "undefined") keys.push(RESET_IN_PROGRESS_KEY);
+  if (typeof ROLLING_RESTORE_IN_PROGRESS_KEY !== "undefined") keys.push(ROLLING_RESTORE_IN_PROGRESS_KEY);
+  try {
+    for (var i = 0; i < keys.length; i++) {
+      if (localStorage.getItem(keys[i]) !== null) return false;
+    }
+    if (typeof PROJECT_DELETE_TRANSACTION_KEY !== "undefined") {
+      var projectDeleteRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
+      if (projectDeleteRaw !== null && !_projectDeleteTransactionWriteOwned()) return false;
+    }
+    if (typeof _mainStorageBaselineReady !== "undefined" && _mainStorageBaselineReady) {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if ((typeof _mainStorageExternalChangeObserved !== "undefined" && _mainStorageExternalChangeObserved)
+          || raw !== _mainStorageBaselineRaw) return false;
     }
     return true;
-  }catch(e){
-    if(typeof storageRecoveryRequired!=="undefined")storageRecoveryRequired=true;
-    console.error("Storage write blocked because recovery markers could not be read:",e);return false;
+  } catch (e) {
+    if (typeof storageRecoveryRequired !== "undefined") storageRecoveryRequired = true;
+    console.error("Storage write blocked because recovery markers could not be read:", e);
+    return false;
   }
 }
 
@@ -4809,6 +4820,22 @@ function saveData() {
     showAlertModal("حفظ غير محمي",
       "رفض التطبيق الكتابة لأن عملية حفظ المهام لا تملك قفل النوافذ الحصري. أعد المحاولة؛ لم تُكتب البيانات.");
     return false;
+  }
+  if (typeof PROJECT_DELETE_TRANSACTION_KEY !== "undefined") {
+    try {
+      var pendingProjectDeleteRaw = localStorage.getItem(PROJECT_DELETE_TRANSACTION_KEY);
+      if (pendingProjectDeleteRaw !== null && !_projectDeleteTransactionWriteOwned()) {
+        storageRecoveryRequired = true;
+        showAlertModal("حذف مشروع غير مكتمل",
+          "توجد عملية حذف مشروع محفوظة ولم يكتمل استردادها. أوقفنا حفظ المهام حتى تُستكمل العملية بأمان.");
+        return false;
+      }
+    } catch (projectDeleteMarkerReadError) {
+      storageRecoveryRequired = true;
+      showAlertModal("تعذر فحص حذف المشروع",
+        "تعذر قراءة سجل عملية حذف مشروع. أوقفنا الحفظ لحماية ارتباطات المهام.");
+      return false;
+    }
   }
   var startupRecoveryWrite = typeof _startupStopwatchRecoveryWriteDepth === "number"
     && _startupStopwatchRecoveryWriteDepth > 0
