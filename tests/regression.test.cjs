@@ -4207,7 +4207,8 @@ function projectDeleteCrashHarness(seedValues, crashAt = null) {
       darkMode: false,
       themeMode: 'light',
       lastTaskId: 3,
-      lastRecurringDates: {}
+      lastRecurringDates: {},
+      preservedSetting: 'keep'
     },
     STORAGE_KEY: 'main',
     PROJECTS_KEY: 'projects',
