@@ -137,12 +137,21 @@ jobs:
       - name: Diagnose Kotlin artifacts in Android runtime dependency graphs
         working-directory: ./android
         run: |
-          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
-          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
-          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
-          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
-          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain || true
-          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain || true
+          mkdir -p ../kotlin-dependency-reports
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain > ../kotlin-dependency-reports/cordova-androidtest-jdk7.txt 2>&1 || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain > ../kotlin-dependency-reports/cordova-androidtest-jdk8.txt 2>&1 || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain > ../kotlin-dependency-reports/cordova-runtime-jdk7.txt 2>&1 || true
+          ./gradlew :capacitor-cordova-android-plugins:dependencyInsight --configuration debugRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain > ../kotlin-dependency-reports/cordova-runtime-jdk8.txt 2>&1 || true
+          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk7 --console=plain > ../kotlin-dependency-reports/app-androidtest-jdk7.txt 2>&1 || true
+          ./gradlew :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency org.jetbrains.kotlin:kotlin-stdlib-jdk8 --console=plain > ../kotlin-dependency-reports/app-androidtest-jdk8.txt 2>&1 || true
+
+      - name: Upload Kotlin dependency reports
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: kotlin-android-dependency-reports
+          path: kotlin-dependency-reports/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Verify BackupAgent class loading on Android 15
         uses: reactivecircus/android-emulator-runner@v2
