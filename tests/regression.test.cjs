@@ -4547,3 +4547,59 @@ test('TT-DB-004: a valid-JSON notification record with a non-object root is reje
   assert.equal(notificationsPrefSemanticHarness('null').enabled, false);
   assert.equal(notificationsPrefSemanticHarness('[]').enabled, false);
 });
+
+
+function focusSettingsNoticeHarness(raw) {
+  const notices = [];
+  const sandbox = {
+    FOCUS_SETTINGS_KEY: 'focus-settings',
+    DEFAULT_WORK_MIN: 25,
+    DEFAULT_SHORT_MIN: 5,
+    DEFAULT_LONG_MIN: 15,
+    POMODORO_WORK_SEC: 25 * 60,
+    POMODORO_SHORT_BREAK_SEC: 5 * 60,
+    POMODORO_LONG_BREAK_SEC: 15 * 60,
+    _focusSettingsInvalidNoticeShown: false,
+    _trackSecondaryStorageRead: (_key, value) => value,
+    localStorage: { getItem: () => raw },
+    showToast: message => notices.push(message)
+  };
+  vm.runInNewContext(extractFunction('_loadFocusSettings'), sandbox);
+  return { sandbox, notices, load: () => sandbox._loadFocusSettings() };
+}
+
+function notificationsNoticeHarness(raw) {
+  const notices = [];
+  const sandbox = {
+    NOTIFICATIONS_KEY: 'notifications',
+    _notificationsPrefInvalidNoticeShown: false,
+    _trackSecondaryStorageRead: (_key, value) => value,
+    localStorage: { getItem: () => raw },
+    showToast: message => notices.push(message)
+  };
+  vm.runInNewContext(extractFunction('_getNotificationsPref'), sandbox);
+  return { notices, read: () => sandbox._getNotificationsPref() };
+}
+
+test('TT-DB-004: invalid semantic settings notify once, not on every reload or read', () => {
+  const timer = focusSettingsNoticeHarness(JSON.stringify({ workMin: 0 }));
+  assert.equal(timer.load(), false);
+  assert.equal(timer.load(), false);
+  assert.equal(timer.notices.length, 1, 'timer warning is shown once while the bad record remains');
+
+  const notifications = notificationsNoticeHarness(JSON.stringify({ enabled: 'false' }));
+  assert.equal(notifications.read().enabled, false);
+  assert.equal(notifications.read().enabled, false);
+  assert.equal(notifications.notices.length, 1, 'notification warning is shown once while the bad record remains');
+});
+
+test('TT-DB-004: syntactically malformed JSON retains the existing parse-error fallback, separate from semantic validation', () => {
+  const timer = focusSettingsNoticeHarness('{broken');
+  assert.equal(timer.load(), undefined, 'JSON parse failure retains the existing no-op return contract');
+  assert.equal(timer.sandbox.POMODORO_WORK_SEC, 25 * 60);
+  assert.equal(timer.notices.length, 0, 'syntax corruption is not misreported as a semantic field error');
+
+  const notifications = notificationsNoticeHarness('{broken');
+  assert.equal(notifications.read().enabled, true, 'the existing parse-error default remains enabled');
+  assert.equal(notifications.notices.length, 0, 'syntax corruption is not misreported as semantic invalidity');
+});
