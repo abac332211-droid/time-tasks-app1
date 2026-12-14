@@ -4189,3 +4189,233 @@ test('TT-DB-003: every secondary collection save helper reports its checkpoint r
       name + ' must not silently discard a raw checkpoint result');
   }
 });
+
+
+// TT-DB-002: kill the VM at durable commit boundaries so the application's
+// catch/finally compensation cannot run. Re-create the page from persisted
+// bytes before retrying, matching a real process death and cold restart.
+function projectDeleteCrashHarness(seedValues, crashAt = null) {
+  const values = new Map(seedValues);
+  const main = JSON.parse(values.get('main'));
+  const calls = { mainWrites: 0, projectWrites: 0, checkpoints: [], alerts: [], toasts: [] };
+  const sandbox = {
+    tasks: JSON.parse(JSON.stringify(main.tasks)),
+    STORAGE_KEY: 'main',
+    PROJECTS_KEY: 'projects',
+    VALID_PROJECT_STATUS: ['active', 'completed', 'paused'],
+    _editingProjectId: null,
+    storageRecoveryRequired: false,
+    _rollingRecoveryCheckpointHold: 0,
+    _isTaskWriteBlocked: () => false,
+    _isFocusCommitBlocked: () => false,
+    _storageWriteAllowed: () => true,
+    _loadProjects() {
+      const raw = values.get('projects');
+      return raw === null || raw === undefined ? [] : JSON.parse(raw);
+    },
+    _acquireRollingRecoveryCheckpointHold(enabled) {
+      if (enabled) sandbox._rollingRecoveryCheckpointHold++;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (enabled) sandbox._rollingRecoveryCheckpointHold = Math.max(
+          0, sandbox._rollingRecoveryCheckpointHold - 1
+        );
+      };
+    },
+    _completeRollingRecoveryCheckpoint(reason) {
+      if (sandbox._rollingRecoveryCheckpointHold > 0) return true;
+      calls.checkpoints.push({
+        reason,
+        main: values.get('main'),
+        projects: values.get('projects')
+      });
+      return true;
+    },
+    _restoreStorageValueIfUnchanged(key, expected, previous) {
+      if (values.get(key) !== expected) return false;
+      if (previous === null) values.delete(key);
+      else values.set(key, previous);
+      return values.get(key) === previous;
+    },
+    localStorage: {
+      getItem(key) { return values.has(key) ? values.get(key) : null; },
+      setItem(key, value) { values.set(key, String(value)); },
+      removeItem(key) { values.delete(key); }
+    },
+    showConfirmModal(_title, _message, accept) { accept(); },
+    showToast(message) { calls.toasts.push(message); },
+    showAlertModal(...args) { calls.alerts.push(args); },
+    saveData() {
+      calls.mainWrites++;
+      if (crashAt === 'before-main-commit') {
+        while (true) {} // vm timeout models abrupt process death before persistence.
+      }
+      const currentMain = JSON.parse(values.get('main'));
+      currentMain.tasks = JSON.parse(JSON.stringify(sandbox.tasks));
+      values.set('main', JSON.stringify(currentMain));
+      if (crashAt === 'after-main-commit') {
+        while (true) {} // durable task detach; project collection remains untouched.
+      }
+      return true;
+    },
+    _saveProjects(nextProjects) {
+      calls.projectWrites++;
+      values.set('projects', JSON.stringify(nextProjects));
+      if (crashAt === 'after-project-commit') {
+        while (true) {} // durable project deletion; return/read-back has not completed.
+      }
+      sandbox._completeRollingRecoveryCheckpoint('projects-save');
+      return true;
+    },
+    _setMainStorageBaseline() {},
+    _invalidateProjectsCache() {},
+    renderProjects() {},
+    renderTasks() {},
+    _renderProjectSelect() {},
+    cancelProjectEdit() {},
+    console: { error() {}, warn() {}, log() {} }
+  };
+  return { sandbox, values, calls };
+}
+
+function runProjectDeleteInVm(harness) {
+  return vm.runInNewContext(
+    extractFunction('deleteProject') + '\ndeleteProject(5);',
+    harness.sandbox,
+    { timeout: 60 }
+  );
+}
+
+function projectDeleteSeed() {
+  const tasks = [
+    {
+      id: 1, name: 'مهمة مرتبطة أولى', projectId: 5, status: 'pending',
+      actual: null, creditRevision: 7, nested: { retained: true }
+    },
+    {
+      id: 2, name: 'مهمة مرتبطة ثانية', projectId: 5, status: 'completed',
+      actual: 125, labels: ['مهم', 'مؤجل']
+    },
+    {
+      id: 3, name: 'مهمة مشروع آخر', projectId: 8, status: 'pending',
+      actual: 33, customField: { retained: 'yes' }
+    }
+  ];
+  return new Map([
+    ['main', JSON.stringify({
+      schemaVersion: 2,
+      settings: { lastTaskId: 3, preservedSetting: 'keep' },
+      tasks,
+      dailyLogs: [{ date: '2026-12-14', note: 'keep-history' }]
+    })],
+    ['projects', JSON.stringify([
+      { id: 5, name: 'المشروع المستهدف', description: 'لا تفقد المهام' },
+      { id: 8, name: 'مشروع آخر', description: 'يبقى كما هو' }
+    ])]
+  ]);
+}
+
+test('TT-DB-002: process death before the main commit leaves both stores unchanged and retry completes deletion', () => {
+  const initial = projectDeleteSeed();
+  const harness = projectDeleteCrashHarness(initial, 'before-main-commit');
+
+  assert.throws(
+    () => runProjectDeleteInVm(harness),
+    { code: 'ERR_SCRIPT_EXECUTION_TIMEOUT' },
+    'the VM is terminated before saveData can persist the detached tasks'
+  );
+  assert.equal(harness.values.get('main'), initial.get('main'));
+  assert.equal(harness.values.get('projects'), initial.get('projects'));
+  assert.equal(harness.calls.mainWrites, 1);
+  assert.equal(harness.calls.projectWrites, 0);
+
+  const restarted = projectDeleteCrashHarness(harness.values);
+  runProjectDeleteInVm(restarted);
+
+  const recoveredMain = JSON.parse(restarted.values.get('main'));
+  const recoveredProjects = JSON.parse(restarted.values.get('projects'));
+  assert.equal(restarted.calls.mainWrites, 1);
+  assert.equal(restarted.calls.projectWrites, 1);
+  assert.deepEqual(recoveredMain.tasks.map(task => task.id), [1, 2, 3]);
+  assert.deepEqual(recoveredMain.tasks.map(task => task.projectId), [null, null, 8]);
+  assert.equal(recoveredMain.tasks[0].actual, null);
+  assert.equal(recoveredMain.tasks[0].creditRevision, 7);
+  assert.deepEqual(recoveredMain.tasks[0].nested, { retained: true });
+  assert.deepEqual(recoveredMain.tasks[1].labels, ['مهم', 'مؤجل']);
+  assert.deepEqual(recoveredMain.tasks[2].customField, { retained: 'yes' });
+  assert.equal(recoveredMain.settings.preservedSetting, 'keep');
+  assert.equal(recoveredMain.dailyLogs[0].note, 'keep-history');
+  assert.deepEqual(recoveredProjects.map(project => project.id), [8]);
+  assert.equal(restarted.calls.checkpoints.at(-1).reason, 'project-delete');
+});
+
+test('TT-DB-002: process death after the main commit leaves a recoverable split state and retry removes only the orphan project', () => {
+  const initial = projectDeleteSeed();
+  const harness = projectDeleteCrashHarness(initial, 'after-main-commit');
+
+  assert.throws(
+    () => runProjectDeleteInVm(harness),
+    { code: 'ERR_SCRIPT_EXECUTION_TIMEOUT' },
+    'the VM is terminated after the main task record is durably detached'
+  );
+  const interruptedMain = JSON.parse(harness.values.get('main'));
+  const interruptedProjects = JSON.parse(harness.values.get('projects'));
+  assert.deepEqual(interruptedMain.tasks.map(task => task.projectId), [null, null, 8]);
+  assert.deepEqual(interruptedMain.tasks.map(task => task.id), [1, 2, 3]);
+  assert.deepEqual(interruptedProjects.map(project => project.id), [5, 8],
+    'the project collection remains at its pre-transaction value after the crash');
+  assert.equal(harness.calls.mainWrites, 1);
+  assert.equal(harness.calls.projectWrites, 0);
+
+  const restarted = projectDeleteCrashHarness(harness.values);
+  runProjectDeleteInVm(restarted);
+
+  const recoveredMain = JSON.parse(restarted.values.get('main'));
+  const recoveredProjects = JSON.parse(restarted.values.get('projects'));
+  assert.equal(restarted.calls.mainWrites, 0,
+    'retry must not re-save or duplicate tasks that were already detached');
+  assert.equal(restarted.calls.projectWrites, 1);
+  assert.deepEqual(recoveredMain.tasks, interruptedMain.tasks,
+    'all task records and their non-project fields remain byte-semantically equivalent');
+  assert.deepEqual(recoveredProjects.map(project => project.id), [8]);
+  assert.equal(restarted.calls.checkpoints.at(-1).reason, 'projects-save',
+    'the retry persists a consistent checkpoint through the project save helper');
+
+  const beforeNoOpRetry = Array.from(restarted.values.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  const noOpRetry = projectDeleteCrashHarness(restarted.values);
+  runProjectDeleteInVm(noOpRetry);
+  assert.deepEqual(
+    Array.from(noOpRetry.values.entries()).sort((a, b) => a[0].localeCompare(b[0])),
+    beforeNoOpRetry,
+    'another retry after completion is a no-op'
+  );
+  assert.equal(noOpRetry.calls.mainWrites, 0);
+  assert.equal(noOpRetry.calls.projectWrites, 0);
+});
+
+test('TT-DB-002: process death after the project write leaves the final state durable and retry remains a no-op', () => {
+  const initial = projectDeleteSeed();
+  const harness = projectDeleteCrashHarness(initial, 'after-project-commit');
+
+  assert.throws(
+    () => runProjectDeleteInVm(harness),
+    { code: 'ERR_SCRIPT_EXECUTION_TIMEOUT' },
+    'the VM is terminated after the project collection write but before completion'
+  );
+  const committedMain = JSON.parse(harness.values.get('main'));
+  const committedProjects = JSON.parse(harness.values.get('projects'));
+  assert.deepEqual(committedMain.tasks.map(task => task.projectId), [null, null, 8]);
+  assert.deepEqual(committedMain.tasks.map(task => task.id), [1, 2, 3]);
+  assert.deepEqual(committedProjects.map(project => project.id), [8]);
+  assert.equal(harness.calls.mainWrites, 1);
+  assert.equal(harness.calls.projectWrites, 1);
+
+  const restarted = projectDeleteCrashHarness(harness.values);
+  runProjectDeleteInVm(restarted);
+  assert.equal(restarted.calls.mainWrites, 0);
+  assert.equal(restarted.calls.projectWrites, 0);
+  assert.equal(restarted.values.get('main'), harness.values.get('main'));
+  assert.equal(restarted.values.get('projects'), harness.values.get('projects'));
+});
