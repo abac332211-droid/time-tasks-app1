@@ -1698,45 +1698,51 @@ test('cold reload keeps the pre-journal Stopwatch checkpoint explicitly saveable
 });
 
 
-test('TT-DB-003: completed focus-commit recovery reports optional and critical checkpoint failures', () => {
-  for (const failure of [
-    { kind: 'backup_write_failed', optional: true },
-    { kind: 'snapshot_read_failed', optional: false }
-  ]) {
-    const journal = validPendingFocusCommit();
-    const state = {
-      journal: JSON.parse(JSON.stringify(journal)),
-      durableProjection: JSON.parse(JSON.stringify(journal.timerBefore)),
-      expectedTimerAfter: JSON.parse(JSON.stringify(journal.timerAfter)),
-      creditApplied: false,
-      sessionApplied: false,
-      creditWrites: 0,
-      sessionWrites: 0,
-      backupCalls: 0,
-      backupResult: false,
-      backupFailure: failure.kind,
-      toasts: [],
-      alerts: [],
-      failAt: null,
-      didFail: false
-    };
-    const app = recoveryHarness(state);
 
-    assert.equal(app._recoverPendingFocusCommitLocked(), true,
-      'the verified focus transaction remains committed after ' + failure.kind);
-    assert.equal(state.journal, null);
-    assert.equal(state.creditWrites, 1);
-    assert.equal(state.sessionWrites, 1);
-    assert.equal(state.backupCalls, 1);
-    if (failure.optional) {
-      assert.equal(app.storageRecoveryRequired, false);
-      assert.equal(state.toasts.length, 1);
-      assert.equal(state.alerts.length, 0);
-    } else {
-      assert.equal(app.storageRecoveryRequired, true,
-        'critical checkpoint failure must block subsequent writes');
-      assert.equal(state.alerts.length, 1);
-      assert.equal(state.toasts.length, 0);
-    }
-  }
+function createCompletedFocusCommitCheckpointFailure(failureKind) {
+  const journal = validPendingFocusCommit();
+  const state = {
+    journal: JSON.parse(JSON.stringify(journal)),
+    durableProjection: JSON.parse(JSON.stringify(journal.timerBefore)),
+    expectedTimerAfter: JSON.parse(JSON.stringify(journal.timerAfter)),
+    creditApplied: false,
+    sessionApplied: false,
+    creditWrites: 0,
+    sessionWrites: 0,
+    backupCalls: 0,
+    backupResult: false,
+    backupFailure: failureKind,
+    toasts: [],
+    alerts: [],
+    failAt: null,
+    didFail: false
+  };
+  const app = recoveryHarness(state);
+  return { app, state, journal };
+}
+
+test('TT-DB-003: completed focus-commit recovery reports optional checkpoint failure', () => {
+  const { app, state } = createCompletedFocusCommitCheckpointFailure('backup_write_failed');
+  assert.equal(app._recoverPendingFocusCommitLocked(), true,
+    'the verified focus transaction remains committed');
+  assert.equal(state.journal, null);
+  assert.equal(state.creditWrites, 1);
+  assert.equal(state.sessionWrites, 1);
+  assert.equal(state.backupCalls, 1);
+  assert.equal(app.storageRecoveryRequired, false);
+  assert.equal(state.toasts.length, 1);
+  assert.equal(state.alerts.length, 0);
+});
+
+test('TT-DB-003: completed focus-commit recovery blocks later writes after a critical checkpoint failure', () => {
+  const { app, state } = createCompletedFocusCommitCheckpointFailure('snapshot_read_failed');
+  assert.equal(app._recoverPendingFocusCommitLocked(), true,
+    'the already-verified focus commit remains committed');
+  assert.equal(state.journal, null);
+  assert.equal(state.creditWrites, 1);
+  assert.equal(state.sessionWrites, 1);
+  assert.equal(state.backupCalls, 1);
+  assert.equal(app.storageRecoveryRequired, true);
+  assert.equal(state.alerts.length, 1);
+  assert.equal(state.toasts.length, 0);
 });
