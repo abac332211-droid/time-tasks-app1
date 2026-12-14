@@ -17643,6 +17643,7 @@ function deleteProject(id) {
         var verifiedMainRaw = localStorage.getItem(STORAGE_KEY);
         var verifiedMain = verifiedMainRaw === null ? null : JSON.parse(verifiedMainRaw);
         if (!verifiedMain || !validateV2(verifiedMain)
+            || JSON.stringify(verifiedMain.tasks) !== JSON.stringify(tasks)
             || verifiedMain.tasks.some(function(item) {
               return item && item.projectId === id;
             })) {
