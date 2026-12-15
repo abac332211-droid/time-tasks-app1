@@ -3415,7 +3415,7 @@ test('checklist draft stays isolated from persisted tasks until modal save', {
       openChecklistModal(7061);
       const input = document.getElementById('checklistAddInput');
       input.value = 'draft item';
-      _checklistAdd();
+      return _checklistAdd();
     });
 
     const draftState = await page.evaluate(() => ({

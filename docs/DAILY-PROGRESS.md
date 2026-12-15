@@ -1790,3 +1790,29 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 
 ### الخطوة التالية
 إعادة تشغيل وفحص Verify وBuild APK وDependency Audit على رأس هذا التصحيح. إذا نجح البناء، تنتقل الأولوية إلى معالجة تبعيات التدقيق الأمني بتحديثات متوافقة واختبارات بناء، لا بترقية رئيسية تخمينية.
+
+
+---
+
+## تثبيت إصلاح تدقيق التبعيات على مرشح منفصل — 15 ديسمبر 2026
+
+### التبعيات والأمن
+
+- نقطة الأساس `16820a244642a5cc184c45f0973c34be6910da5a` كانت تفشل في `npm audit` بسبب ثغرات في شجرة أدوات التطوير.
+- جرى إبقاء Capacitor على major 6 مع نطاق patch `^6.2.4`، واستخدام overrides لـ `cross-spawn 7.1.1` و`glob 15.0.3` و`minimatch 11.0.12` و`tar 8.1.8`، مع الإبقاء على `rimraf 4.4.1` لتوافق الواجهة مع Capacitor CLI 6.
+- تشغيل التدقيق على PR probe [49577653549](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49577653549) نجح؛ artifact تقرير `npm-audit-392b87` يحتوي إجمالي **0 vulnerabilities**: info 0، low 0، moderate 0، high 0، critical 0.
+- فحص API في بيئة CI الفعلية نجح على النسخ نفسها، وأكد CLI/Android/Core `6.2.4` وواجهات `rimraf.sync` و`glob.glob/globSync` و`tar.extract` و`cross-spawn.sync`.
+- أُخذ ملف القفل الناتج من التشغيل نفسه، والتحقق من lockfileVersion 3 ومطابقة dependencies وdevDependencies للجذر في `package.json`.
+
+### اختبارات الانحدار
+
+- أضيف تحقق دائم من واجهات الأدوات أعلاه في `tests/regression.test.cjs`.
+- إصلاح مزامنة اختبار `checklist draft stays isolated from persisted tasks until modal save`: الاختبار يعيد Promise من `_checklistAdd()` إلى Playwright، حتى ينتظر اكتمال الحصول على Web Lock والتغيير في الذاكرة قبل التحقق. لا يتغير منطق التطبيق.
+- أعيدت workflows إلى نسخ فرع الاستقرار الأصلية؛ حُذفت كل خطوات توليد القفل المؤقتة من CI. التشغيل التالي سيختبر الملف الملتزم به مباشرة عبر `npm ci`.
+
+### الحدود
+
+- PR #84 مسودة اختبار مستقلة وغير مدمجة؛ لم يُنقل التحديث إلى فرع الاستقرار بعد.
+- يلزم نجاح Verify وBuild وAudit على commit نهائي يتضمن القفل والاختبارات.
+- ما تزال اختبارات الجهاز وBackup/Restore الفعلية وRelease الموقّع والمراجعة المستقلة APPROVED بوابات مفتوحة.
+- لم يتغير إصدار التطبيق 2.9.0، ولم تُستخدم أسرار التوقيع، ولم يحدث دمج أو نشر أو تعديل على `main`.
