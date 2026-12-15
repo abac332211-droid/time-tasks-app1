@@ -45,7 +45,7 @@ jobs:
           package-manager-cache: false
 
       - name: Regenerate lockfile for isolated dependency probe
-        if: github.ref_name == 'codex/v2.9.1-audit-probe'
+        if: github.head_ref == 'codex/v2.9.1-audit-probe' || github.ref_name == 'codex/v2.9.1-audit-probe'
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install exact lockfile dependency tree
