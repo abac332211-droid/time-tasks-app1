@@ -41,6 +41,16 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
+test('all native local-notification scheduling sites explicitly opt out of exact alarms', () => {
+  for (const name of ['_scheduleFocusPhaseNotification', '_syncTaskNotification', '_sendCapacitorNotification']) {
+    const source = extractFunction(name);
+    const scheduleCalls = (source.match(/\bLN\.schedule\s*\(/g) || []).length;
+    const inexactFlags = (source.match(/\bisExactNotification\s*:\s*false/g) || []).length;
+    assert.ok(scheduleCalls > 0, name + ' contains a native scheduling call');
+    assert.equal(inexactFlags, scheduleCalls, name + ' explicitly marks every notification as inexact');
+  }
+});
+
 function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0 } = {}) {
   const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0 };
   let currentPending = pending.map((item) => ({ ...item }));
@@ -152,6 +162,7 @@ test('startup reconciliation schedules pending tasks and removes stale task remi
   assert.deepEqual(harness.calls.schedule.map((item) => item.id), [fns._taskNotificationId(task.id)]);
   assert.equal(harness.calls.schedule[0].title, 'تذكير بمهمة');
   assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
   const cancelled = harness.calls.cancel.flat();
   assert.ok(cancelled.includes(999));
   assert.ok(cancelled.includes(fns._taskNotificationId(task.id)));
@@ -302,7 +313,7 @@ test('queued task reminder updates and cancellations run sequentially', async ()
   assert.deepEqual(harness.pending(), []);
 });
 
-test('failed Capacitor 6 pending-notification cancellation restores the prior enabled preference', async () => {
+test('failed native pending-notification cancellation restores the prior enabled preference', async () => {
   const harness = makeNotificationHarness({
     enabled: true,
     failCancelAll: true,
@@ -375,6 +386,7 @@ test('startup reconciliation replaces a pending reminder when task title or due 
   assert.equal(harness.calls.cancel[0][0], id);
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].body, task.name);
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
   assert.equal(new Date(harness.calls.schedule[0].schedule.at).getTime(), at.getTime());
 });
 
@@ -399,6 +411,8 @@ test('failed replacement restores the previous reminder instead of leaving no re
   assert.equal(await fns._syncAllTaskNotifications(), false);
   assert.equal(harness.calls.cancel.length, 1);
   assert.equal(harness.calls.schedule.length, 2, 'new schedule attempt followed by previous reminder restoration');
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
+  assert.equal(harness.calls.schedule[1].isExactNotification, false);
   assert.equal(harness.pending().length, 1);
   assert.equal(harness.pending()[0].body, 'العنوان السابق');
   assert.equal(new Date(harness.pending()[0].schedule.at).getTime(), new Date(previous.schedule.at).getTime());
@@ -522,6 +536,7 @@ test('legacy pending reminders are upgraded to allow delivery during device idle
   assert.equal(harness.calls.cancel[0][0], id);
   assert.equal(harness.calls.schedule.length, 1);
   assert.equal(harness.calls.schedule[0].schedule.allowWhileIdle, true);
+  assert.equal(harness.calls.schedule[0].isExactNotification, false);
   assert.equal(harness.calls.schedule[0].extra.deliveryMode, 'allowWhileIdle');
   assert.equal(harness.pending()[0].extra.deliveryMode, 'allowWhileIdle');
 });
@@ -634,12 +649,13 @@ test('focus phase notification is scheduled ahead with system sound defaults and
   assert.equal(await fns._scheduleFocusPhaseNotification(), true);
   assert.equal(calls.scheduled.id, 2000000000);
   assert.equal(calls.scheduled.schedule.allowWhileIdle, true);
+  assert.equal(calls.scheduled.isExactNotification, false);
   assert.ok(new Date(calls.scheduled.schedule.at).getTime() > Date.now());
   assert.equal(Object.prototype.hasOwnProperty.call(calls.scheduled, 'sound'), false);
   assert.equal(calls.scheduled.extra.kind, 'focus-transition');
 });
 
-test('focus phase notification cancellation uses Capacitor 6 getPending and cancel APIs', async () => {
+test('focus phase notification cancellation uses getPending and cancel APIs', async () => {
   const calls = [];
   const context = {
     console,

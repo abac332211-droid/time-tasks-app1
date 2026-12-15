@@ -670,7 +670,7 @@ def configure(root: Path) -> None:
         raise ValueError("Generated Android platform files are missing; add the Capacitor Android platform first.")
 
     gradle = gradle_path.read_text(encoding="utf-8")
-    namespaces = re.findall(r'(?m)^\s*namespace\s+["\']([^"\']+)["\']', gradle)
+    namespaces = re.findall(r'(?m)^\s*namespace\s*=?\s*["\']([^"\']+)["\']', gradle)
     if len(namespaces) != 1:
         raise ValueError(f"Expected exactly one Android namespace; found {len(namespaces)}")
     package = namespaces[0]
@@ -734,6 +734,41 @@ def configure(root: Path) -> None:
     manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
     if not manifest_root:
         raise ValueError("Could not find the Android manifest root")
+
+    # Capacitor Local Notifications 8.3.1 declares exact-alarm access in its
+    # library manifest. TimeTasks intentionally uses inexact reminders.
+    root_tag = manifest_root.group(0)
+    if not re.search(r"\bxmlns:tools\s*=", root_tag):
+        expanded_root = root_tag[:-1] + ' xmlns:tools="http://schemas.android.com/tools">'
+        manifest = manifest[:manifest_root.start()] + expanded_root + manifest[manifest_root.end():]
+
+    # Recalculate the root match after any namespace expansion so that later
+    # permission insertions use the correct end offset.
+    manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
+    if not manifest_root:
+        raise ValueError("Could not find the Android manifest root")
+
+    exact_alarm_permissions = (
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+    )
+    for permission in exact_alarm_permissions:
+        permission_element = re.compile(
+            r'(?m)^[ \t]*<uses-permission\b(?=[^>]*\bandroid:name="'
+            + re.escape(permission)
+            + r'")[^>]*/>[ \t]*\n?'
+        )
+        manifest = permission_element.sub("", manifest)
+
+    application_tag = re.search(r"<application\b", manifest)
+    if not application_tag:
+        raise ValueError("Could not find the Android application element")
+    removal_rules = "".join(
+        f'    <uses-permission android:name="{permission}" tools:node="remove" />\n'
+        for permission in exact_alarm_permissions
+    )
+    manifest = manifest[:application_tag.start()] + removal_rules + manifest[application_tag.start():]
+
     permissions = [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",

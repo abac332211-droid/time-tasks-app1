@@ -14,7 +14,7 @@ function fixture(t) {
   const src = path.join(app, 'src', 'main');
   const java = path.join(src, 'java', 'com', 'abac332211', 'timetasks');
   fs.mkdirSync(java, { recursive: true });
-  fs.writeFileSync(path.join(app, 'build.gradle'), 'android {\n namespace "com.abac332211.timetasks"\n}\n');
+  fs.writeFileSync(path.join(app, 'build.gradle'), 'android {\n namespace = "com.abac332211.timetasks"\n}\n');
   fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
     + '<application><activity android:name=".MainActivity" /></application>\n</manifest>\n');
@@ -86,8 +86,32 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_SPECIAL_USE/);
   assert.match(manifest, /android:foregroundServiceType="specialUse"/);
   assert.match(manifest, /PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
+  assert.match(manifest, /xmlns:tools="http:\/\/schemas.android.com\/tools"/);
+  assert.match(manifest, /android:name="android\.permission\.SCHEDULE_EXACT_ALARM" tools:node="remove"/);
+  assert.match(manifest, /android:name="android\.permission\.USE_EXACT_ALARM" tools:node="remove"/);
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(manifest, /android:name="\.StopwatchNotificationActionReceiver"[^>]*android:exported="false"/);
+});
+
+test('suppresses plugin exact-alarm permissions in the merged app manifest', (t) => {
+  const f = fixture(t);
+  const manifestPath = path.join(f.src, 'AndroidManifest.xml');
+  let manifest = fs.readFileSync(manifestPath, 'utf8');
+  manifest = manifest.replace('<application>', [
+    '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+    '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />',
+    '<application>'
+  ].join('\n'));
+  fs.writeFileSync(manifestPath, manifest);
+
+  const result = run(f.root);
+  assert.equal(result.status, 0, result.stderr);
+  manifest = fs.readFileSync(manifestPath, 'utf8');
+  for (const permission of ['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM']) {
+    const entries = manifest.split('\n').filter((line) => line.includes('android.permission.' + permission));
+    assert.equal(entries.length, 1, permission + ' has one manifest-merger directive');
+    assert.match(entries[0], /tools:node="remove"/);
+  }
 });
 
 test('configuration is idempotent', (t) => {
