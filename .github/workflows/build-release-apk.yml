@@ -177,6 +177,12 @@ jobs:
           PERMISSIONS="$("$AAPT" dump permissions "$APK")"
           printf '%s\n' "$PERMISSIONS"
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
+          for permission in "android.permission.SCHEDULE_EXACT_ALARM" "android.permission.USE_EXACT_ALARM"; do
+            if grep -Fq "$permission" <<< "$PERMISSIONS"; then
+              echo "::error::$permission must stay out of the merged manifest; TimeTasks uses inexact notifications."
+              exit 1
+            fi
+          done
           grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
           grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
           sha256sum "$APK" | tee "$APK.sha256"
