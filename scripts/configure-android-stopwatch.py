@@ -761,7 +761,7 @@ def configure(root: Path) -> None:
         f'    <uses-permission android:name="{permission}" tools:node="remove" />\n'
         for permission in exact_alarm_permissions
     )
-    manifest = manifest[:application_tag.start()] + removal_rules + manifest[application_tag.start()]
+    manifest = manifest[:application_tag.start()] + removal_rules + manifest[application_tag.start():]
 
     permissions = [
         "android.permission.FOREGROUND_SERVICE",
