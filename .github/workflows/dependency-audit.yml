@@ -62,7 +62,7 @@ jobs:
           const tar = require('tar');
           const crossSpawn = require('cross-spawn');
           console.log('Capacitor CLI version:', cli.version);
-          assert.match(cli.version, /^6\\./, 'Capacitor CLI must remain on major 6');
+          assert.match(cli.version, /^6\./, 'Capacitor CLI must remain on major 6');
           assert.equal(typeof rimraf.sync, 'function', 'Capacitor 6 requires rimraf.sync');
           assert.equal(typeof glob.glob, 'function', 'rimraf 4 requires glob.glob');
           assert.equal(typeof glob.globSync, 'function', 'rimraf 4 requires glob.globSync');
