@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/v2.9.1-stability
+      - codex/v2.9.1-audit-probe
   pull_request:
     branches:
       - main
@@ -43,8 +44,12 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
+      - name: Regenerate lockfile for isolated dependency probe
+        if: github.ref_name == 'codex/v2.9.1-audit-probe'
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install exact lockfile dependency tree
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Generate npm audit JSON
         id: audit
@@ -63,7 +68,9 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: npm-audit-${{ github.sha }}
-          path: npm-audit.json
+          path: |
+            npm-audit.json
+            package-lock.json
           if-no-files-found: error
           retention-days: 30
 
