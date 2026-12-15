@@ -35,7 +35,7 @@ function xml(file) {
     '    return {"tag": x.tag, "attrs": x.attrib, "children": [node(y) for y in x]}',
     'root = E.parse(sys.argv[1]).getroot()',
     'print(json.dumps(node(root)))',
-  ].join('\\n');
+  ].join('\n');
   const result = spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
