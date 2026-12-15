@@ -13,28 +13,23 @@ import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-ANDROID_NS = "http://schemas.android.com/apk/res/android"
-ET.register_namespace("android", ANDROID_NS)
 BACKUP_PATH = "timetasks/cloud-backup-v1.json"
 DOMAINS = (
     "root", "file", "database", "sharedpref", "external",
     "device_root", "device_file", "device_database", "device_sharedpref",
 )
 
-def tag(name: str) -> str:
-    return f"{{{ANDROID_NS}}}{name}"
-
 def deny_all(parent: ET.Element) -> None:
     for domain in DOMAINS:
-        ET.SubElement(parent, "exclude", {tag("domain"): domain, tag("path"): "."})
+        ET.SubElement(parent, "exclude", {"domain": domain, "path": "."})
 
 def build_legacy_rules(encrypted_cloud_only: bool) -> str:
     root = ET.Element("full-backup-content")
     if encrypted_cloud_only:
         ET.SubElement(root, "include", {
-            tag("domain"): "file",
-            tag("path"): BACKUP_PATH,
-            tag("requireFlags"): "clientSideEncryption",
+            "domain": "file",
+            "path": BACKUP_PATH,
+            "requireFlags": "clientSideEncryption",
         })
     else:
         deny_all(root)
@@ -42,8 +37,8 @@ def build_legacy_rules(encrypted_cloud_only: bool) -> str:
 
 def build_extraction_rules() -> str:
     root = ET.Element("data-extraction-rules")
-    cloud = ET.SubElement(root, "cloud-backup", {tag("disableIfNoEncryptionCapabilities"): "true"})
-    ET.SubElement(cloud, "include", {tag("domain"): "file", tag("path"): BACKUP_PATH})
+    cloud = ET.SubElement(root, "cloud-backup", {"disableIfNoEncryptionCapabilities": "true"})
+    ET.SubElement(cloud, "include", {"domain": "file", "path": BACKUP_PATH})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
     cross = ET.SubElement(root, "cross-platform-transfer", {"platform": "ios"})

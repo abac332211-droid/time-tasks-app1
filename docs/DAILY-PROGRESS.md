@@ -1757,3 +1757,36 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - عند مراجعة diff للالتزام `bf2c08c37ddbf408705396f24136d5c995550942` ظهر أن فاصل الأسطر في `Array.join` وصل بتهريب مزدوج، فلم يكن مصدر الاختبار على GitHub مطابقًا للنسخة المحلية التي اجتازت 3/3.
 - صُحح سطر `join` ليولّد أسطر Python فعلية، مع بقاء التعديل ضمن اختبار محلّل XML فقط. لم تتغير سياسة النسخ الاحتياطي أو ملفات التطبيق.
 - نتيجة 3/3 تخص النسخة المحلية ذات فاصل الأسطر الصحيح؛ يلزم إعادة التحقق بعد قراءة النسخة المصححة من الفرع. لا توجد تشغيلات Actions جديدة مرتبطة حتى الآن بالالتزام السابق.
+
+
+---
+
+## إغلاق بوابة بناء Android — تصحيح صياغة قواعد النسخ الاحتياطي — 15 ديسمبر 2026
+
+### ما تم فحصه
+- رأس الفرع قبل التعديل: `f716ea230eebeba2195578796d7104724de80b70`.
+- Verify على هذا الرأس ناجح (run [49544064936](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49544064936)).
+- Build APK فشل في `:app:processDebugResources` بسبب AAPT: السمات `android:domain` و`android:disableIfNoEncryptionCapabilities` غير معروفة (run [49544064888](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49544064888)).
+- فحص سكربت التوليد كشف أنه يضع سمات ملفات قواعد Android بصيغة namespace `android:`، بينما قواعد Auto Backup وData Extraction تستخدم أسماء السمات غير المؤهلة `domain` و`path` و`requireFlags` و`disableIfNoEncryptionCapabilities`. بادئة android تبقى في خصائص AndroidManifest فقط.
+
+### الخطوة الوحيدة المنفذة
+تصحيح توليد سمات XML لتكون غير مؤهلة كما يتطلب مخطط Android، وتحديث اختبار الانحدار لقراءة السمات بصيغتها الصحيحة. لا تتغير سياسة السماح/المنع أو المسارات أو حدود API، ولا يُفعّل نسخ بيانات المستخدم على نطاق أوسع.
+
+### الملفات المتغيرة
+- `scripts/configure-android-backup-policy.py`
+- `tests/android-backup-policy.test.cjs`
+- `docs/DAILY-PROGRESS.md`
+
+### التحقق والنتائج
+- نجاح Verify على الرأس السابق: جميع اختبارات الانحدار نجحت.
+- فشل Build السابق كان في ربط الموارد لا في Gradle compilation أو الاختبارات؛ سبب AAPT موثق أعلاه.
+- Dependency Audit ما زال فاشلاً على الرأس السابق؛ artifact [npm-audit-f716ea](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49544064848) يتضمن ثغرات critical/high في `tar` و`cross-spawn`، وملاحظات moderate في `glob` و`minimatch`. لا يُنفذ تحديث رئيسي لـ`@capacitor/cli` تلقائيًا.
+- يلزم تشغيل CI على commit الجديد قبل إعلان إغلاق بوابة البناء.
+
+### العوائق والبوابات البشرية
+- لا تزال مراجعة مستقلة APPROVED غير متوفرة.
+- لا يوجد تحقق Android فعلي أو Backup/Restore round-trip موثق.
+- لم يتغير الإصدار، ولم تُستخدم مفاتيح/أسرار، ولم يُدمج PR أو يُعدّل main.
+
+### الخطوة التالية
+إعادة تشغيل وفحص Verify وBuild APK وDependency Audit على رأس هذا التصحيح. إذا نجح البناء، تنتقل الأولوية إلى معالجة تبعيات التدقيق الأمني بتحديثات متوافقة واختبارات بناء، لا بترقية رئيسية تخمينية.
