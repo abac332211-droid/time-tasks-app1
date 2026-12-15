@@ -742,6 +742,12 @@ def configure(root: Path) -> None:
         expanded_root = root_tag[:-1] + ' xmlns:tools="http://schemas.android.com/tools">'
         manifest = manifest[:manifest_root.start()] + expanded_root + manifest[manifest_root.end():]
 
+    # Recalculate the root match after any namespace expansion so that later
+    # permission insertions use the correct end offset.
+    manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
+    if not manifest_root:
+        raise ValueError("Could not find the Android manifest root")
+
     exact_alarm_permissions = (
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",
