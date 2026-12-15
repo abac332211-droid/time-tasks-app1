@@ -1,0 +1,102 @@
+name: Dependency lock resolution probe
+
+on:
+  push:
+    branches:
+      - codex/v2.9.1-audit-probe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-lock-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolve-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify checked-out source SHA
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Verified source SHA: $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Resolve exact dependency lock without lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install resolved dependency tree
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Verify Capacitor 6 dependency API compatibility
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const cli = JSON.parse(fs.readFileSync('node_modules/@capacitor/cli/package.json', 'utf8'));
+          const rimraf = require('rimraf');
+          const glob = require('glob');
+          const tar = require('tar');
+          const crossSpawn = require('cross-spawn');
+          assert.match(cli.version, /^6\\./, 'Capacitor CLI must remain on major 6');
+          assert.equal(typeof rimraf.sync, 'function', 'Capacitor 6 requires rimraf.sync');
+          assert.equal(typeof glob.glob, 'function', 'rimraf 4 requires glob.glob');
+          assert.equal(typeof glob.globSync, 'function', 'rimraf 4 requires glob.globSync');
+          assert.equal(typeof tar.extract, 'function', 'Capacitor 6 template extraction requires tar.extract');
+          assert.equal(typeof crossSpawn.sync, 'function', 'cross-spawn sync API must remain available');
+          console.log(JSON.stringify({
+            capacitorCli: cli.version,
+            rimraf: JSON.parse(fs.readFileSync('node_modules/rimraf/package.json', 'utf8')).version,
+            glob: JSON.parse(fs.readFileSync('node_modules/glob/package.json', 'utf8')).version,
+            minimatch: JSON.parse(fs.readFileSync('node_modules/minimatch/package.json', 'utf8')).version,
+            tar: JSON.parse(fs.readFileSync('node_modules/tar/package.json', 'utf8')).version,
+            crossSpawn: JSON.parse(fs.readFileSync('node_modules/cross-spawn/package.json', 'utf8')).version
+          }, null, 2));
+          NODE
+
+      - name: Generate npm audit JSON
+        id: audit
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          AUDIT_EXIT=$?
+          set -e
+          test -s npm-audit.json
+          echo "audit_exit=$AUDIT_EXIT" >> "$GITHUB_OUTPUT"
+          echo "npm audit exit code: $AUDIT_EXIT"
+          node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities ?? {}, null, 2));"
+
+      - name: Upload resolved lock and audit report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dependency-lock-probe-${{ github.sha }}
+          path: |
+            package-lock.json
+            npm-audit.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Enforce audit result
+        if: steps.audit.outputs.audit_exit != '0'
+        run: |
+          echo "::error::npm audit still reports vulnerabilities. Inspect the uploaded report before promoting this lockfile."
+          exit 1
