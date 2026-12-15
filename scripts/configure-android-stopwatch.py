@@ -734,6 +734,30 @@ def configure(root: Path) -> None:
     manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
     if not manifest_root:
         raise ValueError("Could not find the Android manifest root")
+
+    # Capacitor Local Notifications 8.3.1 declares exact-alarm access in its
+    # library manifest. TimeTasks intentionally uses inexact reminders.
+    root_tag = manifest_root.group(0)
+    if not re.search(r"\bxmlns:tools\s*=", root_tag):
+        expanded_root = root_tag[:-1] + ' xmlns:tools="http://schemas.android.com/tools">'
+        manifest = manifest[:manifest_root.start()] + expanded_root + manifest[manifest_root.end():]
+
+    for permission in (
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+    ):
+        permission_element = re.compile(
+            r'(?m)^[ \t]*<uses-permission\b(?=[^>]*\bandroid:name="'
+            + re.escape(permission)
+            + r'")[^>]*/>[ \t]*\n?'
+        )
+        manifest = permission_element.sub("", manifest)
+        manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
+        removal_rule = (
+            f'    <uses-permission android:name="{permission}" tools:node="remove" />'
+        )
+        manifest = manifest[:manifest_root.end()] + "\n" + removal_rule + manifest[manifest_root.end():]
+
     permissions = [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
