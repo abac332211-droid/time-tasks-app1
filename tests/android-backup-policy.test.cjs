@@ -17,7 +17,7 @@ function fixture(t) {
   const src = path.join(app, 'src', 'main');
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(path.join(app, 'build.gradle'),
-    'android {\n namespace "com.abac332211.timetasks"\n}\n');
+    'android {\n namespace = "com.abac332211.timetasks"\n}\n');
   fs.writeFileSync(path.join(src, 'AndroidManifest.xml'),
     '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
     + '  <application android:label="TimeTasks"><activity android:name=".MainActivity" /></application>\n'
