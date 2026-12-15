@@ -742,21 +742,26 @@ def configure(root: Path) -> None:
         expanded_root = root_tag[:-1] + ' xmlns:tools="http://schemas.android.com/tools">'
         manifest = manifest[:manifest_root.start()] + expanded_root + manifest[manifest_root.end():]
 
-    for permission in (
+    exact_alarm_permissions = (
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",
-    ):
+    )
+    for permission in exact_alarm_permissions:
         permission_element = re.compile(
             r'(?m)^[ \t]*<uses-permission\b(?=[^>]*\bandroid:name="'
             + re.escape(permission)
             + r'")[^>]*/>[ \t]*\n?'
         )
         manifest = permission_element.sub("", manifest)
-        manifest_root = re.search(r"<manifest\b[^>]*>", manifest)
-        removal_rule = (
-            f'    <uses-permission android:name="{permission}" tools:node="remove" />'
-        )
-        manifest = manifest[:manifest_root.end()] + "\n" + removal_rule + manifest[manifest_root.end():]
+
+    application_tag = re.search(r"<application\b", manifest)
+    if not application_tag:
+        raise ValueError("Could not find the Android application element")
+    removal_rules = "".join(
+        f'    <uses-permission android:name="{permission}" tools:node="remove" />\n'
+        for permission in exact_alarm_permissions
+    )
+    manifest = manifest[:application_tag.start()] + removal_rules + manifest[application_tag.start()]
 
     permissions = [
         "android.permission.FOREGROUND_SERVICE",
