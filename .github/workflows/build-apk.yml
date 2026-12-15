@@ -54,10 +54,6 @@ jobs:
           cp *.png web/ 2>/dev/null || true
           ls -la web/
 
-      - name: Regenerate lockfile for isolated dependency probe
-        if: github.head_ref == 'codex/v2.9.1-audit-probe' || github.ref_name == 'codex/v2.9.1-audit-probe'
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Install dependencies from lockfile
         run: npm ci --no-audit --no-fund
 

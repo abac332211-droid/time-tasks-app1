@@ -51,6 +51,33 @@ jobs:
       - name: Install exact lockfile dependency tree
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Assert patched Capacitor 6 tooling APIs
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const cli = JSON.parse(fs.readFileSync('node_modules/@capacitor/cli/package.json', 'utf8'));
+          const rimraf = require('rimraf');
+          const glob = require('glob');
+          const tar = require('tar');
+          const crossSpawn = require('cross-spawn');
+          assert.match(cli.version, /^6\\./, 'Capacitor CLI must remain on major 6');
+          assert.equal(typeof rimraf.sync, 'function', 'Capacitor 6 requires rimraf.sync');
+          assert.equal(typeof glob.glob, 'function', 'rimraf 4 requires glob.glob');
+          assert.equal(typeof glob.globSync, 'function', 'rimraf 4 requires glob.globSync');
+          assert.equal(typeof tar.extract, 'function', 'Capacitor 6 requires tar.extract');
+          assert.equal(typeof crossSpawn.sync, 'function', 'Capacitor tooling requires cross-spawn.sync');
+          for (const name of ['@capacitor/cli', '@capacitor/android', '@capacitor/core', 'cross-spawn', 'glob', 'minimatch', 'tar', 'rimraf']) {
+            let path = name.startsWith('@') ? 'node_modules/' + name : 'node_modules/' + name;
+            const meta = JSON.parse(fs.readFileSync(path + '/package.json', 'utf8'));
+            console.log(name + '@' + meta.version);
+          }
+          NODE
+
+      - name: Emit resolved lockfile for exact source commit
+        run: |
+          node -e "console.log('LOCKFILE_JSON_BEGIN'); console.log(JSON.stringify(require('./package-lock.json'))); console.log('LOCKFILE_JSON_END')"
+
       - name: Generate npm audit JSON
         id: audit
         shell: bash
