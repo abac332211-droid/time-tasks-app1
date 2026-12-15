@@ -79,6 +79,21 @@ test('application, package, and PWA cache versions agree', () => {
   assert.match(sw, /timetasks-cache-v2\.9\.0/);
 });
 
+test('Capacitor 6 toolchain dependency overrides retain required APIs', () => {
+  const cli = require('@capacitor/cli/package.json');
+  const rimraf = require('rimraf');
+  const glob = require('glob');
+  const tar = require('tar');
+  const crossSpawn = require('cross-spawn');
+
+  assert.ok(cli.version.startsWith('6.'), 'Capacitor CLI must stay on major 6');
+  assert.equal(typeof rimraf.sync, 'function');
+  assert.equal(typeof glob.glob, 'function');
+  assert.equal(typeof glob.globSync, 'function');
+  assert.equal(typeof tar.extract, 'function');
+  assert.equal(typeof crossSpawn.sync, 'function');
+});
+
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
   assert.equal(lock.lockfileVersion, 3);
   assert.equal(lock.packages[''].name, pkg.name);
