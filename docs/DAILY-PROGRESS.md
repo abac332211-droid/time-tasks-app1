@@ -1821,3 +1821,32 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 - تشغيل Verify الأول على `09e3ac3` أظهر 560/564: ثلاثة إخفاقات بسبب أن lockfile القديم (Capacitor 6) لم يكن قد استُبدل بعد، وإخفاق رابع لأن خطوة توليد القفل المؤقتة داخل workflow خالفت اختبار سياسة workflow الذي يمنع `run: npm install`.
 - لا ننسب هذا إلى التطبيق؛ نُقل ملف القفل المطابق من تشغيل Dependency Audit الناجح وأزيلت كل خطوات التوليد المؤقتة من workflows. سيختبر Verify وBuild الآن القفل الملتزم به مباشرة.
 - لم يحدث دمج أو نشر أو تعديل على `main` أو ترقية لرقم التطبيق.
+
+
+---
+
+## تحقق artifact بعد نجاح CI على مرشح Capacitor 8 — 15 ديسمبر 2026
+
+### SHA ومصادر التشغيل
+- رأس PR #85: `7e4a42c42ff5ebca2c514c03a25fbadccda49499`.
+- Verify: [run 49581331880](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49581331880)؛ تحقق checkout من SHA الرأس نفسه؛ **564 passed / 0 failed / 0 skipped**.
+- Dependency Audit: [run 49581331799](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49581331799)؛ checkout من SHA الرأس نفسه؛ `npm audit exit code: 0`. التقرير المرفق يثبت `total: 0` عبر جميع المستويات.
+- Build APK: [run 49581331621](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/49581331621)؛ اكتمل جميع خطوات البناء وفحص الصلاحيات ورفع artifact. ملاحظة provenance: لأن هذا تشغيل PR، بنى workflow شجرة دمج PR ذات SHA `61cf5f594a8e684ebdfb1702dba8640f8635321c` (تضم رأس PR `7e4a42c` وقاعدة `16820a`)، بينما Verify وAudit تحققا مباشرة من رأس PR `7e4a42c`.
+
+### فحص APK الفعلي المنزّل
+- Artifact ID: `16899258475`، الاسم `time-tasks-app-apk`، الحجم `5,961,957` بايت.
+- SHA-256 للأرشيف: `e5a1af13a3f91599955f246a8e2f4a40b3cfa6c1bd090565ef289a9b49a51e10`؛ يطابق GitHub artifact digest.
+- `unzip -t` للأرشيف الخارجي: ناجح، ملف واحد `app-debug.apk`.
+- حجم APK: `6,578,365` بايت؛ SHA-256: `345cc2f2c712d4c5062849ce42364af6703e2c40821cf11298ca2ec2c4df73fc`.
+- `unzip -t` للـAPK الداخلي: جميع المدخلات سليمة، لا أخطاء ضغط أو تلف.
+- سجل AAPT يؤكد: package `com.abac332211.timetasks.debug`، `versionName=2.9.0-debug`، `versionCode=2009000`، `compileSdk=36`.
+- فحص Merged Manifest نجح مع الأذونات `POST_NOTIFICATIONS` و`RECEIVE_BOOT_COMPLETED` و`WAKE_LOCK` و`FOREGROUND_SERVICE` و`FOREGROUND_SERVICE_SPECIAL_USE`، وكذلك `foregroundServiceType=specialUse` وبيان subtype المطلوب.
+
+### حدود الدليل
+- هذه حزمة Debug فقط، وليست APK Release موقّعاً بشهادة الإنتاج، ولا تثبت استمرارية مفتاح التوقيع أو جاهزية التوزيع.
+- سجل البناء يذكر `payload bridge not installed`؛ لذلك لا يعتبر نجاح البناء دليلاً على اختبار Backup/Restore بين التطبيق الأصلي وحمولة الويب.
+- لم يُجر اختبار جهاز فعلي للإشعارات أو Doze أو إعادة التشغيل أو دورة Backup/Restore، ولا توجد مراجعة مستقلة `APPROVED` حتى هذا التوثيق.
+- PR #85 يظل Draft وغير مدمج؛ فرع الاستقرار `codex/v2.9.1-stability` لم يتغير، ولم يتغير رقم الإصدار أو أسرار التوقيع.
+
+### الخطوة التالية
+تقييم توافق ترقية Capacitor 8 مع سلوك الإشعارات والنسخ الاحتياطي، ثم تجهيز تحقق فعلي على Android وتوثيق Backup/Restore round-trip قبل طلب مراجعة مستقلة أو نقل الترقية إلى فرع الاستقرار.
