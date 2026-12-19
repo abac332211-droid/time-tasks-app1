@@ -200,8 +200,8 @@ jobs:
       - name: Require Android 15 and 16.1 emulator suites
         if: always()
         env:
-          API35_OUTCOME: \${{ steps.api35.outcome }}
-          API361_OUTCOME: \${{ steps.api361.outcome }}
+          API35_OUTCOME: ${{ steps.api35.outcome }}
+          API361_OUTCOME: ${{ steps.api361.outcome }}
         run: |
           test "$API35_OUTCOME" = success
           test "$API361_OUTCOME" = success
