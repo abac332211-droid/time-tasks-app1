@@ -16,6 +16,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 BACKUP_PATH = "timetasks/cloud-backup-v1.json"
+BACKUP_ATOMIC_SIDECAR_PATH = BACKUP_PATH + ".bak"
 DOMAINS = (
     "root", "file", "database", "sharedpref", "external",
     "device_root", "device_file", "device_database", "device_sharedpref",
@@ -32,11 +33,12 @@ def deny_all(parent: ET.Element) -> None:
 def build_legacy_rules(encrypted_cloud_only: bool) -> str:
     root = ET.Element("full-backup-content")
     if encrypted_cloud_only:
-        ET.SubElement(root, "include", {
-            "domain": "file",
-            "path": BACKUP_PATH,
-            "requireFlags": "clientSideEncryption",
-        })
+        for path in (BACKUP_PATH, BACKUP_ATOMIC_SIDECAR_PATH):
+            ET.SubElement(root, "include", {
+                "domain": "file",
+                "path": path,
+                "requireFlags": "clientSideEncryption",
+            })
     else:
         deny_all(root)
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
@@ -45,7 +47,8 @@ def build_legacy_rules(encrypted_cloud_only: bool) -> str:
 def build_extraction_rules() -> str:
     root = ET.Element("data-extraction-rules")
     cloud = ET.SubElement(root, "cloud-backup", {"disableIfNoEncryptionCapabilities": "true"})
-    ET.SubElement(cloud, "include", {"domain": "file", "path": BACKUP_PATH})
+    for path in (BACKUP_PATH, BACKUP_ATOMIC_SIDECAR_PATH):
+        ET.SubElement(cloud, "include", {"domain": "file", "path": path})
     device = ET.SubElement(root, "device-transfer")
     deny_all(device)
     # Do not emit <cross-platform-transfer>: Android requires real iOS app
