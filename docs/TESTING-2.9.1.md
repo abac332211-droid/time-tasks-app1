@@ -161,13 +161,15 @@ Fill this record for every physical-device run:
 
 **Not yet executed by CI or this document:** an actual physical-device cloud Backup/Restore round-trip. The API 36.1 emulator flag test checks the iOS-transfer decision logic, but does not simulate the platform's real iOS hand-off transport. Since TimeTasks has no iOS companion app, that real hand-off cannot be produced from the current product configuration.
 
-## Android exact-alarm permission — API 31 and later
+## Android notification timing policy — API 31 and later
 
-- Confirm the merged APK declares `android.permission.SCHEDULE_EXACT_ALARM`. Do not add `USE_EXACT_ALARM`; TimeTasks uses the user-granted special-access path.
-- On a fresh Android 13+ install, enable task notifications and follow the Android **Alarms & reminders** settings flow. Confirm exact-alarm access is granted before relying on task and Pomodoro reminder timing.
-- Deny or revoke exact-alarm access and retry scheduling. The app must request the Android **Alarms & reminders** settings route on explicit enable; if access remains denied, it must keep the notification preference off and report failure. During background reconciliation, it must not cancel an existing task reminder merely because exact-alarm access is missing; it must not accept an inexact fallback as a successful exact reminder.
-- Restore the access and confirm the app can schedule task and Pomodoro alerts again. Repeat after restoring onto a new Android 14+ device; exact-alarm access does not transfer to the new device and must be granted again.
-- Test Doze separately. `allowWhileIdle` does not remove Android's per-app idle-alarm rate limit; it is not evidence that repeated alarms can fire at arbitrary short intervals.
+TimeTasks deliberately uses **inexact notifications**. Do not grant or request the Android **Alarms & reminders** special access for this app.
+
+- Confirm the merged Debug and Release APKs include `POST_NOTIFICATIONS` as expected and exclude both `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM`.
+- Confirm every Capacitor Local Notifications scheduling call explicitly sets `isExactNotification: false`, including task reminders, restoration of a previous reminder after a failed update, Pomodoro transitions, and immediate focus notifications.
+- On Android 13+, test notification permission separately: deny it, enable the app's notification preference, and verify that the app reports the permission problem without claiming delivery or destroying an existing valid reminder. Grant notification permission and verify scheduling succeeds.
+- Test Doze and battery saver separately. `allowWhileIdle: true` improves the chance of delivery during idle but does not provide exact timing and remains subject to Android's per-app idle-alarm rate limit. Record actual delivery delay; do not fail the app merely because an inexact reminder is deferred.
+- If either exact-alarm permission appears in the merged APK, treat the build as a policy regression and fail the release gate.
 
 
 ## CI dependency and Android 16 QPR2 evidence
