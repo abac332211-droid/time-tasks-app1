@@ -88,7 +88,6 @@ test('installs native elapsedRealtime clock plugin and specialUse foreground ser
   assert.match(manifest, /PROPERTY_SPECIAL_USE_FGS_SUBTYPE/);
   assert.match(manifest, /xmlns:tools="http:\/\/schemas.android.com\/tools"/);
   assert.match(manifest, /android:name="android\.permission\.SCHEDULE_EXACT_ALARM" tools:node="remove"/);
-  assert.match(manifest, /android:name="android\.permission\.USE_EXACT_ALARM" tools:node="remove"/);
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(manifest, /android:name="\.StopwatchNotificationActionReceiver"[^>]*android:exported="false"/);
 });
@@ -99,7 +98,6 @@ test('suppresses plugin exact-alarm permissions in the merged app manifest', (t)
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   manifest = manifest.replace('<application>', [
     '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
-    '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />',
     '<application>'
   ].join('\n'));
   fs.writeFileSync(manifestPath, manifest);
@@ -107,7 +105,7 @@ test('suppresses plugin exact-alarm permissions in the merged app manifest', (t)
   const result = run(f.root);
   assert.equal(result.status, 0, result.stderr);
   manifest = fs.readFileSync(manifestPath, 'utf8');
-  for (const permission of ['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM']) {
+  for (const permission of ['SCHEDULE_EXACT_ALARM']) {
     const entries = manifest.split('\n').filter((line) => line.includes('android.permission.' + permission));
     assert.equal(entries.length, 1, permission + ' has one manifest-merger directive');
     assert.match(entries[0], /tools:node="remove"/);

@@ -649,7 +649,7 @@ test('focus phase notification is scheduled ahead with system sound defaults and
   assert.equal(calls.scheduled.extra.kind, 'focus-transition');
 });
 
-test('focus phase notification cancellation uses Capacitor 6 getPending and cancel APIs', async () => {
+test('focus phase notification cancellation uses getPending and cancel APIs', async () => {
   const calls = [];
   const context = {
     console,
