@@ -112,6 +112,11 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
 
   const moduleGradle = fs.readFileSync(path.join(f.root, 'android/app/build.gradle'), 'utf8');
   assert.match(moduleGradle, /compileSdk\s*\{[\s\S]*minorApiLevel\s*=\s*1/);
+  const rootGradle = fs.readFileSync(path.join(f.root, 'android/build.gradle'), 'utf8');
+  assert.match(rootGradle, /TimeTasks Kotlin stdlib alignment/);
+  assert.match(rootGradle, /details\\.useVersion\\("1\\.8\\.22"\\)/);
+  assert.match(rootGradle, /kotlin-stdlib-jdk7/);
+  assert.match(rootGradle, /kotlin-stdlib-jdk8/);
   const agent = fs.readFileSync(path.join(f.src, 'java/com/abac332211/timetasks/TimeTasksBackupAgent.java'), 'utf8');
   assert.match(agent, /onFullBackup\(FullBackupDataOutput data\)/);
   assert.match(agent, /BackupAgent\.FLAG_CROSS_PLATFORM_DATA_TRANSFER_IOS/);
