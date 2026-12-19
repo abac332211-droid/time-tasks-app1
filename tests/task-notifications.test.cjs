@@ -41,6 +41,16 @@ function validTime(value) {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
+test('all native local-notification scheduling sites explicitly opt out of exact alarms', () => {
+  for (const name of ['_scheduleFocusPhaseNotification', '_syncTaskNotification', '_sendCapacitorNotification']) {
+    const source = extractFunction(name);
+    const scheduleCalls = (source.match(/\bLN\.schedule\s*\(/g) || []).length;
+    const inexactFlags = (source.match(/\bisExactNotification\s*:\s*false/g) || []).length;
+    assert.ok(scheduleCalls > 0, name + ' contains a native scheduling call');
+    assert.equal(inexactFlags, scheduleCalls, name + ' explicitly marks every notification as inexact');
+  }
+});
+
 function makeNotificationHarness({ enabled = true, permission = 'granted', tasks = [], pending = [], failCancelAll = false, failScheduleTimes = 0 } = {}) {
   const calls = { cancel: [], schedule: [], checkPermissions: 0, requestPermissions: 0, cancelAll: 0 };
   let currentPending = pending.map((item) => ({ ...item }));

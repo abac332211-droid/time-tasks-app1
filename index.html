@@ -1972,6 +1972,7 @@ function _scheduleFocusPhaseNotification() {
     var copy = labels[phase] || labels.work;
     return LN.schedule({ notifications: [{
       id: FOCUS_PHASE_NOTIFICATION_ID,
+      isExactNotification: false,
       title: copy[0],
       body: task && task.name ? copy[1] + " — " + String(task.name).slice(0, 80) : copy[1],
       schedule: { at: new Date(Date.now() + remainingMs), allowWhileIdle: true },
@@ -12167,6 +12168,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
       await LN.schedule({
         notifications: [{
           id: id,
+          isExactNotification: false,
           title: "تذكير بمهمة",
           body: String(task.name || "لديك مهمة مستحقة").slice(0, 180),
           schedule: { at: at, allowWhileIdle: true },
@@ -12184,6 +12186,7 @@ async function _syncTaskNotification(task, notificationId, permissionAlreadyGran
           await LN.schedule({
             notifications: [{
               id: id,
+              isExactNotification: false,
               title: previous.title || "تذكير بمهمة",
               body: previous.body || "لديك مهمة مستحقة",
               schedule: {
@@ -12543,6 +12546,7 @@ function _sendCapacitorNotification(title, body) {
       return LN.schedule({
         notifications: [{
           id: 2000000000,
+          isExactNotification: false,
           title: String(title || "").slice(0, 100),
           body: String(body || "").slice(0, 200),
           schedule: { at: new Date(Date.now() + 300), allowWhileIdle: true },
