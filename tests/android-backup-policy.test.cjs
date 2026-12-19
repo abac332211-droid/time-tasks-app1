@@ -76,17 +76,25 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
 
   const v28 = xml(path.join(f.src, 'res/xml-v28/backup_rules.xml'));
   const includes = v28.children.filter(x => x.tag === 'include');
-  assert.equal(includes.length, 1);
-  assert.equal(attr(includes[0], 'domain'), 'file');
-  assert.equal(attr(includes[0], 'path'), 'timetasks/cloud-backup-v1.json');
-  assert.equal(attr(includes[0], 'requireFlags'), 'clientSideEncryption');
+  assert.equal(includes.length, 2);
+  assert.deepEqual(includes.map(x => attr(x, 'path')).sort(), [
+    'timetasks/cloud-backup-v1.json',
+    'timetasks/cloud-backup-v1.json.bak'
+  ]);
+  for (const include of includes) {
+    assert.equal(attr(include, 'domain'), 'file');
+    assert.equal(attr(include, 'requireFlags'), 'clientSideEncryption');
+  }
 
   const extraction = xml(path.join(f.src, 'res/xml/data_extraction_rules.xml'));
   const cloud = extraction.children.find(x => x.tag === 'cloud-backup');
   assert.equal(attr(cloud, 'disableIfNoEncryptionCapabilities'), 'true');
-  assert.equal(cloud.children.filter(x => x.tag === 'include').length, 1);
-  assert.equal(attr(cloud.children.find(x => x.tag === 'include'), 'path'),
-    'timetasks/cloud-backup-v1.json');
+  const cloudIncludes = cloud.children.filter(x => x.tag === 'include');
+  assert.equal(cloudIncludes.length, 2);
+  assert.deepEqual(cloudIncludes.map(x => attr(x, 'path')).sort(), [
+    'timetasks/cloud-backup-v1.json',
+    'timetasks/cloud-backup-v1.json.bak'
+  ]);
   const device = extraction.children.find(x => x.tag === 'device-transfer');
   assert.ok(device, 'missing device-transfer deny section');
   const excluded = device.children.filter(x => x.tag === 'exclude');
