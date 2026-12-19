@@ -748,6 +748,7 @@ def configure(root: Path) -> None:
 
     exact_alarm_permissions = (
         "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
     )
     for permission in exact_alarm_permissions:
         permission_element = re.compile(
