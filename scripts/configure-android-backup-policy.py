@@ -490,6 +490,26 @@ def configure(root: Path) -> None:
     if len(agp_versions) != 1 or tuple(map(int, agp_versions[0].split("."))) < (8, 13, 0):
         raise ValueError("Android 16 QPR2 requires exactly one Android Gradle Plugin version >= 8.13.0")
 
+    # Kotlin 1.8+ merged JDK7/JDK8 extension classes into kotlin-stdlib.
+    # Align legacy split artifacts requested by AndroidX instrumentation dependencies.
+    kotlin_alignment_marker = "// TimeTasks Kotlin stdlib alignment"
+    if kotlin_alignment_marker not in root_gradle:
+        root_gradle += """
+        
+        // TimeTasks Kotlin stdlib alignment
+        allprojects {
+            configurations.configureEach {
+                resolutionStrategy.eachDependency { details ->
+                    if (details.requested.group == "org.jetbrains.kotlin" &&
+                        details.requested.name in ["kotlin-stdlib", "kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8"]) {
+                        details.useVersion("1.8.22")
+                        details.because("Align merged Kotlin stdlib/JDK extension artifacts for Android instrumentation")
+                    }
+                }
+            }
+        }
+        """
+
     compile_sdk_36_1 = """compileSdk {
         version = release(36) {
             it.minorApiLevel = 1
@@ -1050,6 +1070,7 @@ public final class TimeTasksBackupPayloadStoreInstrumentationTest {{
         payload_test, encoding="utf-8"
     )
 
+    root_gradle_path.write_text(root_gradle, encoding="utf-8")
     gradle_path.write_text(gradle, encoding="utf-8")
     manifest_path.write_text(manifest, encoding="utf-8")
 
