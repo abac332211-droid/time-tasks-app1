@@ -49,7 +49,7 @@ jobs:
 
       - name: Install Android 16 QPR2 SDK
         run: |
-          set -euo pipefail
+          set -eu
           SDKMANAGER="$(find "${ANDROID_HOME:?ANDROID_HOME is not set}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
