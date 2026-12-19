@@ -48,6 +48,7 @@ jobs:
           java-version: '21'
 
       - name: Install Android 16 QPR2 SDK
+        id: sdk
         run: |
           set -eu
           SDKMANAGER="$(find "${ANDROID_HOME:?ANDROID_HOME is not set}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort -V | tail -n 1)"
@@ -118,6 +119,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Verify merged Android notification permissions
+        id: apk_permissions
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
@@ -169,7 +171,7 @@ jobs:
 
       - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
         id: api361
-        if: always()
+        if: always() && steps.sdk.outcome == 'success' && steps.apk_permissions.outcome == 'success'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
