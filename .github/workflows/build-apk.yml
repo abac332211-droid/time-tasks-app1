@@ -193,10 +193,6 @@ jobs:
           arch: x86_64
           avd-name: time-tasks-api361
           emulator-port: 5556
-          pre-emulator-launch-script: |
-            adb kill-server || true
-            adb start-server
-            adb devices
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
           disable-animations: true
           disable-linux-hw-accel: false
