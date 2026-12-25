@@ -45,7 +45,16 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
+
+      - name: Install Android 16 QPR2 SDK
+        id: sdk
+        run: |
+          set -eu
+          SDKMANAGER="$(find "${ANDROID_HOME:?ANDROID_HOME is not set}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0" "system-images;android-36.1;google_apis;x86_64"
 
       - name: Prepare web files
         run: |
@@ -110,6 +119,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Verify merged Android notification permissions
+        id: apk_permissions
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
@@ -119,6 +129,12 @@ jobs:
           PERMISSIONS="$("$AAPT" dump permissions "$APK")"
           printf '%s\n' "$PERMISSIONS"
           grep -q "android.permission.POST_NOTIFICATIONS" <<< "$PERMISSIONS"
+          for permission in "android.permission.SCHEDULE_EXACT_ALARM" "android.permission.USE_EXACT_ALARM"; do
+            if grep -Fq "$permission" <<< "$PERMISSIONS"; then
+              echo "::error::$permission must stay out of the merged manifest; TimeTasks uses inexact notifications."
+              exit 1
+            fi
+          done
           grep -q "android.permission.RECEIVE_BOOT_COMPLETED" <<< "$PERMISSIONS"
           grep -q "android.permission.WAKE_LOCK" <<< "$PERMISSIONS"
           grep -q "android.permission.FOREGROUND_SERVICE" <<< "$PERMISSIONS"
@@ -126,7 +142,89 @@ jobs:
           grep -q 'android:foregroundServiceType="specialUse"' android/app/src/main/AndroidManifest.xml
           grep -q "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android/app/src/main/AndroidManifest.xml
 
+      - name: Enable and verify KVM for Android emulators
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      - name: Verify BackupAgent class loading on Android 15
+        id: api35
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 1800
+          cores: 4
+          working-directory: ./android
+          script: |
+            set -eu
+            adb wait-for-device
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            adb shell settings put global app_integrity_verification_timeout 600000
+            test "$(adb shell settings get global package_verifier_enable | tr -d '\r')" = 0
+            test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\r')" = 0
+            test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\r')" = 600000
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.abac332211.timetasks.TimeTasksBackupAgentCompatibilityTest
+
+      - name: Verify Android 16 QPR2 transfer guard and backup payload on API 36.1
+        id: api361
+        if: always() && steps.sdk.outcome == 'success' && steps.apk_permissions.outcome == 'success'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36.1
+          target: google_apis
+          arch: x86_64
+          avd-name: time-tasks-api361
+          emulator-port: 5556
+          pre-emulator-launch-script: |
+            adb kill-server || true
+            adb start-server
+            adb devices
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 1800
+          cores: 4
+          working-directory: ./android
+          script: |
+            set -eu
+            adb wait-for-device
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            adb shell settings put global app_integrity_verification_timeout 600000
+            test "$(adb shell settings get global package_verifier_enable | tr -d '\r')" = 0
+            test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\r')" = 0
+            test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\r')" = 600000
+            ./gradlew connectedDebugAndroidTest --no-daemon
+
+      - name: Require Android 15 and 16.1 emulator suites
+        if: always()
+        env:
+          API35_OUTCOME: ${{ steps.api35.outcome }}
+          API361_OUTCOME: ${{ steps.api361.outcome }}
+        run: |
+          test "$API35_OUTCOME" = success
+          test "$API361_OUTCOME" = success
+
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: time-tasks-app-apk

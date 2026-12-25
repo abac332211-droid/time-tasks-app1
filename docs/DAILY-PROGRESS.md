@@ -2005,3 +2005,35 @@ PR #10 يظل مفتوحًا كمسودة وغير مدمج. `main` لم يتغ�
 تحليل تقرير `npm-audit.json` على SHA `97043acf5e4fdaa07617e0aa9173a3fbf0364649` لتحديد أصغر ترقية متوافقة وآمنة لسلسلة أدوات Capacitor 6، مع مقارنة نتائج فرع التجربة #84/مسار Capacitor 8 #85 دون نقل تغييرات متباعدة أو فرض overrides. إذا لم يوجد إصلاح آمن ضمن نطاق الاعتمادات الحالي، يلزم قرار واضح بشأن تكامل ترقية Capacitor 8 قبل تعديل القفل أو manifests.
 
 مرجع commit لتحديث هذا السجل: [29a6f2abfafe1a57306d55c92880c01240e3e416](https://github.com/abac332211-droid/time-tasks-app1/commit/29a6f2abfafe1a57306d55c92880c01240e3e416).
+
+
+---
+
+## تكامل Capacitor 8 وسياسة الإشعارات غير الدقيقة — 19 ديسمبر 2026
+
+### الفرع والالتزام
+- فرع الإصلاح: `codex/v2.9.1-cap8-integrated-fix`.
+- رأس التحقق الأول: `d61e5bff997756494ed0aef777f73e1137862c99`.
+- طلب السحب Draft: [PR #86](https://github.com/abac332211-droid/time-tasks-app1/pull/86)، يستهدف `codex/v2.9.1-stability` انطلاقًا من `95ef4248f27fff8ee34ebcc3c87b1b857c2e6cca`.
+
+### ما تغير
+- توحيد Capacitor CLI/Core/Android على 8.7.1 وLocal Notifications على 8.3.1 مع lockfile v3 منسق ومتطابق مع package.json.
+- تحديث محللي Gradle namespace في سكربتي Stopwatch وBackup لقبول صيغة `namespace = "..."`.
+- تمرير `isExactNotification: false` صراحة في نقاط جدولة Pomodoro وتذكيرات المهام واستعادة التذكير والإشعار الفوري.
+- إزالة إذن `SCHEDULE_EXACT_ALARM` الذي يورده Manifest الإضافة من Manifest النهائي، مع فحص CI يمنع وجوده أو `USE_EXACT_ALARM`.
+- تحديث Debug وRelease workflows إلى JDK 21، وإضافة اختبارات لانضباط سياسة الإشعارات ومحاذاة major versions.
+
+### نتائج CI المؤكدة على SHA d61e5
+- Verify run [50459377043](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/50459377043): **566/566**، صفر فشل وصفر تخطٍّ.
+- Dependency Audit run [50459377073](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/50459377073): `npm audit exit code: 0`؛ artifact `17297763795` يثبت صفر ثغرات في جميع المستويات.
+- Android Build run [50459377067](https://github.com/abac332211-droid/time-tasks-app1/actions/runs/50459377067): `BUILD SUCCESSFUL`، وفحوص AAPT نجحت؛ APK Debug artifact `17297809327`، حجمه 5,961,955 بايت، digest `sha256:a351a1b1446d9869c2dfd31b5c328bf0ec165c5762f433c221501b3cefac2fd2`.
+- فحوص الصلاحيات أكدت وجود `POST_NOTIFICATIONS` وغياب `SCHEDULE_EXACT_ALARM` و`USE_EXACT_ALARM`.
+
+### ملاحظة CI
+- ظهر تحذير Manifest Merger لأن قاعدة إزالة `USE_EXACT_ALARM` لم تجد تصريحًا مقابلًا من أي مكتبة. لا يفشل البناء، لكنه غير لازم في الحالة الحالية؛ سيُحذف توجيه الإزالة غير المستخدم، مع إبقاء فحص AAPT الذي يفشل إذا ظهر أي من الإذنين.
+
+### ما لم يُثبت
+- لم يجر اختبار Android 15/16.1 instrumentation أو Doze/إعادة التشغيل على جهاز فعلي في هذا المسار.
+- لم تُنفذ دورة Backup/Restore سحابية فعلية؛ ولا يُعد بناء APK دليلًا عليها.
+- لم يُختبر Release موقّع بمفتاح الإنتاج أو استمرارية شهادة التوزيع.
+- لا توجد موافقة مراجعة بشرية مستقلة. PR #86 ما زال Draft وغير مدمج؛ الإصدار يبقى HOLD.
