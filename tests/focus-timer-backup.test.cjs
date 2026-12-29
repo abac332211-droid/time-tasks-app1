@@ -2345,3 +2345,272 @@ test('backup export retains a valid durable credit ledger and only defaults when
   );
   assert.equal(JSON.stringify(legacyWithoutLedger.data.creditOperations), '[]');
 });
+
+
+test('Android cloud backup writes the validated application snapshot while holding the shared transaction lock', async () => {
+  const backup = {
+    backupFormatVersion: 2,
+    schemaVersion: 2,
+    exportedAt: '2026-12-12T12:00:00.000Z',
+    data: { tasks: [{ id: 7, name: 'fixture' }], dailyLogs: [] }
+  };
+  let lockHeld = false;
+  let captured = null;
+  const plugin = {
+    writePayload(args) {
+      assert.equal(lockHeld, true, 'native file write must run under the shared app data lock');
+      captured = JSON.parse(args.json);
+      return Promise.resolve({ saved: true });
+    }
+  };
+  const context = {
+    window: { Capacitor: { Plugins: { TimeTasksBackup: plugin } } },
+    _androidCloudBackupSyncPromise: null,
+    _appInitCompleted: true,
+    storageRecoveryRequired: false,
+    _withStopwatchTransactionLock(callback) {
+      lockHeld = true;
+      return Promise.resolve().then(callback).finally(() => { lockHeld = false; });
+    },
+    buildBackupObject() {
+      assert.equal(lockHeld, true);
+      return backup;
+    },
+    Promise,
+    Error,
+    JSON
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('_syncAndroidCloudBackupPayload'),
+    '({ _syncAndroidCloudBackupPayload })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+  const result = await api._syncAndroidCloudBackupPayload();
+
+  assert.equal(result.saved, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(captured)), backup);
+  assert.equal(lockHeld, false);
+});
+
+test('Android cloud restore validates the payload before entering the existing transactional import preview', async () => {
+  const backup = {
+    backupFormatVersion: 2,
+    schemaVersion: 2,
+    exportedAt: '2026-12-12T12:00:00.000Z',
+    data: { tasks: [], dailyLogs: [] }
+  };
+  let previewed = null;
+  const context = {
+    window: {
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: JSON.stringify(backup) }),
+            confirmPayloadRestored: () => Promise.resolve({ confirmed: true })
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup(value) {
+      return value && value.data && Array.isArray(value.data.tasks)
+        ? { valid: true } : { valid: false, reason: 'invalid_fixture' };
+    },
+    showImportPreview(value, afterSuccessfulImport) {
+      previewed = value;
+      assert.equal(typeof afterSuccessfulImport, 'function');
+    },
+    showAlertModal(title, message) {
+      throw new Error(title + ': ' + message);
+    },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+  assert.equal(await api.restoreAndroidCloudBackup(), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(previewed)), backup);
+  assert.match(html, /function showImportPreview\(obj, afterSuccessfulImport\)/);
+  assert.match(html, /then\(afterSuccessfulImport\)/);
+});
+
+
+
+test('Android cloud restore cancels corrupt JSON rejection without touching the local import transaction', async () => {
+  let importCalls = 0;
+  const alerts = [];
+  const toasts = [];
+  let rejectionCalls = 0;
+  const context = {
+    window: {
+      confirm: () => false,
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: '{"backupFormatVersion":2,' }),
+            rejectPayloadRestore: () => {
+              rejectionCalls += 1;
+              throw new Error('rejection must not run after consent is cancelled');
+            }
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup() {
+      throw new Error('validateBackup must not be called for invalid JSON');
+    },
+    showImportPreview() { importCalls += 1; },
+    showAlertModal(title, message) { alerts.push({ title, message }); },
+    showToast(message) { toasts.push(message); },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+
+  assert.equal(await api.restoreAndroidCloudBackup(), false);
+  assert.equal(importCalls, 0);
+  assert.equal(rejectionCalls, 0);
+  assert.equal(alerts.length, 0);
+  assert.match(toasts[0], /لم نرفض النسخة/);
+});
+
+test('Android cloud restore cancels unsupported schema rejection without touching local data', async () => {
+  let importCalls = 0;
+  let validationCalls = 0;
+  let rejectionCalls = 0;
+  const alerts = [];
+  const toasts = [];
+  const unsupported = {
+    backupFormatVersion: 999,
+    schemaVersion: 999,
+    data: { tasks: [], dailyLogs: [] }
+  };
+  const context = {
+    window: {
+      confirm: () => false,
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true, needsRestore: true }),
+            readPayload: () => Promise.resolve({ json: JSON.stringify(unsupported) }),
+            rejectPayloadRestore: () => {
+              rejectionCalls += 1;
+              throw new Error('rejection must not run after consent is cancelled');
+            }
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup() {
+      validationCalls += 1;
+      return { valid: false, reason: 'unsupported_version_fixture' };
+    },
+    showImportPreview() { importCalls += 1; },
+    showAlertModal(title, message) { alerts.push({ title, message }); },
+    showToast(message) { toasts.push(message); },
+    escapeHTML: value => String(value),
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+
+  assert.equal(await api.restoreAndroidCloudBackup(), false);
+  assert.equal(validationCalls, 1);
+  assert.equal(importCalls, 0);
+  assert.equal(rejectionCalls, 0);
+  assert.equal(alerts.length, 0);
+  assert.match(toasts[0], /لم نرفض النسخة/);
+});
+
+test('confirmed corrupt cloud restore is quarantined and replaced from local data', async () => {
+  let rejectionCalls = 0;
+  let snapshotCalls = 0;
+  let importCalls = 0;
+  const toasts = [];
+  const context = {
+    window: {
+      confirm: () => true,
+      Capacitor: {
+        Plugins: {
+          TimeTasksBackup: {
+            getPayloadStatus: () => Promise.resolve({ available: true }),
+            readPayload: () => Promise.resolve({ json: '{"bad":' }),
+            rejectPayloadRestore: () => {
+              rejectionCalls += 1;
+              return Promise.resolve({ rejected: true, quarantined: true });
+            }
+          }
+        }
+      }
+    },
+    Promise,
+    JSON,
+    validateBackup() { throw new Error('must not validate corrupt JSON'); },
+    showImportPreview() { importCalls += 1; },
+    showAlertModal(title, message) { throw new Error(title + ': ' + message); },
+    showToast(message) { toasts.push(message); },
+    escapeHTML: value => String(value),
+    _withStopwatchTransactionLock(callback) { return Promise.resolve().then(callback); },
+    _syncAndroidCloudBackupPayload() {
+      snapshotCalls += 1;
+      return Promise.resolve({ saved: true });
+    },
+    console
+  };
+  const source = [
+    extractTopLevelSource('_androidCloudBackupPlugin'),
+    extractTopLevelSource('_rejectAndroidCloudBackupRestore'),
+    extractTopLevelSource('restoreAndroidCloudBackup'),
+    '({ restoreAndroidCloudBackup })'
+  ].join('\n');
+  const api = vm.runInNewContext(source, context);
+  assert.equal(await api.restoreAndroidCloudBackup(), true);
+  assert.equal(rejectionCalls, 1);
+  assert.equal(snapshotCalls, 1);
+  assert.equal(importCalls, 0);
+  assert.equal(toasts.length, 2);
+});
+
+
+
+test('rejecting an invalid Android cloud restore requires consent and quarantines before resnapshot', () => {
+  const rejectStart = html.indexOf('function _rejectAndroidCloudBackupRestore(');
+  const restoreStart = html.indexOf('function restoreAndroidCloudBackup()');
+  assert.notEqual(rejectStart, -1, 'missing explicit rejection flow');
+  assert.ok(restoreStart > rejectStart, 'rejection helper must precede restore flow');
+  const rejectSource = html.slice(rejectStart, restoreStart);
+  assert.match(rejectSource, /window\.confirm/);
+  assert.match(rejectSource, /_withStopwatchTransactionLock\(function\(\)/);
+  assert.match(rejectSource, /plugin\.rejectPayloadRestore\(\)/);
+  assert.match(rejectSource, /result\.quarantined !== true/);
+  assert.match(rejectSource, /_syncAndroidCloudBackupPayload\(\)/);
+  assert.match(rejectSource, /لم تُستورد بياناتها/);
+  const restoreEnd = html.indexOf('\n}', restoreStart);
+  const restoreSource = html.slice(restoreStart, restoreEnd + 2);
+  assert.match(restoreSource, /_rejectAndroidCloudBackupRestore\(plugin/);
+  assert.match(restoreSource, /validateBackup\(backup\)/);
+  assert.match(restoreSource, /confirmPayloadRestored/);
+});

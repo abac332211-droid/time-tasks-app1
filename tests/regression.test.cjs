@@ -79,6 +79,15 @@ test('application, package, and PWA cache versions agree', () => {
   assert.match(sw, /timetasks-cache-v2\.9\.0/);
 });
 
+test('Capacitor runtime, CLI, Android, and local notifications are aligned on major 8', () => {
+  for (const name of ['@capacitor/core', '@capacitor/android', '@capacitor/cli', '@capacitor/local-notifications']) {
+    const entry = lock.packages['node_modules/' + name];
+    assert.ok(entry, name + ' is present in the lockfile');
+    assert.ok(entry.version.startsWith('8.'), name + ' must use major 8');
+  }
+  assert.equal(lock.packages['node_modules/@capacitor/local-notifications'].peerDependencies['@capacitor/core'], '>=8.0.0');
+});
+
 test('npm lockfile pins the root package manifest and uses lockfile version 3', () => {
   assert.equal(lock.lockfileVersion, 3);
   assert.equal(lock.packages[''].name, pkg.name);
