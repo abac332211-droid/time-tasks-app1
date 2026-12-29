@@ -154,7 +154,14 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(payloadStore, /atomicFile\.startWrite\(\)/);
   assert.match(payloadStore, /atomicFile\.finishWrite\(output\)/);
   assert.match(payloadStore, /atomicFile\.failWrite\(output\)/);
-  assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 20 \* 1024 \* 1024/);
+  assert.match(payloadStore, /MAX_PAYLOAD_BYTES = 10 \* 1024 \* 1024/);
+  const backupAgent = fs.readFileSync(path.join(f.src,
+    'java/com/abac332211/timetasks/TimeTasksBackupAgent.java'), 'utf8');
+  assert.match(backupAgent, /MAX_BACKUP_SET_BYTES = 20L \* 1024 \* 1024/);
+  assert.match(backupAgent, /isBackupPayloadWithinQuota\(getFilesDir\(\)\)/);
+  assert.match(backupAgent, /cloud-backup-v1\.json\.bak/);
+  assert.match(backupAgent, /size > TimeTasksBackupPayloadStore\.MAX_PAYLOAD_BYTES/);
+  assert.match(backupAgent, /totalBytes > MAX_BACKUP_SET_BYTES/);
   assert.match(payloadStore, /total == 0/);
   assert.match(payloadStore, /synchronized \(payloadStore\)/);
   assert.doesNotMatch(payloadStore, /long size = payloadFile\.length\(\)/);
