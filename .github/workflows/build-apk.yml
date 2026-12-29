@@ -198,7 +198,7 @@ jobs:
             set -eu
             AVD_CONFIG="$ANDROID_AVD_HOME/time-tasks-api361.avd/config.ini"
             test -f "$AVD_CONFIG"
-            RAM_LINE="$(grep '^hw.ramSize=' "$AVD_CONFIG")"
+            RAM_LINE="$(grep '^hw.ramSize=' "$AVD_CONFIG" | tail -n 1)"
             case "$RAM_LINE" in hw.ramSize=2560|hw.ramSize=2560M) ;; *) echo "Unexpected API 36.1 AVD RAM: $RAM_LINE"; exit 1 ;; esac
             echo "Verified API 36.1 AVD RAM: $RAM_LINE"
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data -verbose -show-kernel
