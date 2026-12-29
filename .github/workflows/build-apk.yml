@@ -197,7 +197,7 @@ jobs:
             adb kill-server || true
             adb start-server
             adb devices
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data -verbose -show-kernel
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 1800
@@ -213,6 +213,63 @@ jobs:
             test "$(adb shell settings get global verifier_verify_adb_installs | tr -d '\r')" = 0
             test "$(adb shell settings get global app_integrity_verification_timeout | tr -d '\r')" = 600000
             ./gradlew connectedDebugAndroidTest --no-daemon
+
+      - name: Capture API 36.1 emulator host diagnostics
+        if: always() && steps.api361.outcome != 'success'
+        run: |
+          set -eu
+          OUT="$RUNNER_TEMP/api361-diagnostics"
+          mkdir -p "$OUT"
+          {
+            echo "Captured UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "GitHub SHA: $GITHUB_SHA"
+            echo "Runner OS: $RUNNER_OS"
+            echo "Runner architecture: $RUNNER_ARCH"
+            echo
+            echo "=== ADB version and devices ==="
+            adb version || true
+            adb devices -l || true
+            echo
+            echo "=== Emulator version ==="
+            "$ANDROID_HOME/emulator/emulator" -version || true
+            echo
+            echo "=== Emulator, QEMU and ADB processes ==="
+            ps -eo pid,ppid,stat,etime,rss,comm,args | grep -E '[a]db|[e]mulator|[q]emu' || true
+            echo
+            echo "=== Host memory ==="
+            free -h || true
+            echo
+            echo "=== AVD filesystem ==="
+            df -h "$ANDROID_AVD_HOME" || true
+            echo
+            echo "=== cgroup memory events ==="
+            for file in /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.oom_control; do
+              if [ -r "$file" ]; then
+                echo "--- $file"
+                cat "$file" || true
+              fi
+            done
+            echo
+            echo "=== API 36.1 AVD configuration ==="
+            for file in "$ANDROID_AVD_HOME/time-tasks-api361.avd/config.ini" "$ANDROID_AVD_HOME/time-tasks-api361.avd/hardware-qemu.ini"; do
+              if [ -r "$file" ]; then
+                echo "--- $file"
+                sed -n '1,200p' "$file" || true
+              fi
+            done
+            echo
+            echo "=== Android runner temporary files (names and sizes only) ==="
+            find /tmp/android-runner -maxdepth 2 -type f -printf '%p (%s bytes)\n' 2>/dev/null || true
+          } > "$OUT/host-state.txt" 2>&1
+
+      - name: Upload API 36.1 emulator host diagnostics
+        if: always() && steps.api361.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: api361-emulator-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/api361-diagnostics/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Require Android 15 and 16.1 emulator suites
         if: always()
