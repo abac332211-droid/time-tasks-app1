@@ -229,7 +229,8 @@ jobs:
           mkdir -p "$OUT"
           {
             echo "Captured UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "GitHub SHA: $GITHUB_SHA"
+            echo "GitHub event SHA: $GITHUB_SHA"
+            echo "Checked-out source SHA: $(git rev-parse HEAD)"
             echo "Runner OS: $RUNNER_OS"
             echo "Runner architecture: $RUNNER_ARCH"
             echo
