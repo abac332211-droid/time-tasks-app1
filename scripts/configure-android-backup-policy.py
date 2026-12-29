@@ -699,11 +699,14 @@ import android.app.backup.FullRestoreDataInput;
 import android.os.Build;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
 
 import static org.junit.Assert.assertEquals;
@@ -770,6 +773,37 @@ public final class TimeTasksBackupAgentQpr2Test {{
             }}
         }}
         assertTrue("API 36.1 restore callback must be present", restoreHook != null);
+    }}
+
+    @Test
+    public void backupQuotaGuardIncludesAtomicFileSidecar() throws Exception {{
+        File filesDir = new File(
+            InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(),
+            "tt-backup-quota-" + System.nanoTime());
+        File directory = new File(filesDir, "timetasks");
+        assertTrue(directory.mkdirs());
+        File payload = new File(directory, "cloud-backup-v1.json");
+        File sidecar = new File(directory, "cloud-backup-v1.json.bak");
+        try {{
+            try (RandomAccessFile file = new RandomAccessFile(payload, "rw")) {{
+                file.setLength(10L * 1024 * 1024);
+            }}
+            try (RandomAccessFile file = new RandomAccessFile(sidecar, "rw")) {{
+                file.setLength(10L * 1024 * 1024);
+            }}
+            assertTrue("two 10 MiB files fit the 20 MiB app payload budget",
+                TimeTasksBackupAgent.isBackupPayloadWithinQuota(filesDir));
+            try (RandomAccessFile file = new RandomAccessFile(sidecar, "rw")) {{
+                file.setLength(10L * 1024 * 1024 + 1);
+            }}
+            assertFalse("the combined payload must not exceed the safe backup budget",
+                TimeTasksBackupAgent.isBackupPayloadWithinQuota(filesDir));
+        }} finally {{
+            sidecar.delete();
+            payload.delete();
+            directory.delete();
+            filesDir.delete();
+        }}
     }}
 }}
 """
