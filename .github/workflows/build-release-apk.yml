@@ -49,6 +49,11 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platforms;android-36.1" "build-tools;36.0.0"
 
+      - name: Install Playwright Chromium for real multi-window tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.65.1
+          npx playwright install --with-deps chromium
+
       - name: Run regression tests
         run: npm test
 
