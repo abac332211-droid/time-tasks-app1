@@ -194,6 +194,13 @@ jobs:
           avd-name: time-tasks-api361
           emulator-port: 5556
           pre-emulator-launch-script: |
+            set -eu
+            AVD_CONFIG="$ANDROID_AVD_HOME/time-tasks-api361.avd/config.ini"
+            test -f "$AVD_CONFIG"
+            sed -i '/^hw\.ramSize=/d' "$AVD_CONFIG"
+            printf '\nhw.ramSize=2560\n' >> "$AVD_CONFIG"
+            grep -qx 'hw.ramSize=2560' "$AVD_CONFIG"
+            echo "Configured API 36.1 AVD RAM: $(grep '^hw.ramSize=' "$AVD_CONFIG")"
             adb kill-server || true
             adb start-server
             adb devices
