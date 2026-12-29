@@ -147,6 +147,7 @@ test('generates API 24-27 deny-all, API 28-30 encrypted-cloud-only and API 31+ e
   assert.match(qpr2Test, /fullBackupCallbackRejectsIosExportAndDelegatesEncryptedCloud/);
   assert.match(qpr2Test, /restoreFileCallbackRejectsIosImportAndDelegatesEncryptedCloud/);
   assert.match(qpr2Test, /api361RestoreCallbackUsesFullRestoreDataInput/);
+  assert.match(qpr2Test, /backupQuotaGuardIncludesAtomicFileSidecar/);
 
   const payloadStore = fs.readFileSync(path.join(f.src,
     'java/com/abac332211/timetasks/TimeTasksBackupPayloadStore.java'), 'utf8');
