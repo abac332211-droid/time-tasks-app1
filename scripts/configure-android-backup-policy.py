@@ -79,7 +79,9 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 final class TimeTasksBackupPayloadStore {{
-    static final int MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
+    // Android Auto Backup has a 25 MiB per-app quota. Both this file and the
+    // AtomicFile .bak sidecar are allowlisted, so cap each at 10 MiB.
+    static final int MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
 
     interface AtomicFileOperations {{
         FileOutputStream startWrite() throws IOException;
@@ -165,7 +167,7 @@ final class TimeTasksBackupPayloadStore {{
         }}
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_PAYLOAD_BYTES) {{
-            throw new IOException("Backup payload exceeds the 20 MiB limit");
+            throw new IOException("Backup payload exceeds the 10 MiB limit");
         }}
         try {{
             JSONObject root = new JSONObject(json);
@@ -216,7 +218,7 @@ final class TimeTasksBackupPayloadStore {{
             while ((count = input.read(buffer)) != -1) {{
                 total += count;
                 if (total > MAX_PAYLOAD_BYTES) {{
-                    throw new IOException("Backup payload exceeds the 20 MiB limit");
+                    throw new IOException("Backup payload exceeds the 10 MiB limit");
                 }}
                 output.write(buffer, 0, count);
             }}
@@ -569,7 +571,9 @@ import android.app.backup.FullRestoreDataInput;
 import android.os.Build;
 import android.os.Build.VERSION_CODES_FULL;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 
+import java.io.File;
 import java.io.IOException;
 
 /**
@@ -581,6 +585,27 @@ import java.io.IOException;
  * the platform implementation and the generated XML allowlist.
  */
 public final class TimeTasksBackupAgent extends BackupAgent {{
+    private static final String TAG = "TimeTasksBackupAgent";
+    static final long MAX_BACKUP_SET_BYTES = 20L * 1024 * 1024;
+
+    static boolean isBackupPayloadWithinQuota(File filesDir) {{
+        File directory = new File(filesDir, "timetasks");
+        File[] payloadFiles = {{
+            new File(directory, "cloud-backup-v1.json"),
+            new File(directory, "cloud-backup-v1.json.bak")
+        }};
+        long totalBytes = 0L;
+        for (File file : payloadFiles) {{
+            if (!file.exists()) continue;
+            if (!file.isFile()) return false;
+            long size = file.length();
+            if (size > TimeTasksBackupPayloadStore.MAX_PAYLOAD_BYTES) return false;
+            totalBytes += size;
+            if (totalBytes > MAX_BACKUP_SET_BYTES) return false;
+        }}
+        return true;
+    }}
+
     private static boolean isAndroid16Qpr2OrLater() {{
         // SDK_INT_FULL was added in API 36; short-circuit older Android versions.
         return Build.VERSION.SDK_INT >= 36
@@ -623,7 +648,13 @@ public final class TimeTasksBackupAgent extends BackupAgent {{
 
     @Override
     public void onFullBackup(FullBackupDataOutput data) throws IOException {{
-        dispatchFullBackupForTransport(data.getTransportFlags(), () -> super.onFullBackup(data));
+        dispatchFullBackupForTransport(data.getTransportFlags(), () -> {{
+            if (!isBackupPayloadWithinQuota(getFilesDir())) {{
+                Log.w(TAG, "Skipping cloud backup: payload and AtomicFile sidecar exceed safe quota");
+                return;
+            }}
+            super.onFullBackup(data);
+        }});
     }}
 
     @Override
